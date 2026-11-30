@@ -1,8 +1,8 @@
 // tests/migration.spec.js — design-v3 schema migrations.
-// step 1 (E1/E2): v1/v2 → composite-id tickets + work_type backfill.
 // step 2: → v4 strips the stored `stage` field (stageOf is the only definition).
-// The migration must be lossless (every legacy record survives under its composite
-// id) and idempotent (current files pass through). Pure functions, no disk IO.
+// The v1/v2 upgrade path was retired on 2026-11-30 (ticket store reset; pre-v3
+// files are rejected loudly — see the tests below). The migration stays idempotent
+// (current files pass through). Pure functions, no disk IO.
 // 2026-11-27: loadState quarantine tests — a corrupt state file must be renamed
 // aside and FAIL LOUDLY, never silently reset (the next save would otherwise
 // overwrite the real state: every ticket forgotten, worktrees/MRs survive).
@@ -18,39 +18,6 @@ const { migrateState, SCHEMA_VERSION, loadState, saveState } = await import('../
 
 test('SCHEMA_VERSION is 4 (design-v3 step 2)', () => {
   assert.equal(SCHEMA_VERSION, 4)
-})
-
-test('v2 issues dict re-keys to tickets by composite id, stages stripped', () => {
-  const v2 = {
-    schema_version: 2,
-    issues: {
-      '12345': { number: 12345, stage: 'pr_open', title: 'upstream', pr_number: 7 },
-      '900001': { number: 900001, stage: 'discovered', title: 'internal', source: 'internal' },
-    },
-    history: [{ at: 't', type: 'poll_issues' }],
-    stage_shadow: { at: 't', mismatch_count: 0, diffs: [] },
-  }
-  const v4 = migrateState(v2)
-  assert.equal(v4.schema_version, 4)
-  assert.deepEqual(Object.keys(v4.tickets).sort(), ['github-issue:12345', 'inbox:900001'])
-  const up = v4.tickets['github-issue:12345']
-  assert.equal(up.id, 'github-issue:12345')
-  assert.equal(up.source, 'github-issue')
-  assert.equal(up.number, 12345)
-  assert.equal(up.stage, undefined) // v4: derived, never stored
-  assert.equal(up.pr_number, 7) // payload survives verbatim
-  assert.equal(up.work_type, 'fix_issue') // E2 backfill
-  const inbox = v4.tickets['inbox:900001']
-  assert.equal(inbox.source, 'inbox') // v2 'internal' maps to the inbox namespace
-  assert.deepEqual(v4.history, v2.history) // history preserved
-  assert.equal(v4.issues, undefined) // old dict gone
-  assert.equal(v4.stage_shadow, undefined) // v2 scaffolding dropped
-})
-
-test('missing number falls back to the old dict key', () => {
-  const v4 = migrateState({ schema_version: 1, issues: { '777': { stage: 'discovered' } } })
-  assert.equal(v4.tickets['github-issue:777'].number, 777)
-  assert.equal(v4.tickets['github-issue:777'].stage, undefined)
 })
 
 test('v3 files upgrade to v4: only the stored stage is stripped', () => {
@@ -86,15 +53,13 @@ test('a newer schema is rejected loudly', () => {
   assert.throws(() => migrateState({ schema_version: SCHEMA_VERSION + 1, tickets: {} }), /newer than this plugin supports/)
 })
 
-test('legacy unknown versions migrate like v2', () => {
-  const out = migrateState({ issues: { '9': { number: 9, stage: 'skipped' } } }) // no schema_version at all
-  assert.equal(out.tickets['github-issue:9'].stage, undefined)
-  assert.equal(out.tickets['github-issue:9'].events, undefined) // legacy record kept verbatim apart from stamps
-})
-
-test('migration backfills work_type=fix_issue on legacy records (E2)', () => {
-  const out = migrateState({ schema_version: 2, issues: { '1': { number: 1, stage: 'fixing' } } })
-  assert.equal(out.tickets['github-issue:1'].work_type, 'fix_issue')
+test('pre-v3 files are rejected loudly (v1/v2 upgrade path retired 2026-11-30)', () => {
+  // Old generations of this repo produced files without schema_version (v1), with
+  // bare-number issue dicts (v2). They are no longer migrated — fail loudly with
+  // recovery instructions instead of silently reshaping unknown data.
+  assert.throws(() => migrateState({ schema_version: 2, issues: { '12345': { number: 12345 } } }), /predates the composite-id ticket store/)
+  assert.throws(() => migrateState({ issues: { '9': { number: 9, stage: 'skipped' } } }), /predates the composite-id ticket store/)
+  assert.throws(() => migrateState({ schema_version: 1, tickets: {} }), /predates the composite-id ticket store/)
 })
 
 // --- loadState disk behavior (2026-11-27) -------------------------------------

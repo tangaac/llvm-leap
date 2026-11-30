@@ -200,7 +200,7 @@ export function roleModelRoute(role) {
 // --- Role schemas (design-v3 §3: gate | worker | checker) --------------------
 
 // gate (v4, dsbot-lessons §1.1): accept/skip + three coordinates (type/priority/
-// area) + action-table skip_reason + evidence[]. The three legacy criteria stay
+// area) + action-table skip_reason + evidence[]. The three original criteria stay
 // unchanged — tools.js accept logic depends on them. skip_reason mirrors the
 // digest.js fixed vocabulary ('none' when accept); duplicate_of / fixed_by are
 // required by the action table for duplicate / already_fixed.

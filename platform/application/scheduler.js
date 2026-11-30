@@ -66,7 +66,7 @@ export class PersistentScheduler {
     const targetType = input.target_type ?? (input.dsh_task_id ? 'dsh_task' : 'workflow')
     if (targetType === 'dsh_task' && !String(input.dsh_task_id ?? '').trim()) throw new Error('DSH 兼容目标必须绑定 DSH Schedule Task ID')
     if (targetType === 'workflow' && !String(input.workflow_id ?? '').trim()) throw new Error('LAEP Workflow 目标必须选择 workflow_id')
-    if (!['dsh_task','workflow','legacy_poll','legacy_advance'].includes(targetType)) throw new Error('不支持的调度目标类型')
+    if (!['dsh_task','workflow','pipeline_poll','pipeline_advance'].includes(targetType)) throw new Error('不支持的调度目标类型')
     const timezone = String(input.timezone ?? 'Asia/Shanghai')
     try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }) } catch { throw new Error(`无效时区：${timezone}`) }
     const kind = input.kind ?? 'interval'
@@ -88,7 +88,7 @@ export class PersistentScheduler {
       if (patch.name !== undefined) { if (!String(patch.name).trim()) throw new Error('调度名称不能为空'); x.name = String(patch.name).trim() }
       if (patch.description !== undefined) x.description = String(patch.description)
       if (patch.dsh_task_id !== undefined) x.dsh_task_id = String(patch.dsh_task_id).trim()
-      if (patch.target_type !== undefined) { if(!['dsh_task','workflow','legacy_poll','legacy_advance'].includes(patch.target_type)) throw new Error('不支持的调度目标类型'); x.target_type=patch.target_type }
+      if (patch.target_type !== undefined) { if(!['dsh_task','workflow','pipeline_poll','pipeline_advance'].includes(patch.target_type)) throw new Error('不支持的调度目标类型'); x.target_type=patch.target_type }
       if (patch.workflow_id !== undefined) x.workflow_id=String(patch.workflow_id).trim()
       if (patch.workflow_version !== undefined) { const n=Number(patch.workflow_version); if(!Number.isInteger(n)||n<1)throw new Error('workflow_version 必须是正整数'); x.workflow_version=n }
       if (patch.work_item_template !== undefined) { const t=patch.work_item_template??{}; const kind=t.kind??'bug',priority=t.priority??'P2'; if(!['bug','feature','review','performance','research','ci_failure','docs','tech_debt'].includes(kind))throw new Error('invalid scheduled WorkItem kind'); if(!['P0','P1','P2','P3'].includes(priority))throw new Error('invalid scheduled WorkItem priority'); x.work_item_template={title:String(t.title??x.name).slice(0,200),kind,priority,description:String(t.description??'').slice(0,20000)} }

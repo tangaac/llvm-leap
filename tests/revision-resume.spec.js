@@ -47,7 +47,7 @@ test('a later revision_started (round 2) after a pushed round 1 resumes as round
   assert.deepEqual(interruptedRevision(rec).comments, [{ id: 5 }], 'stored comments resume without archaeology')
 })
 
-test('legacy round without stored comments: archaeology skips the same-run stamp', () => {
+test('round without stored comments: archaeology skips the same-run stamp', () => {
   // mirrors #244168: stamp (02:30:21, same run) → revision_started (02:30:54) →
   // the trigger comments were consumed from the PREVIOUS stamp (11-25 14:35)
   const rec = {

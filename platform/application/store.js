@@ -2,7 +2,7 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync,existsSync,openSync,clos
 import path from 'node:path'
 import {homedir} from 'node:os'
 import {randomUUID} from 'node:crypto'
-const empty=()=>({schema_version:2,work_items:{},workflow_runs:{},workflow_definitions:{},tasks:{},patchsets:{},quality_checks:{},reviews:{},approvals:{},events:[],outbox:[],idempotency:{},schedules:{},schedule_runs:{},legacy_sync:{},sessions:{},audit_log:[],webhook_deliveries:{},analytics_snapshots:[],knowledge_entries:{},automation:{issue_scan_enabled:true,auto_fix_enabled:false}})
+const empty=()=>({schema_version:2,work_items:{},workflow_runs:{},workflow_definitions:{},tasks:{},patchsets:{},quality_checks:{},reviews:{},approvals:{},events:[],outbox:[],idempotency:{},schedules:{},schedule_runs:{},pipeline_sync:{},sessions:{},audit_log:[],webhook_deliveries:{},analytics_snapshots:[],knowledge_entries:{},automation:{issue_scan_enabled:true,auto_fix_enabled:false}})
 export class JsonStore{
  constructor(home=process.env.LAEP_HOME??path.join(homedir(),'tangyan','laep')){this.home=path.resolve(home);this.file=path.join(this.home,'platform-state.json');this.lock=path.join(this.home,'platform-state.lock');mkdirSync(this.home,{recursive:true})}
  read(){if(!existsSync(this.file))return empty();const x=JSON.parse(readFileSync(this.file,'utf8'));if(![1,2].includes(x.schema_version))throw new Error(`Unsupported LAEP schema ${x.schema_version}`);return{...empty(),...x,schema_version:2}}

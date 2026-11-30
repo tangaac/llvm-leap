@@ -2,19 +2,19 @@
 
 The bundle contains three cooperating layers:
 
-1. **Legacy single-issue tool** `llvm_issue_prepare_patch` — analyst → implementer → reviewer for a manually supplied issue.
+1. **Single-issue tool** `llvm_issue_prepare_patch` (deprecated) — analyst → implementer → reviewer for a manually supplied issue.
 2. **LLVM automation adapter** (`pipeline/`) — upstream Issue polling, triage, DSH role sessions, transcript capture, internal GitLab webhook processing, review wakeups and the existing write-ahead MR side-effect queue.
 3. **LAEP control plane** (`platform/`) — unified WorkItems, versioned Workflow Definitions, Runs/Tasks, PatchSets, Review/Approval, persistent Scheduler, Outbox, Session Registry, Knowledge Base and operational APIs.
 
 ## LAEP operator experience (0.4.0)
 
-The primary operator UI is the embedded React workspace in `client.js`, mounted by the DSH client ModuleLoader and using the existing DSH React runtime. The standalone console (`platform/ui/index.html`) now uses the same operator concepts and provides a responsive bilingual experience. Issue detail includes lifecycle/event history, workflow task graph, per-step session entry, legacy pipeline history, worktree and PatchSet links. Agent role definitions are separated from the actual `gate` / `worker` / `checker` prompt templates. The Observability page explains Domain Events, Audit and Outbox as separate data products.
+The primary operator UI is the embedded React workspace in `client.js`, mounted by the DSH client ModuleLoader and using the existing DSH React runtime. The standalone console (`platform/ui/index.html`) now uses the same operator concepts and provides a responsive bilingual experience. Issue detail includes lifecycle/event history, workflow task graph, per-step session entry, pipeline history, worktree and PatchSet links. Agent role definitions are separated from the actual `gate` / `worker` / `checker` prompt templates. The Observability page explains Domain Events, Audit and Outbox as separate data products.
 
-The UI talks to `/laep/api/*`; the DSH `laep_*` tools and HTTP API share the same LAEP service/store. A persisted language preference switches the primary navigation, issue detail, status labels, Agent prompt documentation and observability explanations between Chinese and English. Legacy pipeline tickets are incrementally synchronized into WorkItems by stable external identity. The old `llvm_pipeline_*` tools and `/llvm-pipeline/api/*` remain available as compatibility adapters.
+The UI talks to `/laep/api/*`; the DSH `laep_*` tools and HTTP API share the same LAEP service/store. A persisted language preference switches the primary navigation, issue detail, status labels, Agent prompt documentation and observability explanations between Chinese and English. Pipeline tickets are incrementally synchronized into WorkItems by stable external identity. The `llvm_pipeline_*` tools and `/pipeline/api/*` remain available as compatibility adapters.
 
-Persistent Schedules support interval/Cron + IANA timezone, Workflow/legacy/DSH targets, manual trigger, edit/enable/disable, execution history, leases, retry backoff and misfire policy. Automatic Issue Scanning and Automatic AI Fix are separate persistent switches. Workflow schedules create WorkItems and WorkflowRuns; Agent execution still requires a DSH Harness tool context (`laep_run_next_task`). For unattended AI work, configure a DSH Schedule Task to invoke the LAEP run tool, or use the DSH Task compatibility target.
+Persistent Schedules support interval/Cron + IANA timezone, Workflow/pipeline/DSH targets, manual trigger, edit/enable/disable, execution history, leases, retry backoff and misfire policy. Automatic Issue Scanning and Automatic AI Fix are separate persistent switches. Workflow schedules create WorkItems and WorkflowRuns; Agent execution still requires a DSH Harness tool context (`laep_run_next_task`). For unattended AI work, configure a DSH Schedule Task to invoke the LAEP run tool, or use the DSH Task compatibility target.
 
-GitLab integration includes PAT configuration, project listing/selection, Webhook Secret generation, automatic project Webhook create/update/test/delete, redacted inbound event history and MR listing. Session Registry combines legacy transcript sessions and LAEP task sessions; the panel shows redacted event summaries and copies the DSH navigation payload where available. Knowledge entries remain drafts until a maintainer approves them; only approved entries are exposed to the `laep_search_knowledge` tool.
+GitLab integration includes PAT configuration, project listing/selection, Webhook Secret generation, automatic project Webhook create/update/test/delete, redacted inbound event history and MR listing. Session Registry combines pipeline transcript sessions and LAEP task sessions; the panel shows redacted event summaries and copies the DSH navigation payload where available. Knowledge entries remain drafts until a maintainer approves them; only approved entries are exposed to the `laep_search_knowledge` tool.
 
 See [`README-LAEP.md`](README-LAEP.md), [`platform/README.md`](platform/README.md), [`docs/laep-design/12-ui-productization-implementation.md`](docs/laep-design/12-ui-productization-implementation.md), and [`docs/laep-design/13-operator-experience-i18n.md`](docs/laep-design/13-operator-experience-i18n.md) for API routes, operational limits, security and rollout.
 
@@ -25,9 +25,9 @@ See [`README-LAEP.md`](README-LAEP.md), [`platform/README.md`](platform/README.m
 - Data defaults to `~/tangyan/laep` (`LAEP_HOME`) and `~/tangyan/llvm-pipeline` (`LLVM_PIPELINE_HOME`). Back up both before rollout.
 - `npm test` runs the automated suite; `npm run doctor` checks the local LAEP store/workflows. `npm start` starts a standalone bilingual operator console; the embedded DSH React panel remains available through `client.js`.
 
-## Legacy pipeline panel notes
+## Pipeline panel notes
 
-The prior panel design (总览 / 救援 / 车间 / 配置) has been replaced by the LAEP workspace. Pipeline modules and tools remain in place, including triage, role prompts, rescue handoff, publish queue, notifications, memory and webhook receiver. The embedded LAEP panel uses `/laep/api/*`; the legacy receiver stays at `/llvm-pipeline/api/gitlab-webhook` by default.
+The prior panel design (总览 / 救援 / 车间 / 配置) has been replaced by the LAEP workspace. Pipeline modules and tools remain in place, including triage, role prompts, rescue handoff, publish queue, notifications, memory and webhook receiver. The embedded LAEP panel uses `/laep/api/*`; the receiver stays at `/pipeline/api/gitlab-webhook` by default.
 
 ## v2 pipeline architecture (design-v2.md, 2026-11-24)
 
@@ -157,6 +157,6 @@ The implementer refuses to work on a dirty tree or an already-existing `ai/llvm-
 
 ## LAEP — LLVM AI Engineering Platform (new Phase 0–5 implementation)
 
-This package now includes the extensible platform core in `platform/` alongside the original operational LLVM issue workflow. It adds universal Work Items, versioned workflow DAGs, Harness-backed role execution tools, immutable PatchSets, independent review/approval gates, a local engineering console and an idempotent legacy-ticket importer.
+This package now includes the extensible platform core in `platform/` alongside the original operational LLVM issue workflow. It adds universal Work Items, versioned workflow DAGs, Harness-backed role execution tools, immutable PatchSets, independent review/approval gates, a local engineering console and an idempotent ticket importer.
 
 Quick start: `npm test && npm run doctor && npm start`, then open `http://127.0.0.1:8787`. Detailed setup, API routes, DSH tools, migration instructions and operational limitations are in [`platform/README.md`](platform/README.md). Existing `pipeline-state.json` is not modified automatically.

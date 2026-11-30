@@ -1,6 +1,6 @@
 // tests/modes.spec.js — design-v3 step 4: role consolidation (6 → 3).
 // Covers: prompt mode-section slicing (worker: fix|revise, checker: fix|rescue),
-// loud failure on an unknown mode, comment stripping, and the legacy ui-config
+// loud failure on an unknown mode, comment stripping, and the ui-config
 // model-key fallback.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -55,30 +55,25 @@ test('an unknown mode fails loudly (caller bug, not silent mis-render)', () => {
   assert.throws(() => renderPrompt('checker', {}), /mode=\(none\)/)
 })
 
-test('legacy ui-config model keys fall back to the new roles (no migration needed)', () => {
+test('ui-config model keys: raw read keeps only the three role keys', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'lpi-cfg-'))
   const prevHome = process.env.LLVM_PIPELINE_HOME
   process.env.LLVM_PIPELINE_HOME = dir
   try {
-    // legacy file: five old keys, no new keys
+    // old five-key files are gone for good: a raw read must ignore unknown keys
     writeFileSync(path.join(dir, 'ui-config.json'), JSON.stringify({
       model_triage: 'p/old-gate',
       model_analyst: 'p/old-analyst',
-      model_revision: 'p/old-rev',
       model_reviewer: 'p/old-check',
-    }))
-    let raw = readUiConfigRaw()
-    assert.equal(raw.model_gate, 'p/old-gate')
-    assert.equal(raw.model_worker, 'p/old-analyst') // first legacy hit wins
-    assert.equal(raw.model_checker, 'p/old-check')
-
-    // new key set explicitly wins over the legacy value
-    writeFileSync(path.join(dir, 'ui-config.json'), JSON.stringify({
       model_gate: 'p/new-gate',
-      model_triage: 'p/old-gate',
+      model_worker: 'p/new-worker',
+      model_checker: 'p/new-check',
     }))
-    raw = readUiConfigRaw()
+    const raw = readUiConfigRaw()
     assert.equal(raw.model_gate, 'p/new-gate')
+    assert.equal(raw.model_worker, 'p/new-worker')
+    assert.equal(raw.model_checker, 'p/new-check')
+    assert.equal(raw.model_triage, undefined) // retired keys never surface
   } finally {
     process.env.LLVM_PIPELINE_HOME = prevHome
     rmSync(dir, { recursive: true, force: true })

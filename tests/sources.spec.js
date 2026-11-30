@@ -68,7 +68,7 @@ test('inbox source: cards become facts; the caller applies them via engine', () 
   assert.ok(existsSync(path.join(HOME, 'inbox', 'processed', 'req-a.md')))
   assert.ok(!existsSync(path.join(HOME, 'inbox', 'req-a.md')))
   const artifact = JSON.parse(readFileSync(path.join(HOME, 'issues', String(a.number), 'issue.json'), 'utf8'))
-  assert.equal(artifact.source, 'internal') // legacy artifact shape unchanged
+  assert.equal(artifact.source, 'internal') // artifact shape unchanged
   // txt file untouched (not a card)
   assert.ok(existsSync(path.join(HOME, 'inbox', 'notes.txt')))
 })

@@ -12,7 +12,7 @@
 // composition root. This file is a transport adapter: HTTP shapes in, service
 // calls out. (Architecture review 2026-11-30, candidate #1.)
 import { audit } from './application/store.js'
-import { dispatch as legacyPipelineDispatch } from '../pipeline/ui-api.js'
+import { dispatch as pipelineDispatch } from '../pipeline/ui-api.js'
 import { getRuntime, listDshSchedules, scheduleAdapters } from './runtime.js'
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
@@ -58,13 +58,13 @@ export async function laepDispatch(req, res) {
 		if (req.method === 'GET') {
 			if (p[0] === 'health') return send(200,{ok:true,service:'LAEP',node:process.version,storage:getRuntime().store.file,workflows:getRuntime().registry.list().length})
 			if (p.length === 0) return send(200, await service.commandCenter())
-			if (p[0] === 'command-center') { const d=await service.commandCenter(); d.schedules=await scheduler.list(); d.counts.schedules=d.schedules.length; d.counts.enabled_schedules=d.schedules.filter(x=>x.enabled).length; try { const legacy=await legacyPipelineDispatch('status'); d.legacy_pipeline={stages:legacy.stages,issues:legacy.issues,active:legacy.active,next_action:legacy.next_action,paused:legacy.paused,webhook:legacy.webhook,config:legacy.config,generated_at:legacy.generated_at}; d.counts.legacy_issues=legacy.issues.length } catch(e) { d.legacy_pipeline={available:false,error:String(e.message??e)}; d.counts.legacy_issues=0 } return send(200,d) }
-			if (p[0] === 'legacy-pipeline' && p.length === 1) return send(200, await legacyPipelineDispatch('status'))
-			if (p[0] === 'legacy-pipeline' && p[1] === 'issues' && p.length === 3) return send(200, await legacyPipelineDispatch('issue', { number: Number(p[2]) }))
+			if (p[0] === 'command-center') { const d=await service.commandCenter(); d.schedules=await scheduler.list(); d.counts.schedules=d.schedules.length; d.counts.enabled_schedules=d.schedules.filter(x=>x.enabled).length; try { const pipeline=await pipelineDispatch('status'); d.pipeline={stages:pipeline.stages,issues:pipeline.issues,active:pipeline.active,next_action:pipeline.next_action,paused:pipeline.paused,webhook:pipeline.webhook,config:pipeline.config,generated_at:pipeline.generated_at}; d.counts.pipeline_issues=pipeline.issues.length } catch(e) { d.pipeline={available:false,error:String(e.message??e)}; d.counts.pipeline_issues=0 } return send(200,d) }
+			if (p[0] === 'pipeline' && p.length === 1) return send(200, await pipelineDispatch('status'))
+			if (p[0] === 'pipeline' && p[1] === 'issues' && p.length === 3) return send(200, await pipelineDispatch('issue', { number: Number(p[2]) }))
 			if (p[0] === 'sessions' && p.length === 1) return send(200, await service.listSessions())
 			if (p[0] === 'sessions' && p[1] === 'by-id' && p.length === 3) { const detail=await service.sessionDetail(p[2]); if(!detail) return send(404,{error:'session not found'}); return send(200,detail) }
-			if (p[0] === 'sessions' && p.length === 3) { const detail=await legacyPipelineDispatch('session_detail', { number: p[1], session_id: p[2] }); const q=new URL(req.url,'http://dsh.internal').searchParams; const offset=Math.max(0,Number(q.get('offset')??0)),limit=Math.min(500,Math.max(1,Number(q.get('limit')??100))); const timeline=detail.timeline??[]; return send(200,{...detail,total:timeline.length,offset,limit,next_offset:offset+limit<timeline.length?offset+limit:null,timeline:timeline.slice(offset,offset+limit)}) }
-			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 2) return send(200, await legacyPipelineDispatch('config.get'))
+			if (p[0] === 'sessions' && p.length === 3) { const detail=await pipelineDispatch('session_detail', { number: p[1], session_id: p[2] }); const q=new URL(req.url,'http://dsh.internal').searchParams; const offset=Math.max(0,Number(q.get('offset')??0)),limit=Math.min(500,Math.max(1,Number(q.get('limit')??100))); const timeline=detail.timeline??[]; return send(200,{...detail,total:timeline.length,offset,limit,next_offset:offset+limit<timeline.length?offset+limit:null,timeline:timeline.slice(offset,offset+limit)}) }
+			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 2) return send(200, await pipelineDispatch('config.get'))
 			if (p[0] === 'integrations' && p[1] === 'dsh-schedules' && p.length === 2) return send(200, await listDshSchedules())
 			if (p[0] === 'workflows') return send(200, getRuntime().registry.list())
 			if (p[0] === 'roles') return send(200, roles())
@@ -98,7 +98,7 @@ export async function laepDispatch(req, res) {
 
 			if (p[0] === 'workflows' && p.length === 1) { if(getRuntime().registry.list().some(x=>x.id===body.id&&x.version===body.version)) throw Object.assign(new Error('workflow version is immutable; publish a new version'),{code:'CONFLICT'}); const d=getRuntime().registry.register(body); await getRuntime().store.transaction(s=>{ s.workflow_definitions??={}; s.workflow_definitions[`${d.id}@${d.version}`]=structuredClone(d); audit(s,'web-user','workflow.publish','workflow',`${d.id}@${d.version}`,{name:d.name}) }); return send(201,d) }
 			if (p[0] === 'runs' && p.length === 3 && p[2] === 'retry') return send(201, await service.retryRun(p[1], { idempotency_key: body.idempotency_key }))
-			if (p[0] === 'migration' && p[1] === 'import-legacy') return send(200, await service.importLegacyPipeline())
+			if (p[0] === 'pipeline' && p[1] === 'sync') return send(200, await service.syncPipelineTickets())
 			if (p[0] === 'automation' && p.length === 1) return send(200, await service.updateAutomationSettings(body))
 			if (p[0] === 'knowledge' && p.length === 1) return send(201, await knowledge.createKnowledge(body))
 			if (p[0] === 'knowledge' && p.length === 3 && p[2] === 'approve') return send(200, await knowledge.approveKnowledge(p[1],body.actor??'maintainer'))
@@ -106,11 +106,11 @@ export async function laepDispatch(req, res) {
 			if (p[0] === 'knowledge' && p.length === 2 && body.action === 'update') return send(200, await knowledge.updateKnowledge(p[1],body))
 			if (p[0] === 'outbox' && p.length === 2 && p[1] === 'drain') return send(200, await getRuntime().outbox.drain({ limit: body.limit ?? 20 }))
 			if (p[0] === 'outbox' && p.length === 3 && p[2] === 'retry') return send(200, await getRuntime().outbox.retry(p[1]))
-			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 3) { const methods={config:'config.set',token:'config.setToken', 'webhook-secret':'config.generateWebhookSecret', test:'config.test'}; const method=methods[p[2]]; if(!method) return send(404,{error:'unknown GitLab integration action'}); const out=await legacyPipelineDispatch(method, body); if(p[2]!=='test') await getRuntime().store.transaction(s=>audit(s,'web-user','gitlab.'+p[2],'integration','gitlab',{updated:true})); return send(200,out) }
-			if (p[0] === 'legacy-pipeline' && p[1] === 'poll') return send(200, await legacyPipelineDispatch('poll'))
-			if (p[0] === 'legacy-pipeline' && p[1] === 'advance') { const out=await scheduleAdapters().legacyAdvance(); if(!out?.ok) throw new Error(out?.reason ?? '旧 Pipeline 推进失败'); return send(200,out) }
-			if (p[0] === 'legacy-pipeline' && p[1] === 'pause') return send(200, await legacyPipelineDispatch('config.set',{values:{paused:true}}))
-			if (p[0] === 'legacy-pipeline' && p[1] === 'resume') return send(200, await legacyPipelineDispatch('config.set',{values:{paused:false}}))
+			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 3) { const methods={config:'config.set',token:'config.setToken', 'webhook-secret':'config.generateWebhookSecret', test:'config.test'}; const method=methods[p[2]]; if(!method) return send(404,{error:'unknown GitLab integration action'}); const out=await pipelineDispatch(method, body); if(p[2]!=='test') await getRuntime().store.transaction(s=>audit(s,'web-user','gitlab.'+p[2],'integration','gitlab',{updated:true})); return send(200,out) }
+			if (p[0] === 'pipeline' && p[1] === 'poll') return send(200, await pipelineDispatch('poll'))
+			if (p[0] === 'pipeline' && p[1] === 'advance') { const out=await scheduleAdapters().pipelineAdvance(); if(!out?.ok) throw new Error(out?.reason ?? 'Pipeline 推进失败'); return send(200,out) }
+			if (p[0] === 'pipeline' && p[1] === 'pause') return send(200, await pipelineDispatch('config.set',{values:{paused:true}}))
+			if (p[0] === 'pipeline' && p[1] === 'resume') return send(200, await pipelineDispatch('config.set',{values:{paused:false}}))
 			if (p[0] === 'work-items' && p.length === 1) {
 				const w = await service.createWorkItem(body)
 				if (body.start_workflow) {

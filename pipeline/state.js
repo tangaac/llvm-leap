@@ -10,7 +10,8 @@
 // `source:key` (`github-issue:12345`, `inbox:900001`) so GitHub issues, GitHub PRs
 // and internal GitLab issues can never collide on a bare number. Every record keeps
 // its display `number`; `work_type` (`fix_issue` | `review_pr`, E2) is set at
-// discovery. v1/v2 files (issues keyed by bare number) migrate on load.
+// discovery. Pre-v3 files (issues keyed by bare number) are REJECTED loudly — the
+// v1/v2 upgrade path was retired when the ticket store was reset (2026-11-30).
 // v4 (design-v3 step 2): the stored `stage` field is GONE — stageOf(rec) in stage.js
 // is the only stage definition; migration strips it from every record.
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, appendFileSync } from 'node:fs'
@@ -20,21 +21,18 @@ import { stageOf } from './stage.js'
 
 export const SCHEMA_VERSION = 4
 
-// Legacy namespace: v1/v2 records only carried `source: 'internal' | undefined`.
-const legacySource = rec => (rec?.source === 'internal' ? 'inbox' : 'github-issue')
-
 function migrateState(parsed) {
-  const v = Number(parsed?.schema_version ?? 1)
+  const v = Number(parsed?.schema_version ?? 0)
   if (v > SCHEMA_VERSION) {
     throw new Error(`pipeline-state.json schema_version ${v} is newer than this plugin supports (${SCHEMA_VERSION}); upgrade dsh-llvm-issue-workflow first`)
   }
-  const next = v >= 3
-    ? { version: 1, tickets: {}, history: [], ...parsed }
-    : migrateLegacy(parsed) // v1/v2: re-key by composite id + stamp fields
+  if (v < 3) {
+    throw new Error(`pipeline-state.json schema_version ${v} predates the composite-id ticket store and is no longer migrated; archive the file and delete it to start fresh`)
+  }
+  const next = { version: 1, tickets: {}, history: [], ...parsed }
   // → v4 (design-v3 step 2): stored stages leave the file; stageOf derives them.
   for (const rec of Object.values(next.tickets)) delete rec.stage
-  delete next.stage_shadow // v2/v3 shadow scaffolding, removed with the stored stage
-  delete next.issues // legacy dict (v1/v2 files), replaced by tickets
+  delete next.stage_shadow // v3 shadow scaffolding, removed with the stored stage
   next.schema_version = SCHEMA_VERSION
   return next
 }
@@ -42,18 +40,6 @@ function migrateState(parsed) {
 // @internal exported for tests/migration.spec.js (loadState is disk-backed; the
 // migration itself is pure and tested directly).
 export { migrateState }
-
-// v1/v2 → v4: re-key the issue dict by composite id, stamp each record.
-function migrateLegacy(parsed) {
-  const tickets = {}
-  for (const [key, rec] of Object.entries(parsed?.issues ?? {})) {
-    const id = `${legacySource(rec)}:${rec?.number ?? key}`
-    // work_type backfill (E2): every v1/v2 record is issue-repair work; review_pr
-    // only arrives via a github-pr source, which cannot exist in a v2 file.
-    tickets[id] = { ...rec, id, source: legacySource(rec), number: Number(rec?.number ?? key), work_type: rec?.work_type ?? 'fix_issue' }
-  }
-  return { ...parsed, tickets, history: parsed?.history ?? [] }
-}
 
 function freshState() {
   return { schema_version: SCHEMA_VERSION, version: 1, tickets: {}, history: [] }

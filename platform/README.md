@@ -1,6 +1,6 @@
 # LAEP Platform
 
-LAEP is a modular-monolith engineering control plane. It provides the shared WorkItem / Workflow / Run / Task / PatchSet / Review / Approval model for the LLVM issue automation plugin while preserving the legacy `pipeline/` implementation as a compatibility adapter.
+LAEP is a modular-monolith engineering control plane. It provides the shared WorkItem / Workflow / Run / Task / PatchSet / Review / Approval model for the LLVM issue automation plugin while preserving the `pipeline/` implementation as a compatibility adapter.
 
 ## Components
 
@@ -8,7 +8,7 @@ LAEP is a modular-monolith engineering control plane. It provides the shared Wor
 |---|---|
 | `domain/` | WorkItem, Workflow, Task, Run, PatchSet and approval invariants |
 | `workflows/` | Versioned JSON DAG definitions and validation |
-| `application/service.js` | Transactional commands, queries, legacy synchronization, Knowledge Base |
+| `application/service.js` | Transactional commands, queries, ticket synchronization, Knowledge Base |
 | `application/store.js` | Schema v2 JSON store, lock, atomic rename, events, audit, outbox |
 | `application/scheduler.js` | Persistent interval/cron scheduler, leases, misfire and retry policy |
 | `application/outbox.js` | Durable event delivery, leases, exponential retry and dead letters |
@@ -29,7 +29,7 @@ Schema v2 includes:
 - `work_items`, `workflow_runs`, `workflow_definitions`, `tasks`
 - `patchsets`, `quality_checks`, `reviews`, `approvals`
 - `schedules`, `schedule_runs`, `outbox`
-- `sessions`, `legacy_sync`, `automation`
+- `sessions`, `pipeline_sync`, `automation`
 - `knowledge_entries`, `events`, `audit_log`
 
 Do not run multiple LAEP processes against one `LAEP_HOME`. Use PostgreSQL before multi-instance or high-write deployment.
@@ -54,8 +54,8 @@ Supported schedule kinds: `interval`, `cron`. Cron timezone uses IANA names such
 Supported target types:
 
 - `workflow`: create a WorkItem and start a versioned LAEP Run.
-- `legacy_poll`: invoke the legacy upstream issue poller.
-- `legacy_advance`: invoke one legacy pipeline step.
+- `pipeline_poll`: invoke the upstream issue poller.
+- `pipeline_advance`: invoke one pipeline step.
 - `dsh_task`: call DSH Schedule Service `schedule.run({ id })` for compatibility.
 
 The scheduler records execution history, leases, idempotency keys, retry backoff and misfire behavior. `fire_once` (default) runs once after downtime; `skip` discards an occurrence that is more than one cadence window late. Overlap is intentionally serialized per schedule.
@@ -134,4 +134,4 @@ The final implementation test run covers 212 tests. A real DSH profile, GitLab p
 
 ## Operator UI 0.4.0
 
-The embedded DSH panel (`../client.js`) and standalone console (`ui/index.html`) provide bilingual Issue 360° detail, workflow task/session navigation, legacy issue history, prompt transparency, Git-oriented PatchSet inspection, and explained Domain Events / Audit / Outbox views. See [`../docs/laep-design/13-operator-experience-i18n.md`](../docs/laep-design/13-operator-experience-i18n.md) for evidence semantics and adapter limits.
+The embedded DSH panel (`../client.js`) and standalone console (`ui/index.html`) provide bilingual Issue 360° detail, workflow task/session navigation, pipeline issue history, prompt transparency, Git-oriented PatchSet inspection, and explained Domain Events / Audit / Outbox views. See [`../docs/laep-design/13-operator-experience-i18n.md`](../docs/laep-design/13-operator-experience-i18n.md) for evidence semantics and adapter limits.

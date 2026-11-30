@@ -215,7 +215,7 @@ export function interruptedRevision(rec) {
   }
 }
 
-// Legacy fallback (rounds started before revision_comments existed): the trigger
+// Backfill fallback (rounds started before revision_comments existed): the trigger
 // comments were consumed by the check stamp INSIDE the same run as the
 // revision_started (stamp → ~30s of upstream checks → start), so the resume
 // window must skip that stamp and take the PREVIOUS last_review_check value.

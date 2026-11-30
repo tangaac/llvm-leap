@@ -65,7 +65,7 @@ export function stageOf(rec) {
     const row = TRANSITIONS.get(events[i]?.type)
     if (row !== undefined) return typeof row === 'function' ? row(rec) : row
   }
-  // No transition event (legacy/hand-built records): fall back to the triage verdict.
+  // No transition event (hand-built records): fall back to the triage verdict.
   if (rec.triage?.verdict === 'skip') return 'skipped'
   if (rec.triage?.verdict === 'accept') return 'fixing'
   return 'discovered'

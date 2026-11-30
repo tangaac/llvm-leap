@@ -100,7 +100,7 @@ export function commit(items) {
     try {
       if (item.body != null) {
         // Artifact (prompt-facing card); on-disk shape keeps source 'internal'
-        // (legacy artifact shape, unchanged).
+        // (stable artifact shape, unchanged).
         writeIssueFile(item.number, 'issue.json', { number: item.number, title: item.title, body: item.body, url: item.url ?? null, source: 'internal', card_file: item.file })
       }
       const from = path.join(dir, item.file)

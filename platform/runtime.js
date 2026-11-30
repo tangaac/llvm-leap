@@ -16,13 +16,13 @@
 //   - "HTTP never executes agents": getRuntime() wires the no-agent runner;
 //     real execution binds per-call via runnerFor(executor) in DSH tool
 //     context (the tool's exec carries the subagent context).
-//   - automation gate: non-manual schedule dispatch of legacy_poll /
-//     workflow / legacy_advance is skipped unless issue_scan_enabled /
+//   - automation gate: non-manual schedule dispatch of pipeline_poll /
+//     workflow / pipeline_advance is skipped unless issue_scan_enabled /
 //     auto_fix_enabled allow it. Manual runs bypass the gate.
 //   - outbox handler for workflow.run_requested only marks the run
 //     dispatch-ready; it never executes an agent (same policy as HTTP).
 //
-// The composition root is the one place allowed to import the legacy pipeline
+// The composition root is the one place allowed to import the pipeline
 // adapter modules (pipeline/state.js, pipeline/ui-api.js) — application and
 // domain modules stay free of that module graph.
 import { JsonStore, emit } from './application/store.js'
@@ -32,30 +32,30 @@ import { WorkflowRunner } from './application/runner.js'
 import { PersistentScheduler } from './application/scheduler.js'
 import { OutboxWorker } from './application/outbox.js'
 import { KnowledgeService } from './application/knowledge.js'
-import { loadState as loadLegacyPipelineState } from '../pipeline/state.js'
-import { dispatch as legacyPipelineDispatch } from '../pipeline/ui-api.js'
+import { loadState as loadPipelineState } from '../pipeline/state.js'
+import { dispatch as pipelineDispatch } from '../pipeline/ui-api.js'
 import path from 'node:path'
 import { captureWorktreePatch } from './runtime/git-snapshot.js'
 import { loadConfig } from '../pipeline/config.js'
 
 let RUNTIME = null
 let RUNTIME_HOME = null
-let LEGACY_SYNC_BUSY = false
+let PIPELINE_SYNC_BUSY = false
 let SCHEDULE_DISPATCH = async () => { throw new Error('DSH Schedule Service unavailable in this profile') }
 let SCHEDULE_LIST = async () => ({ available: false, items: [] })
-let LEGACY_ADVANCE = async () => ({ ok: false, reason: 'DSH Schedule Service unavailable in this profile' })
+let PIPELINE_ADVANCE = async () => ({ ok: false, reason: 'DSH Schedule Service unavailable in this profile' })
 
 export function configureLaepHome(home) { const resolved=path.resolve(home); if(RUNTIME_HOME&&RUNTIME_HOME!==resolved)throw new Error('LAEP runtime is already configured for another home'); if(RUNTIME&&RUNTIME_HOME!==resolved)throw new Error('LAEP runtime already initialized'); RUNTIME_HOME=resolved }
-export function configureLaepScheduleDispatch(dispatch, list, legacyAdvance) { SCHEDULE_DISPATCH = typeof dispatch === 'function' ? dispatch : SCHEDULE_DISPATCH; SCHEDULE_LIST = typeof list === 'function' ? list : SCHEDULE_LIST; LEGACY_ADVANCE = typeof legacyAdvance === 'function' ? legacyAdvance : LEGACY_ADVANCE }
+export function configureLaepScheduleDispatch(dispatch, list, pipelineAdvance) { SCHEDULE_DISPATCH = typeof dispatch === 'function' ? dispatch : SCHEDULE_DISPATCH; SCHEDULE_LIST = typeof list === 'function' ? list : SCHEDULE_LIST; PIPELINE_ADVANCE = typeof pipelineAdvance === 'function' ? pipelineAdvance : PIPELINE_ADVANCE }
 // Accessor for transport adapters that expose the raw configured schedule
-// adapters (web-api.js legacy-advance route). Composition stays here.
-export function scheduleAdapters() { return { dispatch: SCHEDULE_DISPATCH, list: SCHEDULE_LIST, legacyAdvance: LEGACY_ADVANCE } }
+// adapters (web-api.js pipeline-advance route). Composition stays here.
+export function scheduleAdapters() { return { dispatch: SCHEDULE_DISPATCH, list: SCHEDULE_LIST, pipelineAdvance: PIPELINE_ADVANCE } }
 export async function listDshSchedules() { try { return await SCHEDULE_LIST() } catch (e) { return { available: false, items: [], error: String(e?.message ?? e).slice(0, 200) } } }
 
 // The runner is executor-bound (DSH tools pass the per-call exec context), so
 // runnerFor() cheaply wraps the shared service per call instead of caching it.
 // Candidate #2: the application layer no longer defaults these — patch
-// snapshot wiring is injected here, the only place that knows the legacy
+// snapshot wiring is injected here, the only place that knows the pipeline
 // config layout. WorkflowRunner degrades to waiting_human when unwired.
 const GIT_PATCH_CAPTURE = { snapshotter: captureWorktreePatch, mainCheckout: () => loadConfig().mainCheckout }
 export function runnerFor(executor) { return new WorkflowRunner(getRuntime().service, { runTask: executor }, GIT_PATCH_CAPTURE) }
@@ -71,8 +71,8 @@ async function automationGate(payload, service) {
 	if (!payload.manual) {
 		const schedule = payload.schedule ?? {}
 		const automation = await service.automationSettings()
-		if (schedule.target_type === 'legacy_poll' && !automation.issue_scan_enabled) return { status: 'skipped', reason: 'automatic_issue_scanning_disabled' }
-		if (['workflow', 'legacy_advance'].includes(schedule.target_type) && !automation.auto_fix_enabled) return { status: 'skipped', reason: 'automatic_ai_fix_disabled' }
+		if (schedule.target_type === 'pipeline_poll' && !automation.issue_scan_enabled) return { status: 'skipped', reason: 'automatic_issue_scanning_disabled' }
+		if (['workflow', 'pipeline_advance'].includes(schedule.target_type) && !automation.auto_fix_enabled) return { status: 'skipped', reason: 'automatic_ai_fix_disabled' }
 	}
 	return null
 }
@@ -88,8 +88,8 @@ async function dispatchScheduled(payload, service) {
 		const started = await service.startRun(item.id, schedule.workflow_id, schedule.workflow_version ?? 1, { idempotency_key: key, schedule_id: schedule.id, schedule_run_id: payload.schedule_run_id })
 		return { status: 'queued', work_item_id: item.id, run_id: started.run.id, summary: `已创建 Workflow Run ${started.run.id}` }
 	}
-	if (schedule.target_type === 'legacy_poll') return legacyPipelineDispatch('poll')
-	if (schedule.target_type === 'legacy_advance') return LEGACY_ADVANCE()
+	if (schedule.target_type === 'pipeline_poll') return pipelineDispatch('poll')
+	if (schedule.target_type === 'pipeline_advance') return PIPELINE_ADVANCE()
 	return SCHEDULE_DISPATCH(payload)
 }
 
@@ -98,9 +98,9 @@ export function getRuntime() {
 		const store = new JsonStore(RUNTIME_HOME ?? undefined)
 		const registry = new WorkflowRegistry()
 		for (const d of Object.values(store.read().workflow_definitions ?? {})) { try { registry.register(d) } catch (e) { console.warn('LAEP stored workflow ignored:', e.message) } }
-		const service = new PlatformService(store, registry, () => loadLegacyPipelineState(), {
-			sessions: () => legacyPipelineDispatch('sessions'),
-			sessionDetail: (number, session_id) => legacyPipelineDispatch('session_detail', { number, session_id }),
+		const service = new PlatformService(store, registry, () => loadPipelineState(), {
+			sessions: () => pipelineDispatch('sessions'),
+			sessionDetail: (number, session_id) => pipelineDispatch('session_detail', { number, session_id }),
 		})
 		const knowledge = new KnowledgeService(store)
 		const scheduler = new PersistentScheduler(store, { dispatch: payload => dispatchScheduled(payload, service) })
@@ -112,4 +112,4 @@ export function getRuntime() {
 
 export async function tickLaepScheduler() { return getRuntime().scheduler.tick() }
 export async function tickLaepOutbox() { return getRuntime().outbox.drain({ limit: 20 }) }
-export async function tickLaepLegacySync() { if(LEGACY_SYNC_BUSY)return {skipped:'sync_busy'}; LEGACY_SYNC_BUSY=true; try{return await getRuntime().service.syncLegacyPipeline()}finally{LEGACY_SYNC_BUSY=false} }
+export async function tickLaepPipelineSync() { if(PIPELINE_SYNC_BUSY)return {skipped:'sync_busy'}; PIPELINE_SYNC_BUSY=true; try{return await getRuntime().service.syncPipelineTickets()}finally{PIPELINE_SYNC_BUSY=false} }

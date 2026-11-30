@@ -4,7 +4,7 @@ import { dispatch as uiDispatch } from './pipeline/ui-api.js'
 import { installTranscriptCapture } from './pipeline/transcript.js'
 import { defineLaepTools } from './platform/dsh-tools.js'
 import { laepDispatch } from './platform/web-api.js'
-import { configureLaepScheduleDispatch, tickLaepScheduler, tickLaepOutbox, tickLaepLegacySync } from './platform/runtime.js'
+import { configureLaepScheduleDispatch, tickLaepScheduler, tickLaepOutbox, tickLaepPipelineSync } from './platform/runtime.js'
 
 export const name = 'llvm-issue-workflow'
 // `subagents` seam runs the role agents; the host workflow engine is broken in
@@ -18,7 +18,8 @@ export function apply(ctx) {
   // tool calls, tool results) while they run — the child session is disposed
   // when the activation settles, so a later read would find nothing.
   installTranscriptCapture(ctx)
-  // Legacy single-issue tool: it drove the broken workflow engine. Keep the name
+  // Single-issue tool of the previous generation: it drove the broken workflow
+  // engine. Keep the name
   // registered so old prompts fail loudly instead of mysteriously.
   ctx.tools.register(defineTool({
     name: 'llvm_issue_prepare_patch',
@@ -105,7 +106,7 @@ export function apply(ctx) {
       return { available: true, items: (page?.items ?? []).map(x => ({ id: x.id, title: x.title ?? x.name ?? x.id, prompt: String(x.prompt ?? '').slice(0, 180) })) }
     }, async () => uiDispatch('advance', {}, { schedule }))
     const timer = setInterval(() => { tickLaepScheduler().catch(err => console.warn('LAEP scheduler tick failed:', err)); tickLaepOutbox().catch(err => console.warn('LAEP outbox tick failed:', err)) }, 5000)
-    const syncTimer = setInterval(() => tickLaepLegacySync().catch(err => console.warn('LAEP legacy sync failed:', err)), 30000)
+    const syncTimer = setInterval(() => tickLaepPipelineSync().catch(err => console.warn('LAEP pipeline sync failed:', err)), 30000)
     return () => { clearInterval(timer); clearInterval(syncTimer) }
   }, 'laep: persistent scheduler worker')
 

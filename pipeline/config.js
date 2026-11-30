@@ -52,8 +52,6 @@ const SCHEMA = {
   litTarget:                 { type: 'string', default: 'check-llvm-codegen-loongarch',    group: 'advanced',  label: 'lit 质量门目标' },
   // Per-role model routes (Q23-B, design-v3 §3: three roles). "provider/model",
   // empty = inherit the parent session. Wired via SubagentStartRequest.agentOptions.
-  // Legacy five-key files (model_triage/analyst/fixer/reviewer/revision) fall back at
-  // read time — see readUiConfigRaw.
   model_gate:                { type: 'string', default: '', group: 'workshop', label: 'gate 模型路由（provider/model@思考档位，留空继承）' },
   model_worker:              { type: 'string', default: '', group: 'workshop', label: 'worker 模型路由（provider/model@思考档位，留空继承）' },
   model_checker:             { type: 'string', default: '', group: 'workshop', label: 'checker 模型路由（provider/model@思考档位，留空继承）' },
@@ -134,27 +132,12 @@ let cache = { at: 0, config: null, fileValues: null }
 const CACHE_MS = 1000
 
 // Raw file values (only keys actually written by the UI).
-// Legacy model keys (design-v3 step 4 renamed the roles) remap at read time: an
-// empty new key inherits the old one, so existing ui-config.json keeps working
-// without migration. The UI never shows the old keys.
-const LEGACY_MODEL_KEYS = {
-  model_gate: ['model_triage'],
-  model_worker: ['model_analyst', 'model_fixer', 'model_revision'],
-  model_checker: ['model_reviewer'],
-}
-
 export function readUiConfigRaw() {
   try {
     const parsed = JSON.parse(readFileSync(uiConfigFile(), 'utf8'))
     const out = {}
     for (const key of Object.keys(SCHEMA)) {
       if (parsed[key] !== undefined) out[key] = coerce(key, parsed[key])
-    }
-    for (const [nk, olds] of Object.entries(LEGACY_MODEL_KEYS)) {
-      if (String(out[nk] ?? '').trim() !== '') continue
-      for (const ok of olds) {
-        if (parsed[ok] !== undefined && String(parsed[ok]).trim() !== '') { out[nk] = String(parsed[ok]).trim(); break }
-      }
     }
     return out
   } catch { return {} }

@@ -10,7 +10,7 @@ LAEP (LLVM AI Engineering Platform) is the unified operator/control plane for th
 ## Product decisions
 
 1. React is hosted by the existing DSH client ModuleLoader; no second React runtime or frontend build chain is introduced.
-2. LAEP is the unified control plane. Legacy pipeline tickets are synchronized into WorkItems by stable external identity; legacy pipeline state remains untouched.
+2. LAEP is the unified control plane. Pipeline tickets are synchronized into WorkItems by stable external identity; pipeline state remains untouched.
 3. Schedule definitions and execution history are persistent LAEP entities. DSH Schedule Service is retained only as a compatibility delivery adapter for DSH Task targets.
 
 ## Local verification
@@ -31,7 +31,7 @@ Follow the plugin installation procedure in [`README.md`](README.md), reload the
 
 ## Operator experience 0.4.0
 
-- Issue 360°: current state, complete recorded lifecycle/events, Run/Task DAG, per-step session links, legacy pipeline event history, worktree and PatchSet references.
+- Issue 360°: current state, complete recorded lifecycle/events, Run/Task DAG, per-step session links, pipeline event history, worktree and PatchSet references.
 - Session workbench: captured transcript events where available; otherwise explicit task input/output and adapter limitation notice.
 - Agent transparency: role catalog (mission/tool allowlist/forbidden actions) is separate from the actual `gate.md`, `worker.md`, and `checker.md` runtime prompt templates.
 - Observability: Domain Events, Audit Log, and Outbox are explained separately. Process stdout/stderr remain in DSH/Node host logs.
@@ -50,6 +50,6 @@ See [`docs/laep-design/13-operator-experience-i18n.md`](docs/laep-design/13-oper
 
 ## Migration
 
-Back up `~/tangyan/llvm-pipeline` and `~/tangyan/laep` before rollout. The LAEP JSON store migrates schema v1 to v2 on read/write. Legacy issue synchronization is incremental and idempotent; it does not fabricate historical PatchSets, reviews, approvals or Run history.
+Back up `~/tangyan/llvm-pipeline` and `~/tangyan/laep` before rollout. The LAEP JSON store migrates schema v1 to v2 on read/write. Ticket synchronization is incremental and idempotent; it does not fabricate historical PatchSets, reviews, approvals or Run history.
 
 For the full implementation details, routes, operational boundaries and verification record, see [`docs/laep-design/12-ui-productization-implementation.md`](docs/laep-design/12-ui-productization-implementation.md) and [`platform/README.md`](platform/README.md).

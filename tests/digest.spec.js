@@ -136,7 +136,7 @@ test('gateDecided: verdict with coordinates lands as rec.triage_coords (pure sea
   assert.equal(state.tickets[rec.id].triage_coords.duplicate_of, 42)
 })
 
-test('gateDecided: legacy verdict without coordinates stores no coords field', () => {
+test('gateDecided: verdict without coordinates stores no coords field', () => {
   const state = mkState()
   const rec = applyCommand(state, 'discovered', { source: 'github-issue', key: 100002 }, { title: 't', url: 'u' })
   applyCommand(state, 'gateDecided', rec.id, { verdict: { verdict: 'accept' }, criteria: { a: true }, rationale: 'ok', accepted: true })
