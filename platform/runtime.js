@@ -97,7 +97,10 @@ export function getRuntime() {
 		const store = new JsonStore(RUNTIME_HOME ?? undefined)
 		const registry = new WorkflowRegistry()
 		for (const d of Object.values(store.read().workflow_definitions ?? {})) { try { registry.register(d) } catch (e) { console.warn('LAEP stored workflow ignored:', e.message) } }
-		const service = new PlatformService(store, registry, () => loadLegacyPipelineState())
+		const service = new PlatformService(store, registry, () => loadLegacyPipelineState(), {
+			sessions: () => legacyPipelineDispatch('sessions'),
+			sessionDetail: (number, session_id) => legacyPipelineDispatch('session_detail', { number, session_id }),
+		})
 		const scheduler = new PersistentScheduler(store, { dispatch: payload => dispatchScheduled(payload, service) })
 		const outbox = new OutboxWorker(store, { handlers: { 'workflow.run_requested': async ({ run_id }) => { await store.transaction(s => { const r=s.workflow_runs[run_id]; if(!r) throw new Error('workflow run not found'); if(r.dispatch_status==='ready') return; r.dispatch_status='ready'; r.dispatch_ready_at=new Date().toISOString(); emit(s,'WorkflowRunReadyForExecution',r.id,{}); }); return { run_id, status: 'ready_for_dsh_execution' } } } })
 		RUNTIME = { store, registry, service, runner: httpRunner(service), scheduler, outbox }
