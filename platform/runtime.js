@@ -31,6 +31,7 @@ import { PlatformService } from './application/service.js'
 import { WorkflowRunner } from './application/runner.js'
 import { PersistentScheduler } from './application/scheduler.js'
 import { OutboxWorker } from './application/outbox.js'
+import { KnowledgeService } from './application/knowledge.js'
 import { loadState as loadLegacyPipelineState } from '../pipeline/state.js'
 import { dispatch as legacyPipelineDispatch } from '../pipeline/ui-api.js'
 import path from 'node:path'
@@ -101,9 +102,10 @@ export function getRuntime() {
 			sessions: () => legacyPipelineDispatch('sessions'),
 			sessionDetail: (number, session_id) => legacyPipelineDispatch('session_detail', { number, session_id }),
 		})
+		const knowledge = new KnowledgeService(store)
 		const scheduler = new PersistentScheduler(store, { dispatch: payload => dispatchScheduled(payload, service) })
 		const outbox = new OutboxWorker(store, { handlers: { 'workflow.run_requested': async ({ run_id }) => { await store.transaction(s => { const r=s.workflow_runs[run_id]; if(!r) throw new Error('workflow run not found'); if(r.dispatch_status==='ready') return; r.dispatch_status='ready'; r.dispatch_ready_at=new Date().toISOString(); emit(s,'WorkflowRunReadyForExecution',r.id,{}); }); return { run_id, status: 'ready_for_dsh_execution' } } } })
-		RUNTIME = { store, registry, service, runner: httpRunner(service), scheduler, outbox }
+		RUNTIME = { store, registry, service, knowledge, runner: httpRunner(service), scheduler, outbox }
 	}
 	return RUNTIME
 }

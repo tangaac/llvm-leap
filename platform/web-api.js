@@ -42,7 +42,7 @@ async function readBody(req) {
 }
 
 export async function laepDispatch(req, res) {
-	const { service, runner, scheduler } = getRuntime()
+	const { service, runner, scheduler, knowledge } = getRuntime()
 	const send = (status, payload) => {
 		res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
 		res.end(JSON.stringify(payload))
@@ -73,8 +73,8 @@ export async function laepDispatch(req, res) {
 			if (p[0] === 'work-items' && p.length === 2) return send(200, await service.getWorkItem(p[1]))
 			if (p[0] === 'runs' && p.length === 2) return send(200, await service.getRun(p[1]))
 			if (p[0] === 'schedules' && p.length === 2) { const x=(await scheduler.list()).find(v=>v.id===p[1]); if(!x) return send(404,{error:'schedule not found'}); return send(200,x) }
-			if (p[0] === 'knowledge' && p.length === 1) { const q=new URL(req.url,'http://dsh.internal').searchParams; return send(200,await service.listKnowledge({query:q.get('q')??'',category:q.get('category')??undefined,status:q.get('status')??'approved',tag:q.get('tag')??undefined,limit:q.get('limit')??100})) }
-			if (p[0] === 'knowledge' && p.length === 2) { const row=Object.values(getRuntime().store.read().knowledge_entries??{}).find(x=>x.id===p[1]); if(!row)return send(404,{error:'knowledge entry not found'}); return send(200,row) }
+			if (p[0] === 'knowledge' && p.length === 1) { const q=new URL(req.url,'http://dsh.internal').searchParams; return send(200,await knowledge.listKnowledge({query:q.get('q')??'',category:q.get('category')??undefined,status:q.get('status')??'approved',tag:q.get('tag')??undefined,limit:q.get('limit')??100})) }
+			if (p[0] === 'knowledge' && p.length === 2) { const row=knowledge.get(p[1]); if(!row)return send(404,{error:'knowledge entry not found'}); return send(200,row) }
 			if (p[0] === 'patchsets' && p.length === 2) return send(200, await service.patchsetDetail(p[1]))
 			if (p[0] === 'runs' && p.length === 1) return send(200, await service.listRuns({ status: new URL(req.url, 'http://dsh.internal').searchParams.get('status') ?? undefined, work_item_id: new URL(req.url, 'http://dsh.internal').searchParams.get('work_item_id') ?? undefined, limit: new URL(req.url, 'http://dsh.internal').searchParams.get('limit') ?? 100 }))
 			if (p[0] === 'work-items' && p.length === 1) return send(200, await service.listWorkItems({ status: new URL(req.url, 'http://dsh.internal').searchParams.get('status') ?? undefined, kind: new URL(req.url, 'http://dsh.internal').searchParams.get('kind') ?? undefined, query: new URL(req.url, 'http://dsh.internal').searchParams.get('q') ?? undefined, limit: new URL(req.url, 'http://dsh.internal').searchParams.get('limit') ?? 100 }))
@@ -100,10 +100,10 @@ export async function laepDispatch(req, res) {
 			if (p[0] === 'runs' && p.length === 3 && p[2] === 'retry') return send(201, await service.retryRun(p[1], { idempotency_key: body.idempotency_key }))
 			if (p[0] === 'migration' && p[1] === 'import-legacy') return send(200, await service.importLegacyPipeline())
 			if (p[0] === 'automation' && p.length === 1) return send(200, await service.updateAutomationSettings(body))
-			if (p[0] === 'knowledge' && p.length === 1) return send(201, await service.createKnowledge(body))
-			if (p[0] === 'knowledge' && p.length === 3 && p[2] === 'approve') return send(200, await service.approveKnowledge(p[1],body.actor??'maintainer'))
-			if (p[0] === 'knowledge' && p.length === 3 && p[2] === 'archive') return send(200, await service.archiveKnowledge(p[1],body.actor??'maintainer'))
-			if (p[0] === 'knowledge' && p.length === 2 && body.action === 'update') return send(200, await service.updateKnowledge(p[1],body))
+			if (p[0] === 'knowledge' && p.length === 1) return send(201, await knowledge.createKnowledge(body))
+			if (p[0] === 'knowledge' && p.length === 3 && p[2] === 'approve') return send(200, await knowledge.approveKnowledge(p[1],body.actor??'maintainer'))
+			if (p[0] === 'knowledge' && p.length === 3 && p[2] === 'archive') return send(200, await knowledge.archiveKnowledge(p[1],body.actor??'maintainer'))
+			if (p[0] === 'knowledge' && p.length === 2 && body.action === 'update') return send(200, await knowledge.updateKnowledge(p[1],body))
 			if (p[0] === 'outbox' && p.length === 2 && p[1] === 'drain') return send(200, await getRuntime().outbox.drain({ limit: body.limit ?? 20 }))
 			if (p[0] === 'outbox' && p.length === 3 && p[2] === 'retry') return send(200, await getRuntime().outbox.retry(p[1]))
 			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 3) { const methods={config:'config.set',token:'config.setToken', 'webhook-secret':'config.generateWebhookSecret', test:'config.test'}; const method=methods[p[2]]; if(!method) return send(404,{error:'unknown GitLab integration action'}); const out=await legacyPipelineDispatch(method, body); if(p[2]!=='test') await getRuntime().store.transaction(s=>audit(s,'web-user','gitlab.'+p[2],'integration','gitlab',{updated:true})); return send(200,out) }

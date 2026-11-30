@@ -20,6 +20,7 @@
 - **传输适配器（transport adapter）**：`platform/web-api.js`（HTTP）与 `platform/dsh-tools.js`（DSH 工具）——只翻译调用形状，不组装对象图。
 - **DSH 执行器适配**：`platform/runtime/dsh-executor.js` —— 把 DSH 工具 exec 上下文变成 WorkflowRunner 的 `runTask`。
 - **旧流水线适配（legacy pipeline adapter）**：`pipeline/state.js` + `pipeline/ui-api.js`；仅组合根允许 import，application/domain 模块不沾。
+- **Knowledge 模块**：`platform/application/knowledge.js` —— KnowledgeService：draft / approved / archived 生命周期、指纹去重、版本绑定编辑；接缝是 store（与 PlatformService 共享事务路径），不依赖 workflow 聚合。
 
 ## 测试词汇
 
