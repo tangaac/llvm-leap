@@ -3,6 +3,7 @@ import { definePipelineTools, pollUpstreamIssues } from './pipeline/tools.js'
 import { dispatch as uiDispatch } from './pipeline/ui-api.js'
 import { installTranscriptCapture } from './pipeline/transcript.js'
 import { defineLaepTools } from './platform/dsh-tools.js'
+import { laepDispatch } from './platform/web-api.js'
 
 export const name = 'llvm-issue-workflow'
 // `subagents` seam runs the role agents; the host workflow engine is broken in
@@ -85,6 +86,14 @@ export function apply(ctx) {
       }
     },
   }), 'llvm-pipeline: dashboard api routes')
+
+  // LAEP control-plane API (/laep/api/*) for the LAEP panel in the client half.
+  // GET reads, POST commands; no agent execution over HTTP (see platform/web-api.js).
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: '/laep/api',
+    handler: (req, res) => laepDispatch(req, res),
+  }), 'laep: control-plane api routes')
 }
 
 // Kept for completeness: programmatic poll entry (used by tests / future schedulers).
