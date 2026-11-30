@@ -5,7 +5,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { JsonStore } from '../application/store.js'
 import { WorkflowRegistry } from '../workflows/registry.js'
-import { configureLaepHome, laepDispatch } from '../web-api.js'
+import { configureLaepHome } from '../runtime.js'
+import { laepDispatch } from '../web-api.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const html = readFileSync(path.join(here, '../ui/index.html'), 'utf8')

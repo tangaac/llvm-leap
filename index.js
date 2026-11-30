@@ -3,7 +3,8 @@ import { definePipelineTools, pollUpstreamIssues } from './pipeline/tools.js'
 import { dispatch as uiDispatch } from './pipeline/ui-api.js'
 import { installTranscriptCapture } from './pipeline/transcript.js'
 import { defineLaepTools } from './platform/dsh-tools.js'
-import { laepDispatch, configureLaepScheduleDispatch, tickLaepScheduler, tickLaepOutbox, tickLaepLegacySync } from './platform/web-api.js'
+import { laepDispatch } from './platform/web-api.js'
+import { configureLaepScheduleDispatch, tickLaepScheduler, tickLaepOutbox, tickLaepLegacySync } from './platform/runtime.js'
 
 export const name = 'llvm-issue-workflow'
 // `subagents` seam runs the role agents; the host workflow engine is broken in
