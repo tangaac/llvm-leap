@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
 			"人工审查结论（通过）：":"Human review summary (accepted):","要求修改的理由：":"Reason for requesting changes:","回归风险":"Regression risk","说明":"Description","必须是 JSON 数组":"Must be a JSON array","Findings 无效：":"Invalid findings: ","测试命令 / 检查名称：":"Test command / check name:","测试摘要：":"Test summary:","lit 回归通过":"lit regression tests passed","必须先有 accepted review":"An accepted review is required first","Maintainer 批准（绑定当前 diff SHA）":"Maintainer approval (bound to current diff SHA)","必须先有 accepted review 才能批准":"An accepted review is required before approval","Maintainer 批准理由：":"Maintainer approval reason:","Session ID 已复制":"Session ID copied","Parent Session ID 已复制":"Parent Session ID copied","时间未知":"Time unknown",
 			"可访问 GitLab Projects":"Accessible GitLab projects","连接测试完成":"Connection test completed","当前 Token：":"Current token: ","未配置":"Not configured","更新 Personal Access Token":"Update Personal Access Token","Webhook Secret 已生成，请立即复制并粘贴到 GitLab":"Webhook secret generated. Copy it now and paste it into GitLab.","生成 / 轮换 Secret":"Generate / rotate secret","Secret 已复制":"Secret copied","复制 Secret":"Copy secret","Webhook 接收端沿用旧 Pipeline 的签名校验、事件去重和投递记录。Secret 仅在生成时明文返回一次。":"The webhook receiver reuses legacy signature validation, event deduplication and delivery records. The secret is shown in plaintext only once.","GitLab 项目数据已刷新":"GitLab project data refreshed","刷新 GitLab 数据":"Refresh GitLab data","在 GitLab 自动注册 / 更新 Webhook":"Register / update webhook in GitLab","发送测试":"Send test","确认删除 GitLab Webhook？":"Delete this GitLab webhook?","删除":"Delete","连接测试结果":"Connection test results",
 			"服务端执行 · 浏览器关闭不影响调度":"Server-side execution · schedules continue when the browser closes","编辑":"Edit","立即执行":"Run now","启用":"Enable","删除该调度配置？不会删除 DSH 原生任务。":"Delete this schedule? The native DSH task will not be deleted.","下次：":"Next: ","上次：":"Previous: ","从未执行":"Never run","结果：":"Result: ","暂无调度。可直接绑定 LAEP Workflow，也可使用旧 Pipeline / DSH 兼容目标。":"No schedules. Bind a LAEP workflow or use a legacy Pipeline / DSH compatibility target.","新建调度":"Create schedule","任务名称":"Task name","调度目标":"Schedule target","LAEP Workflow（推荐）":"LAEP Workflow (recommended)","旧 Pipeline：扫描 LLVM Issue":"Legacy Pipeline: scan LLVM issues","旧 Pipeline：推进一步":"Legacy Pipeline: advance one step","兼容：DSH Schedule Task":"Compatibility: DSH Schedule Task","DSH Task ID（仅兼容目标需要）":"DSH Task ID (compatibility target only)","自动生成工单标题":"Generated work item title","默认使用调度名称":"Defaults to schedule name","调度类型":"Schedule type","固定间隔":"Interval","Cron 表达式":"Cron expression","间隔分钟":"Interval (minutes)","Cron（分 时 日 月 周）":"Cron (min hour day month weekday)","时区":"Timezone","错过执行时间":"Misfire policy","恢复后补执行一次":"Fire once after recovery","跳过过期执行":"Skip missed runs","失败重试次数":"Retry count","调度定义、租约和运行历史由 LAEP 持久化。Workflow 目标会创建 LAEP WorkItem / Run；Agent 执行仍必须通过 DSH Harness。":"Schedule definitions, leases and run history are persisted by LAEP. Workflow targets create a WorkItem / Run; Agent execution still requires DSH Harness.","保存调度修改":"Save schedule changes","创建调度":"Create schedule","取消编辑":"Cancel editing","收起任务":"Collapse tasks","查看 DAG / Tasks":"View DAG / tasks","确认取消该 Run？取消会阻止后续任务；已经启动的 DSH 子会话可能继续运行到当前调用结束，其迟到结果会被忽略。":"Cancel this Run? No further tasks will start. Already-running DSH subagents may finish their current call; late results will be ignored.","暂无 Workflow Run。":"No Workflow Runs.","调度执行历史":"Schedule execution history","暂无调度执行记录。":"No schedule execution records.","统计基于 LAEP 持久化数据；旧 Pipeline 历史在完成全量同步前不纳入所有指标。":"Metrics use persisted LAEP data. Legacy Pipeline history is excluded until full synchronization.","重试":"Retry",
-			"如何阅读可观测性数据":"How to read observability data","Domain Events · 状态事实":"Domain events · State facts","Audit · 操作责任":"Audit · Accountability","Outbox · 消息投递":"Outbox · Message delivery"," 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。":" This page is not process stdout/stderr. Host-level logs remain in DSH/Node runtime logging.","发布版本化 Workflow":"Publish versioned workflow","搜索知识条目…":"Search knowledge entries…","归档该知识条目？":"Archive this knowledge entry?","提交知识条目":"Submit knowledge entry","标题":"Title","LoongArch ABI / TableGen 规则":"LoongArch ABI / TableGen rules","分类":"Category","标签（逗号分隔）":"Tags (comma-separated)","Markdown 内容":"Markdown content","背景、规则、示例、来源和注意事项":"Background, rules, examples, sources and caveats","只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。":"Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.","留空禁用":"Leave empty to disable","允许定时任务扫描 LLVM 上游":"Allow scheduled scans of upstream LLVM","关闭":"Disable","开启":"Enable","允许定时任务创建并启动 AI 修复 Workflow":"Allow schedules to create and start AI-fix workflows","手动触发不受自动化开关限制。旧 Pipeline 暂停状态：":"Manual triggers bypass automation switches. Legacy Pipeline state: ","恢复旧 Pipeline":"Resume legacy Pipeline","暂停旧 Pipeline":"Pause legacy Pipeline","待处理：":"Pending: ","Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。":"Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.","Agent 执行只允许通过 DSH Harness Tool Context。HTTP API 不执行 Agent。GitHub 上游保持只读；远程 GitLab 写操作仍受现有 Pipeline 写前队列和配置策略约束。":"Agent execution is only allowed through the DSH Harness tool context. HTTP APIs do not execute Agents. GitHub upstream remains read-only; GitLab writes remain governed by the Pipeline write-ahead queue and policy.","创建失败：":"Creation failed: ","例如：LoongArch 某指令选择错误":"Example: incorrect instruction selection for a LoongArch opcode","描述 / 验收标准":"Description / acceptance criteria","问题背景、复现步骤、预期行为":"Context, reproduction steps and expected behavior","隔离 workspace 路径（实施任务必填，不能是主 checkout；留空则实施转人工）":"Isolated workspace path (required for implementation; never use the primary checkout; empty means manual handoff)","工作流":"Workflow","创建后立即启动":"Start immediately after creation","LLVM 上游 Issue · Legacy Pipeline":"Upstream LLVM issues · Legacy Pipeline","上游 ↗":"Upstream ↗","尚未发现上游 Issue，或旧 Pipeline 状态尚未初始化。":"No upstream issues found, or the legacy Pipeline has not initialized.","搜索 Issue / WorkItem…":"Search issues / work items…","尚无已迁移或新建的 LAEP 工单。":"No migrated or newly created LAEP work items.","暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。":"No PatchSets. The issue-fix workflow registers one after implementation completes.","工作流是怎么工作的？":"How do workflows work?","点击角色查看完整提示词":"Select a role to inspect its prompt","项工具权限":"tool permissions","无提示词文件":"no prompt file","角色定义":"Role definition","角色目录定义职责与工具权限；它本身不是注入模型的完整提示词。实际执行模板见下方。":"The role catalog defines responsibilities and tool permissions; it is not the full prompt injected into the model. See the runtime templates below.","Pipeline Agent 实际提示词":"Pipeline Agent runtime prompts","以下是 gate / worker / checker 运行时加载的原始 Markdown 模板。{{变量}} 会在执行前填充；worker 和 checker 还包含 fix / revise 等模式。":"Raw Markdown templates loaded by gate / worker / checker. {{variables}} are filled before execution; worker and checker also include fix / revise modes.","有工单等待人工检查点":"A work item is waiting at a human checkpoint","Language / 语言":"Language","中文":"Chinese","＋ 新建工单":"＋ New work item","手动刷新（每 20s 自动刷新）":"Manual refresh (auto-refresh every 20s)","API 加载失败：":"API error: ","LAEP 平台":"LAEP platform"
+			"如何阅读可观测性数据":"How to read observability data","Domain Events · 状态事实":"Domain events · State facts","Audit · 操作责任":"Audit · Accountability","Outbox · 消息投递":"Outbox · Message delivery"," 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。":" This page is not process stdout/stderr. Host-level logs remain in DSH/Node runtime logging.","发布版本化 Workflow":"Publish versioned workflow","搜索知识条目…":"Search knowledge entries…","归档该知识条目？":"Archive this knowledge entry?","提交知识条目":"Submit knowledge entry","标题":"Title","LoongArch ABI / TableGen 规则":"LoongArch ABI / TableGen rules","分类":"Category","标签（逗号分隔）":"Tags (comma-separated)","Markdown 内容":"Markdown content","背景、规则、示例、来源和注意事项":"Background, rules, examples, sources and caveats","只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。":"Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.","留空禁用":"Leave empty to disable","允许定时任务扫描 LLVM 上游":"Allow scheduled scans of upstream LLVM","关闭":"Disable","开启":"Enable","允许定时任务创建并启动 AI 修复 Workflow":"Allow schedules to create and start AI-fix workflows","手动触发不受自动化开关限制。旧 Pipeline 暂停状态：":"Manual triggers bypass automation switches. Legacy Pipeline state: ","恢复旧 Pipeline":"Resume legacy Pipeline","暂停旧 Pipeline":"Pause legacy Pipeline","待处理：":"Pending: ","Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。":"Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.","Agent 执行只允许通过 DSH Harness Tool Context。HTTP API 不执行 Agent。GitHub 上游保持只读；远程 GitLab 写操作仍受现有 Pipeline 写前队列和配置策略约束。":"Agent execution is only allowed through the DSH Harness tool context. HTTP APIs do not execute Agents. GitHub upstream remains read-only; GitLab writes remain governed by the Pipeline write-ahead queue and policy.","创建失败：":"Creation failed: ","例如：LoongArch 某指令选择错误":"Example: incorrect instruction selection for a LoongArch opcode","描述 / 验收标准":"Description / acceptance criteria","问题背景、复现步骤、预期行为":"Context, reproduction steps and expected behavior","隔离 workspace 路径（实施任务必填，不能是主 checkout；留空则实施转人工）":"Isolated workspace path (required for implementation; never use the primary checkout; empty means manual handoff)","工作流":"Workflow","创建后立即启动":"Start immediately after creation","LLVM 上游 Issue · Legacy Pipeline":"Upstream LLVM issues · Legacy Pipeline","上游 ↗":"Upstream ↗","尚未发现上游 Issue，或旧 Pipeline 状态尚未初始化。":"No upstream issues found, or the legacy Pipeline has not initialized.","搜索 Issue / WorkItem…":"Search issues / work items…","尚无已迁移或新建的 LAEP 工单。":"No migrated or newly created LAEP work items.","暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。":"No PatchSets. The issue-fix workflow registers one after implementation completes.","工作流是怎么工作的？":"How do workflows work?","点击角色查看完整提示词":"Select a role to inspect its prompt","项工具权限":"tool permissions","无提示词文件":"no prompt file","角色定义":"Role definition","角色目录定义职责与工具权限；它本身不是注入模型的完整提示词。实际执行模板见下方。":"The role catalog defines responsibilities and tool permissions; it is not the full prompt injected into the model. See the runtime templates below.","Pipeline Agent 实际提示词":"Pipeline Agent runtime prompts","以下是 gate / worker / checker 运行时加载的原始 Markdown 模板。{{变量}} 会在执行前填充；worker 和 checker 还包含 fix / revise 等模式。":"Raw Markdown templates loaded by gate / worker / checker. {{variables}} are filled before execution; worker and checker also include fix / revise modes.","有工单等待人工检查点":"A work item is waiting at a human checkpoint","Language / 语言":"Language","中文":"Chinese","＋ 新建工单":"＋ New work item","手动刷新（每 20s 自动刷新）":"Manual refresh (auto-refresh every 20s)","API 加载失败：":"API error: ","LAEP 平台":"LAEP platform","LAEP 统一工单":"LAEP work items","Legacy Agent 会话":"Legacy Agent sessions","Legacy Pipeline 历史":"Legacy pipeline history","操作审计":"Administrative audit","Pipeline 执行日志（Markdown）":"Pipeline execution log (Markdown)"
 		};
 		const h = (type, props, ...children) => React.createElement(type, props, ...children.map(child => typeof child === "string" && ACTIVE_LANG === "en" ? (STATIC_EN[child] ?? child) : child));
 		const { useState, useEffect, useRef, useCallback } = React;
@@ -78,8 +78,11 @@ window.__ModuleLoader__.load({
 			if (m < 60) return ACTIVE_LANG === "en" ? `${m} min ago` : `${m} 分钟前`;
 			const hr = Math.round(m / 60);
 			if (hr < 24) return ACTIVE_LANG === "en" ? `${hr} hr ago` : `${hr} 小时前`;
-			return ACTIVE_LANG === "en" ? `${Math.round(hr / 24)} days ago` : `${Math.round(hr / 24)} 天前`;
+			return ACTIVE_LANG === "en" ? (d => `${d} day${d > 1 ? "s" : ""} ago`)(Math.round(hr / 24)) : `${Math.round(hr / 24)} 天前`;
 		}
+
+		// 时间戳按当前语言渲染（浏览器默认 locale 会让 zh 界面出现 en-US 格式）
+		function fmtTime(iso) { return iso ? new Date(iso).toLocaleString(ACTIVE_LANG === "zh" ? "zh-CN" : "en-US") : ""; }
 
 		function useNarrow() {
 			const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 540px)").matches);
@@ -113,6 +116,12 @@ window.__ModuleLoader__.load({
 		};
 
 		const mono = { font: "12px ui-monospace, SFMono-Regular, Menlo, monospace", overflowWrap: "anywhere" };
+
+		// 统一视觉规格（docs/laep-design/14-ui-visual-consistency-checklist.md §2）：
+		// 圆角四档 / 列表行 padding 两档 / 字号三级，替代原先散布的魔法数。
+		const R = { card: 10, inner: 8, chip: 4, modal: 12 }; // Pill 的 10 是胶囊高度特例，不入表
+		const PAD = { row: "11px 0", rowSub: "8px 0" };       // 主列表行 / 卡内次级行
+		const FS = { title: 13, meta: 11, hint: 10 };         // 行头 / 说明与元信息 / 辅助小字
 
 		// status → color + 中文标签
 		const STATUS = {
@@ -149,22 +158,38 @@ window.__ModuleLoader__.load({
 			return h("span", { style: { width: size, height: size, borderRadius: "50%", background: color, flex: "0 0 auto" } });
 		}
 		const inputStyle = {
-			background: T.layer1, border: `1px solid ${T.border}`, borderRadius: 7, color: T.fg,
+			background: T.layer1, border: `1px solid ${T.border}`, borderRadius: R.inner, color: T.fg,
 			padding: "6px 9px", font: "inherit", width: "100%", boxSizing: "border-box",
 		};
 		function btnBase(kind) {
 			return {
 				border: `1px solid ${kind === "primary" ? "transparent" : T.border}`, cursor: "pointer",
-				borderRadius: 7, padding: "5px 12px", font: "inherit", fontSize: 12,
+				borderRadius: R.inner, padding: "5px 12px", font: "inherit", fontSize: 12,
 				background: kind === "primary" ? T.accent : kind === "danger" ? "transparent" : T.layer1,
 				color: kind === "primary" ? "#fff" : T.fg,
 			};
 		}
 		function Card({ title, extra, children, style }) {
-			return h("div", { style: { background: T.layer1, border: `1px solid ${T.borderSoft}`, borderRadius: 10, padding: 14, ...(style || {}) } },
+			return h("div", { style: { background: T.layer1, border: `1px solid ${T.borderSoft}`, borderRadius: R.card, padding: 14, ...(style || {}) } },
 				title && h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 } },
-					h("span", { style: { fontSize: 12, fontWeight: 600, color: T.fg2 } }, title), extra),
+					// title 可传数组（如 ["工作流运行", " (3)"]）：h() 逐段翻译，计数后缀不用进 STATIC_EN
+					h("span", { style: { fontSize: 12, fontWeight: 600, color: T.fg2 } }, ...(Array.isArray(title) ? title : [title])), extra),
 				children);
+		}
+
+		// 共享流程图节点卡（issue 详情执行流程图与 team DAG 共用；border 可被状态色覆盖）
+		const NODE = { background: T.layer1, border: `1px solid ${T.borderSoft}`, borderRadius: R.inner, padding: "8px 10px", minWidth: 130, flex: "1 1 130px" };
+		// 统计卡：总览与 analytics 共用（左侧竖条 + 大数值）；accent 同时染色竖条与数值
+		function StatCard({ label, value, accent }) {
+			return h("div", { style: { position: "relative", overflow: "hidden", background: T.layer1, border: `1px solid ${T.borderSoft}`, borderRadius: R.card, padding: "11px 13px", minWidth: 0 } },
+				h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: accent || T.fg3, opacity: .9 } }),
+				h("div", { style: { fontSize: FS.meta, color: T.fg3, letterSpacing: .2 } }, label),
+				h("div", { style: { fontSize: 25, lineHeight: 1.15, fontWeight: 700, letterSpacing: -0.5, color: accent || T.fg, fontVariantNumeric: "tabular-nums", marginTop: 6 } }, value));
+		}
+		// 统一空态（原先 inline div / className:"empty" / 缺失 三种写法并存）
+		function EmptyState({ children, action }) {
+			return h("div", { style: { color: T.fg3, fontSize: 12, padding: "18px 0" } },
+				children, action && h("div", { style: { marginTop: 8 } }, action));
 		}
 
 		// ---------------------------------------------------------------- app
@@ -294,8 +319,12 @@ window.__ModuleLoader__.load({
 					["工程工单", c.work_items ?? 0], ["工作流运行", c.runs ?? 0],
 					["执行中", c.running ?? 0], ["等待人工", waitingRuns], ["PatchSet", c.patchsets ?? 0],
 				];
-				return h("div", { style: { display: "grid", gridTemplateColumns: narrow ? "repeat(2,minmax(0,1fr))" : "repeat(5,minmax(0,1fr))", gap: 9 } },
-					cells.map(([k, v], i) => { const accent = i === 3 && v > 0 ? T.warn : i === 2 && v > 0 ? T.accent : T.fg3; return h("div", { key: k, style: { position: "relative", overflow: "hidden", background: T.layer1, border: `1px solid ${T.borderSoft}`, borderRadius: 10, padding: "11px 13px", minWidth: 0 } }, h("div", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: accent, opacity: .9 } }), h("div", { style: { fontSize: 11, color: T.fg3, letterSpacing: .2 } }, lang === "en" ? ({"工程工单":"Work items","工作流运行":"Workflow runs","执行中":"Running","等待人工":"Needs review","PatchSet":"Patch sets"}[k] ?? k) : k), h("div", { style: { fontSize: 25, lineHeight: 1.15, fontWeight: 700, letterSpacing: -0.5, color: i === 3 && v > 0 ? T.warn : T.fg, fontVariantNumeric: "tabular-nums", marginTop: 6 } }, Number(v ?? 0).toLocaleString(lang === "zh" ? "zh-CN" : "en-US"))); }));
+				return h("div", { style: { display: "grid", gridTemplateColumns: narrow ? "repeat(2,minmax(0,1fr))" : "repeat(5,minmax(0,1fr))", gap: 8 } },
+					cells.map(([k, v], i) => {
+						const accent = i === 3 && v > 0 ? T.warn : i === 2 && v > 0 ? T.accent : null;
+						const label = lang === "en" ? ({"工程工单":"Work items","工作流运行":"Workflow runs","执行中":"Running","等待人工":"Needs review","PatchSet":"Patch sets"}[k] ?? k) : k;
+						return h(StatCard, { key: k, label, value: Number(v ?? 0).toLocaleString(lang === "zh" ? "zh-CN" : "en-US"), accent });
+					}));
 			}
 
 			function runRow(r) {
@@ -339,44 +368,44 @@ window.__ModuleLoader__.load({
 			}
 
 			function workItemRow(w) {
-				return h("div", { key: w.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "9px 0", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
-					h("b", { style: { fontSize: 13, cursor: "pointer", color: T.link }, onClick: () => openWorkItem(w.id) }, w.title),
+				return h("div", { key: w.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: PAD.row, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+					h("b", { style: { fontSize: FS.title, cursor: "pointer", color: T.link }, onClick: () => openWorkItem(w.id) }, w.title),
 					h("span", { style: { fontSize: 11, color: T.fg3 } }, KIND_LABEL[w.kind] ?? w.kind),
 					h("span", { style: { fontSize: 11, fontWeight: 700, color: PRIO_COLOR[w.priority] ?? T.fg3 } }, w.priority),
 					w.workspace_path && h("span", { title: w.workspace_path, style: { ...mono, fontSize: 10, color: T.fg3 } }, "⌂ 隔离工作区"),
 					h("span", { style: { flex: 1 } }),
 					h("span", { style: { fontSize: 11, color: T.fg3 } }, relTime(w.updated_at)),
 					h(Pill, { s: w.status }),
-					h(PrimButton, { onClick: () => openWorkItem(w.id) }, lang === "zh" ? "详情" : "Details"),
+					h(PrimButton, { onClick: () => openWorkItem(w.id) }, "详情"),
 				);
 			}
 
 			function issueDetailView() {
-				const w = issueDetail; if (!w) return h(Card, { title: t("detail") }, h("div", { style: { color: T.fg3, padding: 18 } }, lang === "zh" ? "正在读取工单完整记录…" : "Loading complete issue record…"));
+				const w = issueDetail; if (!w) return h(Card, { title: t("detail") }, h(EmptyState, null, "正在读取工单完整记录…"));
 				const runs = w.runs ?? [], tasks = w.tasks ?? [], sessionsForIssue = w.sessions ?? [], events = w.events ?? [], patches = w.patchsets ?? [];
 				const small = { fontSize: 11, color: T.fg3 };
-				const history = events.map(e => h("div", { key: e.id, style: { display: "grid", gridTemplateColumns: "minmax(105px,.7fr) minmax(0,2fr)", gap: 9, borderTop: `1px solid ${T.borderSoft}`, padding: "8px 0" } },
-					h("div", null, h("b", { style: { fontSize: 11 } }, e.type), h("div", { style: small }, e.occurred_at ? new Date(e.occurred_at).toLocaleString() : "")),
+				const history = events.map(e => h("div", { key: e.id, style: { display: "grid", gridTemplateColumns: "minmax(105px,.7fr) minmax(0,2fr)", gap: 9, borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub } },
+					h("div", null, h("b", { style: { fontSize: 11 } }, e.type), h("div", { style: small }, fmtTime(e.occurred_at))),
 					h("div", { style: { fontSize: 11, color: T.fg2, overflowWrap: "anywhere" } }, JSON.stringify(e.payload ?? {}))));
-				const patchRows = patches.map(p => h("div", { key: p.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "8px 0" } }, h("b", { style: { fontSize: 12 } }, `PatchSet #${p.sequence}`), h("span", { style: { ...small, marginLeft: 8 } }, `${p.changed_files?.length ?? 0} ${t("files")} · +${p.insertions ?? 0} / -${p.deletions ?? 0}`), h("div", { style: { ...mono, fontSize: 10, color: T.fg3, marginTop: 3 } }, `${p.base_commit_sha?.slice(0,10) ?? "—"} → ${p.head_commit_sha?.slice(0,10) ?? "—"}`), h(PrimButton, { onClick: () => { setView("review"); togglePatch(p.id); } }, lang === "zh" ? "审阅 Diff" : "Review diff")));
+				const patchRows = patches.map(p => h("div", { key: p.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub } }, h("b", { style: { fontSize: FS.title } }, `PatchSet #${p.sequence}`), h("span", { style: { ...small, marginLeft: 8 } }, `${p.changed_files?.length ?? 0} ${t("files")} · +${p.insertions ?? 0} / -${p.deletions ?? 0}`), h("div", { style: { ...mono, fontSize: 10, color: T.fg3, marginTop: 3 } }, `${p.base_commit_sha?.slice(0,10) ?? "—"} → ${p.head_commit_sha?.slice(0,10) ?? "—"}`), h(PrimButton, { onClick: () => { setView("review"); togglePatch(p.id); } }, "审阅 Diff")));
 				const runRows = runs.map(r => {
-					const nodes = (r.tasks ?? []).map(task => { const deps = (task.depends_on ?? []).map(id => (r.tasks ?? []).find(x => x.id === id)?.title ?? id); return h("div", { key: task.id, style: { flex: "1 1 180px", minWidth: 150, border: `1px solid ${task.status === "failed" ? T.err : task.status === "running" ? T.accent : T.borderSoft}`, borderRadius: 8, padding: 9, background: T.layer1 } }, h("b", { style: { fontSize: 12 } }, task.title), h("div", { style: small }, task.owner_role), h(Pill, { s: task.status }), deps.length > 0 && h("div", { style: { fontSize: 10, color: T.fg3, marginTop: 5 } }, (lang === "zh" ? "依赖：" : "Depends on: ") + deps.join(", ")), task.output?.summary && h("div", { style: { fontSize: 10, color: T.fg2, marginTop: 5 } }, String(task.output.summary).slice(0,120)), task.session_id ? h(PrimButton, { onClick: () => openTaskSession(task) }, t("openSession")) : h("span", { style: small }, t("noSession"))); });
-					return h("div", { key: r.id, style: { marginBottom: 12 } }, h("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 } }, h("b", { style: { fontSize: 12 } }, r.workflow_id + "@" + r.workflow_version), h(Pill, { s: r.status }), h("span", { style: { ...small, flex: 1 } }, r.id), h(PrimButton, { onClick: () => { setView("runs"); toggleRun(r.id); } }, lang === "zh" ? "运行详情" : "Run details")), h("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 8 } }, nodes));
+					const nodes = (r.tasks ?? []).map(task => { const deps = (task.depends_on ?? []).map(id => (r.tasks ?? []).find(x => x.id === id)?.title ?? id); return h("div", { key: task.id, style: { ...NODE, border: `1px solid ${task.status === "failed" ? T.err : task.status === "running" ? T.accent : T.borderSoft}` } }, h("b", { style: { fontSize: FS.title } }, task.title), h("div", { style: small }, task.owner_role), h(Pill, { s: task.status }), deps.length > 0 && h("div", { style: { fontSize: 10, color: T.fg3, marginTop: 5 } }, (lang === "zh" ? "依赖：" : "Depends on: ") + deps.join(", ")), task.output?.summary && h("div", { style: { fontSize: 10, color: T.fg2, marginTop: 5 } }, String(task.output.summary).slice(0,120)), task.session_id ? h(PrimButton, { onClick: () => openTaskSession(task) }, t("openSession")) : h("span", { style: small }, t("noSession"))); });
+					return h("div", { key: r.id, style: { marginBottom: 12 } }, h("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 } }, h("b", { style: { fontSize: FS.title } }, r.workflow_id + "@" + r.workflow_version), h(Pill, { s: r.status }), h("span", { style: { ...small, flex: 1 } }, r.id), h(PrimButton, { onClick: () => { setView("runs"); toggleRun(r.id); } }, "运行详情")), h("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 8 } }, nodes));
 				});
 				return h("div", { style: { display: "flex", flexDirection: "column", gap: 12 } },
 					h(Card, { title: t("detail"), extra: h("div", { style: { display: "flex", gap: 6, alignItems: "center" } }, h(PrimButton, { onClick: () => { setSelectedWorkItem(null); setIssueDetail(null); setLegacyIssueDetail(null); } }, t("back")), h(Pill, { s: w.status })) },
 						h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" } }, h("div", { style: { flex: 1, minWidth: 220 } }, h("h2", { style: { fontSize: 19, margin: "0 0 8px" } }, w.title), h("div", { style: small }, `${w.id} · ${w.kind} · ${w.priority} · v${w.version}`)), h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, h(Pill, { s: w.priority, color: PRIO_COLOR[w.priority] } ), h(Pill, { s: w.kind }))),
-						h("div", { style: { marginTop: 12, padding: 12, background: T.layer1, borderRadius: 8, whiteSpace: "pre-wrap", fontSize: 12, color: T.fg2 } }, w.description || (lang === "zh" ? "没有填写描述。" : "No description was provided.")),
-						h("div", { style: { display: "flex", gap: 18, flexWrap: "wrap", marginTop: 10, ...small } }, h("span", null, t("created") + ": " + new Date(w.created_at).toLocaleString()), h("span", null, t("updated") + ": " + new Date(w.updated_at).toLocaleString()), h("span", null, t("owner") + ": " + (w.created_by ?? "system")), w.source_ref && h("span", null, "Source: " + JSON.stringify(w.source_ref)))),
-					h(Card, { title: t("flow"), extra: h("span", { style: small }, `${runs.length} ${t("run")} · ${tasks.length} ${t("task")}`) }, runRows.length ? runRows : h("div", { style: small }, lang === "zh" ? "该工单尚未启动工作流。" : "No workflow has been started for this issue.")),
-					h(Card, { title: t("conversations") }, sessionsForIssue.length ? sessionsForIssue.map(s => h("div", { key: s.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "8px 0", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, h("b", { style: { fontSize: 12 } }, s.agent_role ?? s.id), h("span", { style: { ...small, flex: 1 } }, s.id), h(Pill, { s: s.status }), h(PrimButton, { onClick: () => openTaskSession(tasks.find(x => x.id === s.task_id) ?? { session_id: s.id }) }, t("openSession")))) : h("div", { style: small }, lang === "zh" ? "暂无已关联的 Agent 会话。" : "No Agent sessions are linked yet.")),
-					legacyIssueDetail?.role_sessions?.length > 0 && h(Card, { title: lang === "zh" ? "Legacy Agent 会话" : "Legacy Agent sessions" }, legacyIssueDetail.role_sessions.map(session => h("div", { key: session.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "8px 0", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, h("b", { style: { fontSize: 12 } }, session.role ?? session.label ?? "Agent"), h("span", { style: { ...small, flex: 1 } }, `${session.id} · ${session.events ?? 0} events`), h(Pill, { s: session.status ?? "completed" }), h(PrimButton, { onClick: async () => { const row = sessions.find(x => x.id === session.id) ?? { ...session, number: legacyIssueDetail.number ?? w.source_ref?.id, source: "legacy-pipeline" }; setSelectedSession(row); try { setSessionDetail(await api(`sessions/${row.number}/${encodeURIComponent(row.id)}`)); setView("sessions"); } catch(e) { say(String(e.message ?? e)); } } }, t("openSession"))))),
+						h("div", { style: { marginTop: 12, padding: 12, background: T.layer1, borderRadius: R.inner, whiteSpace: "pre-wrap", fontSize: 12, color: T.fg2 } }, w.description || (lang === "zh" ? "没有填写描述。" : "No description was provided.")),
+						h("div", { style: { display: "flex", gap: 18, flexWrap: "wrap", marginTop: 10, ...small } }, h("span", null, t("created") + ": " + fmtTime(w.created_at)), h("span", null, t("updated") + ": " + fmtTime(w.updated_at)), h("span", null, t("owner") + ": " + (w.created_by ?? "system")), w.source_ref && h("span", null, "Source: " + JSON.stringify(w.source_ref)))),
+					h(Card, { title: t("flow"), extra: h("span", { style: small }, `${runs.length} ${t("run")} · ${tasks.length} ${t("task")}`) }, runRows.length ? runRows : h(EmptyState, null, "该工单尚未启动工作流。")),
+					h(Card, { title: t("conversations") }, sessionsForIssue.length ? sessionsForIssue.map(s => h("div", { key: s.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, h("b", { style: { fontSize: FS.title } }, s.agent_role ?? s.id), h("span", { style: { ...small, flex: 1 } }, s.id), h(Pill, { s: s.status }), h(PrimButton, { onClick: () => openTaskSession(tasks.find(x => x.id === s.task_id) ?? { session_id: s.id }) }, t("openSession")))) : h(EmptyState, null, "暂无已关联的 Agent 会话。")),
+					legacyIssueDetail?.role_sessions?.length > 0 && h(Card, { title: "Legacy Agent 会话" }, legacyIssueDetail.role_sessions.map(session => h("div", { key: session.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "8px 0", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, h("b", { style: { fontSize: 12 } }, session.role ?? session.label ?? "Agent"), h("span", { style: { ...small, flex: 1 } }, `${session.id} · ${session.events ?? 0} events`), h(Pill, { s: session.status ?? "completed" }), h(PrimButton, { onClick: async () => { const row = sessions.find(x => x.id === session.id) ?? { ...session, number: legacyIssueDetail.number ?? w.source_ref?.id, source: "legacy-pipeline" }; setSelectedSession(row); try { setSessionDetail(await api(`sessions/${row.number}/${encodeURIComponent(row.id)}`)); setView("sessions"); } catch(e) { say(String(e.message ?? e)); } } }, t("openSession"))))),
 					h(Card, { title: t("changes") }, patchRows.length ? patchRows : h("div", { style: small }, t("noChanges"))),
-					legacyIssueDetail && h(Card, { title: lang === "zh" ? `Legacy Pipeline 历史 · Stage ${legacyIssueDetail.stage}` : `Legacy pipeline history · Stage ${legacyIssueDetail.stage}`, extra: h("span", { style: small }, `${legacyIssueDetail.events?.length ?? 0} events`) },
+					legacyIssueDetail && h(Card, { title: ["Legacy Pipeline 历史", " · Stage " + legacyIssueDetail.stage], extra: h("span", { style: small }, `${legacyIssueDetail.events?.length ?? 0} events`) },
 						legacyIssueDetail.worktree && h("div", { style: { fontSize: 11, color: T.fg2, marginBottom: 8 } }, `Worktree: ${legacyIssueDetail.worktree.dir ?? "—"} · Branch: ${legacyIssueDetail.worktree.branch ?? "—"} · ${legacyIssueDetail.worktree.changed_files ?? 0} changed files`),
 						(legacyIssueDetail.events ?? []).slice().reverse().map((ev,i) => h("div", { key: i, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "7px 0", display: "grid", gridTemplateColumns: "minmax(100px,.7fr) minmax(0,2fr)", gap: 8 } }, h("div", null, h("b", { style: { fontSize: 11 } }, ev.type ?? ev.event ?? "event"), h("div", { style: small }, ev.at ?? ev.timestamp ?? "")), h("div", { style: { fontSize: 11, color: T.fg2, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, JSON.stringify(ev.data ?? ev.payload ?? ev))))),
-					legacyIssueDetail?.log && h(Card, { title: lang === "zh" ? "Pipeline 执行日志（Markdown）" : "Pipeline execution log (Markdown)" }, h("pre", { style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 500, overflow: "auto", fontSize: 11, color: T.fg2, background: T.layer1, borderRadius: 8, padding: 12 } }, legacyIssueDetail.log)),
-					h(Card, { title: lang === "zh" ? "操作审计" : "Administrative audit", extra: h("span", { style: small }, `${w.audit?.length ?? 0} records`) }, (w.audit ?? []).length ? w.audit.map(a => h("div", { key: a.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "7px 0" } }, h("b", { style: { fontSize: 11 } }, a.action), h("div", { style: small }, `${a.actor} · ${a.subject_type}:${a.subject_id} · ${relTime(a.created_at)}`), h("div", { style: { fontSize: 10, color: T.fg2, overflowWrap: "anywhere" } }, JSON.stringify(a.details ?? {})))) : h("div", { style: small }, lang === "zh" ? "暂无相关审计操作。" : "No related administrative actions.")),
+					legacyIssueDetail?.log && h(Card, { title: "Pipeline 执行日志（Markdown）" }, h("pre", { style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 500, overflow: "auto", fontSize: 11, color: T.fg2, background: T.layer1, borderRadius: R.inner, padding: 12 } }, legacyIssueDetail.log)),
+					h(Card, { title: "操作审计", extra: h("span", { style: small }, `${w.audit?.length ?? 0} records`) }, (w.audit ?? []).length ? w.audit.map(a => h("div", { key: a.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "7px 0" } }, h("b", { style: { fontSize: 11 } }, a.action), h("div", { style: small }, `${a.actor} · ${a.subject_type}:${a.subject_id} · ${relTime(a.created_at)}`), h("div", { style: { fontSize: 10, color: T.fg2, overflowWrap: "anywhere" } }, JSON.stringify(a.details ?? {})))) : h(EmptyState, null, "暂无相关审计操作。")),
 					h(Card, { title: t("history"), extra: h("span", { style: small }, `${events.length} events`) }, history.length ? history : h("div", { style: small }, t("noHistory"))));
 			}
 
@@ -617,7 +646,7 @@ window.__ModuleLoader__.load({
 				};
 				return PORTAL(h("div", { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 },
 					onClick: (e) => { if (e.target === e.currentTarget) setCreating(false); } },
-					h("form", { onSubmit: submit, style: { background: "var(--dsw-alias-bg-layer-2, #1a2029)", border: `1px solid ${T.border}`, borderRadius: 12, padding: 20, width: "min(480px, 92vw)", color: T.fg } },
+					h("form", { onSubmit: submit, style: { background: "var(--dsw-alias-bg-layer-2, #1a2029)", border: `1px solid ${T.border}`, borderRadius: R.modal, padding: 20, width: "min(480px, 92vw)", color: T.fg } },
 						h("div", { style: { fontSize: 15, fontWeight: 700, marginBottom: 12 } }, "新建工程工单"),
 						field("标题", h(PrimInput, { name: "title", required: true, placeholder: "例如：LoongArch 某指令选择错误" })),
 						h("div", { style: { display: "flex", gap: 8 } },
@@ -647,10 +676,10 @@ window.__ModuleLoader__.load({
 			else if (view === "dash") viewEl = h("div", null,
 				statsRow(),
 				h("div", { style: { display: "grid", gridTemplateColumns: narrow ? "1fr" : "1.2fr 1fr", gap: 12, marginTop: 12 } },
-					h(Card, { title: "工作流运行" + (cc?.runs?.length ? `（${cc.runs.length}）` : "") },
-						cc?.runs?.length ? cc.runs.map(runRow) : h("div", { style: { color: T.fg3, fontSize: 12, padding: "8px 0" } }, "暂无运行。左侧「新建工单」创建并启动。")),
-					h(Card, { title: "工程工单" + (cc?.work_items?.length ? `（${cc.work_items.length}）` : "") },
-						cc?.work_items?.length ? cc.work_items.map(workItemRow) : h("div", { style: { color: T.fg3, fontSize: 12, padding: "8px 0" } }, "还没有工单。"))));
+					h(Card, { title: ["工作流运行", cc?.runs?.length ? ` (${cc.runs.length})` : ""] },
+						cc?.runs?.length ? cc.runs.map(runRow) : h(EmptyState, null, "暂无运行。左侧「新建工单」创建并启动。")),
+					h(Card, { title: ["工程工单", cc?.work_items?.length ? ` (${cc.work_items.length})` : ""] },
+						cc?.work_items?.length ? cc.work_items.map(workItemRow) : h(EmptyState, null, "还没有工单。"))));
 			else if (view === "issues") viewEl = selectedWorkItem ? issueDetailView() : h("div", { style: { display: "flex", flexDirection: "column", gap: 12 } },
 				h(Card, { title: "LLVM 上游 Issue · Legacy Pipeline", extra: h("div", { style: { display: "flex", gap: 6 } },
 					h(PrimButton, { disabled: busy != null, onClick: () => act("legacy:poll", () => api("legacy-pipeline/poll", { body: {} })) }, "立即扫描上游"),
@@ -659,7 +688,7 @@ window.__ModuleLoader__.load({
 					h(PrimButton, { disabled: busy != null, onClick: () => act("migration:import", () => api("migration/import-legacy", { body: {} })) }, "导入 LAEP 工单")) },
 					(cc?.legacy_pipeline?.issues ?? []).filter(i => !issueQuery || (`${i.number} ${i.title} ${i.stage}`).toLowerCase().includes(issueQuery.toLowerCase())).length ? cc.legacy_pipeline.issues.filter(i => !issueQuery || (`${i.number} ${i.title} ${i.stage}`).toLowerCase().includes(issueQuery.toLowerCase())).map(i => h("div", { key: i.number, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "9px 0", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
 						h("b", { style: { fontSize: 12 } }, `#${i.number} ${i.title}`), h("span", { style: { flex: 1 } }), h(Pill, { s: i.stage }), h("span", { style: { fontSize: 11, color: T.fg3 } }, relTime(i.updated_at)), i.url && h("a", { href: i.url, target: "_blank", rel: "noreferrer", style: { color: T.link, fontSize: 11 } }, "上游 ↗"))) : h("div", { style: { fontSize: 12, color: T.fg3 } }, "尚未发现上游 Issue，或旧 Pipeline 状态尚未初始化。")),
-				h(Card, { title: `LAEP 统一工单（${cc?.work_items?.length ?? 0}）`, extra:h(PrimInput,{value:issueQuery,onChange:e=>setIssueQuery(e.target.value),placeholder:"搜索 Issue / WorkItem…",style:{maxWidth:220}}) }, cc?.work_items?.filter(w=>!issueQuery||(`${w.title} ${w.description} ${w.source_ref?.id??""}`).toLowerCase().includes(issueQuery.toLowerCase())).length ? cc.work_items.filter(w=>!issueQuery||(`${w.title} ${w.description} ${w.source_ref?.id??""}`).toLowerCase().includes(issueQuery.toLowerCase())).map(workItemRow) : h("div", { style: { fontSize: 12, color: T.fg3 } }, "尚无已迁移或新建的 LAEP 工单。")));
+				h(Card, { title: ["LAEP 统一工单", cc?.work_items?.length ? ` (${cc.work_items.length})` : ""], extra:h(PrimInput,{value:issueQuery,onChange:e=>setIssueQuery(e.target.value),placeholder:"搜索 Issue / WorkItem…",style:{maxWidth:220}}) }, cc?.work_items?.filter(w=>!issueQuery||(`${w.title} ${w.description} ${w.source_ref?.id??""}`).toLowerCase().includes(issueQuery.toLowerCase())).length ? cc.work_items.filter(w=>!issueQuery||(`${w.title} ${w.description} ${w.source_ref?.id??""}`).toLowerCase().includes(issueQuery.toLowerCase())).map(workItemRow) : h(EmptyState, null, "尚无已迁移或新建的 LAEP 工单。")));
 			else if (view === "runs") viewEl = runsView();
 			else if (view === "analytics") viewEl = analyticsView();
 			else if (view === "knowledge") viewEl = knowledgeView();
@@ -683,18 +712,20 @@ window.__ModuleLoader__.load({
 			return h("div", { style: { display: "flex", flexDirection: "column", height: "100%", color: T.fg } },
 				h("div", { key: "head", style: { display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", borderBottom: `1px solid ${T.borderSoft}`, flexWrap: "wrap" } },
 					h("b", { style: { fontSize: 13 } }, "LAEP · LLVM Engineering Platform"),
-					waitingRuns > 0 && h("span", { title: "有工单等待人工检查点", style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: T.warn, cursor: "default", fontWeight: 600 } }, h(Dot, { color: T.warn, size: 6 }), `等待人工 ×${waitingRuns}`),
-					cc && h("span", { style: { fontSize: 11, color: T.fg3 } }, `工单 ${cc.counts?.work_items ?? 0} · 运行 ${cc.counts?.runs ?? 0} · PatchSet ${cc.counts?.patchsets ?? 0}`),
+					waitingRuns > 0 && h("span", { title: "有工单等待人工检查点", style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: T.warn, cursor: "default", fontWeight: 600 } }, h(Dot, { color: T.warn, size: 6 }), "等待人工", ` ×${waitingRuns}`),
+					cc && h("span", { style: { fontSize: 11, color: T.fg3 } }, lang === "zh"
+						? `工单 ${cc.counts?.work_items ?? 0} · 运行 ${cc.counts?.runs ?? 0} · PatchSet ${cc.counts?.patchsets ?? 0}`
+						: `Work items ${cc.counts?.work_items ?? 0} · Runs ${cc.counts?.runs ?? 0} · PatchSets ${cc.counts?.patchsets ?? 0}`),
 					h("span", { style: { flex: 1 } }),
-					h("div", { style: { display: "inline-flex", gap: 2 } }, tabs.map(([k, label]) => h("button", {
+					h("div", { style: { display: "inline-flex", gap: 2, overflowX: "auto", minWidth: 0, maxWidth: "100%", flexWrap: "nowrap", scrollbarWidth: "thin" } }, tabs.map(([k, label]) => h("button", {
 						key: k, onClick: () => setView(k),
-						style: { border: "none", cursor: "pointer", fontSize: 12, padding: "4px 10px", borderRadius: 6, whiteSpace: "nowrap",
+						style: { border: "none", cursor: "pointer", fontSize: 12, padding: "4px 10px", borderRadius: R.inner, whiteSpace: "nowrap",
 							background: view === k ? T.layer2 : "transparent", color: view === k ? T.fg : T.fg2, fontWeight: view === k ? 600 : 400 },
 					}, label))),
-					h("button", { onClick: () => setLanguage(lang === "zh" ? "en" : "zh"), title: "Language / 语言", style: { border: `1px solid ${T.border}`, background: T.layer1, color: T.fg, borderRadius: 7, padding: "5px 8px", cursor: "pointer", fontSize: 11 } }, lang === "zh" ? "EN" : "中文"),
-					h(PrimButton, { variant: "primary", onClick: () => setCreating(true) }, lang === "zh" ? "＋ 新建工单" : "＋ New issue"),
+					h("button", { onClick: () => setLanguage(lang === "zh" ? "en" : "zh"), title: "Language / 语言", style: { border: `1px solid ${T.border}`, background: T.layer1, color: T.fg, borderRadius: R.inner, padding: "5px 8px", cursor: "pointer", fontSize: 11 } }, lang === "zh" ? "EN" : "中文"),
+					h(PrimButton, { variant: "primary", onClick: () => setCreating(true) }, "＋ 新建工单"),
 					h("button", { onClick: () => refresh(), title: "手动刷新（每 20s 自动刷新）", disabled: busy != null,
-						style: { border: "none", background: "transparent", color: T.fg2, cursor: busy != null ? "default" : "pointer", width: 26, height: 26, borderRadius: 7, fontSize: 13, opacity: busy != null ? .5 : 1 } }, busy === "refresh" ? "…" : "⟳"),
+						style: { border: "none", background: "transparent", color: T.fg2, cursor: busy != null ? "default" : "pointer", width: 26, height: 26, borderRadius: R.inner, fontSize: 13, opacity: busy != null ? .5 : 1 } }, busy === "refresh" ? "…" : "⟳"),
 					error && h("span", { style: { color: T.err, fontSize: 11, flexBasis: "100%" } }, "API 加载失败：" + error),
 				),
 				h("div", { key: "body", style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "10px 14px 16px", boxSizing: "border-box" } },
