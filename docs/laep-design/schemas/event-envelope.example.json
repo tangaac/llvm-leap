@@ -1,0 +1,33 @@
+{
+  "event_id": "evt_01JEXAMPLE",
+  "event_type": "patchset.created",
+  "event_version": 1,
+  "occurred_at": "2026-11-30T01:30:00.000Z",
+  "recorded_at": "2026-11-30T01:30:00.120Z",
+  "actor": {
+    "type": "agent",
+    "id": "role:llvm-worker",
+    "session_id": "session-example"
+  },
+  "aggregate": {
+    "type": "work_item",
+    "id": "wi_example",
+    "version": 12
+  },
+  "workflow_run_id": "run_example",
+  "task_id": "task_example",
+  "correlation_id": "corr_example",
+  "causation_id": "evt_previous",
+  "idempotency_key": "patchset-created-run-example-task-example-head-abc123",
+  "payload": {
+    "patchset_id": "ps_example_v2",
+    "base_commit_sha": "0123456789abcdef",
+    "head_commit_sha": "abcdef0123456789",
+    "diff_sha256": "sha256:example"
+  },
+  "metadata": {
+    "workflow_id": "llvm.issue-fix",
+    "workflow_version": 1,
+    "policy_version": "issue-fix-policy-v1"
+  }
+}

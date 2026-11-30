@@ -140,3 +140,10 @@ The implementer refuses to work on a dirty tree or an already-existing `ai/llvm-
 - Issue details are supplied manually; GitHub API/Webhook integration is not included.
 - AI review findings are returned, but automatic revision loops are not included.
 - PR publishing and human-review feedback are the next implementation phase.
+
+
+## LAEP — LLVM AI Engineering Platform (new Phase 0–5 implementation)
+
+This package now includes the extensible platform core in `platform/` alongside the original operational LLVM issue workflow. It adds universal Work Items, versioned workflow DAGs, Harness-backed role execution tools, immutable PatchSets, independent review/approval gates, a local engineering console and an idempotent legacy-ticket importer.
+
+Quick start: `npm test && npm run doctor && npm start`, then open `http://127.0.0.1:8787`. Detailed setup, API routes, DSH tools, migration instructions and operational limitations are in [`platform/README.md`](platform/README.md). Existing `pipeline-state.json` is not modified automatically.

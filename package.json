@@ -1,19 +1,25 @@
 {
   "name": "dsh-llvm-issue-workflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "LLVM issue analysis, implementation and independent review workflow for DeepSeek Harness",
+  "description": "LLVM AI Engineering Platform: workflow orchestration, agent team, patch review and DSH integration",
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/*.spec.js"
+    "test": "node --test tests/*.spec.js",
+    "start": "node platform/cli.js start",
+    "doctor": "node platform/cli.js doctor",
+    "import:legacy": "node platform/cli.js import-legacy"
   },
   "files": [
     "index.js",
     "client.js",
     "pipeline",
+    "platform",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "README-LAEP.md",
+    "docs/laep-design"
   ],
   "engines": {
     "node": ">=24.9.0",
@@ -41,5 +47,8 @@
       ]
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "bin": {
+    "laep": "./platform/cli.js"
+  }
 }

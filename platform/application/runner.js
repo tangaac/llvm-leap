@@ -1,0 +1,31 @@
+import {readyTasks} from '../domain/workflow.js'
+import {captureWorktreePatch} from '../runtime/git-snapshot.js'
+import {loadConfig} from '../../pipeline/config.js'
+export class WorkflowRunner{
+ constructor(service,harness,{snapshotter=captureWorktreePatch,mainCheckout=()=>loadConfig().mainCheckout}={}){this.service=service;this.harness=harness;this.snapshotter=snapshotter;this.mainCheckout=mainCheckout}
+ async advance(runId){
+  const run=await this.service.getRun(runId)
+  if(['paused','cancelled','succeeded','failed'].includes(run.status))return{run,status:'not-runnable'}
+  const ready=readyTasks(run.tasks);if(!ready.length)return{run,status:run.status}
+  const task=ready[0];await this.service.transitionTask(task.id,'ready');await this.service.transitionTask(task.id,'running')
+  const item=await this.service.getWorkItem(run.work_item_id);let output,state,patchset=null
+  try{output=await this.harness.runTask({role:task.owner_role,task,workItem:item,context:{run}});state=output?.status==='waiting_human'?'waiting_human':output?.status==='failed'?'failed':'succeeded'}
+  catch(e){output={error:String(e.message??e)};state='failed'}
+  // Snapshot the implementation's complete working tree (including untracked
+  // files) into a content-addressed PatchSet before any later check/review task.
+  // A temporary Git index and dangling commit object are used; branch, real index,
+  // worktree and remotes are not mutated, and no push is possible here.
+  if(task.task_type==='implementation'&&state==='succeeded'){
+   if(!item.workspace_path){state='waiting_human';output={...output,patch_capture_error:'No isolated workspace_path configured'}}
+   else try{const snap=this.snapshotter(item.workspace_path,this.mainCheckout(),runId);if(!snap){state='waiting_human';output={...output,patch_capture_error:'Implementation produced no diff'}}else patchset=await this.service.createPatchSet({work_item_id:item.id,run_id:runId,...snap})}catch(e){state='waiting_human';output={...output,patch_capture_error:String(e.message??e)}}
+  }
+  const result=await this.service.transitionTask(task.id,state,{output:output??null,session_id:output?.session_id})
+  let quality_check=null,review=null
+  const itemPatchsets=(await this.service.getWorkItem(run.work_item_id)).patchsets.sort((a,b)=>b.sequence-a.sequence)
+  const latestPatch=itemPatchsets[0]
+  if(latestPatch&&task.task_type==='verification')quality_check=await this.service.recordQualityCheck(latestPatch.id,{check_type:'llvm-test',status:state==='succeeded'?'passed':'failed',command:(output?.tests??[]).join(' && '),summary:output?.summary??'',evidence:output?.tests??[]})
+  if(latestPatch&&task.task_type==='independent_review'){const findings=output?.findings??[];const blocking=findings.some(f=>['critical','high'].includes(f.severity));review=await this.service.review(latestPatch.id,{kind:'ai',reviewer_id:task.owner_role,status:state==='succeeded'&&!blocking?'accepted':'changes_requested',summary:output?.summary??'',findings})}
+  return{status:result.run.status,task:result.task,output,patchset,quality_check,review}
+ }
+ async drain(runId,{maxSteps=20}={}){const results=[];for(let i=0;i<maxSteps;i++){const r=await this.advance(runId);results.push(r);if(['waiting_human','succeeded','failed','paused','cancelled','not-runnable'].includes(r.status))break}return results}
+}

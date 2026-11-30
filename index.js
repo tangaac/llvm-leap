@@ -2,6 +2,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { definePipelineTools, pollUpstreamIssues } from './pipeline/tools.js'
 import { dispatch as uiDispatch } from './pipeline/ui-api.js'
 import { installTranscriptCapture } from './pipeline/transcript.js'
+import { defineLaepTools } from './platform/dsh-tools.js'
 
 export const name = 'llvm-issue-workflow'
 // `subagents` seam runs the role agents; the host workflow engine is broken in
@@ -38,6 +39,10 @@ export function apply(ctx) {
   for (const tool of definePipelineTools(defineTool)) {
     ctx.tools.register(tool)
   }
+
+  // LAEP Phase 0–5 domain/workflow/patch-review tools. The existing issue pipeline
+  // remains available as a compatibility workflow while new work items use LAEP.
+  for (const tool of defineLaepTools()) ctx.tools.register(tool)
 
   // Dashboard HTTP API. The client half fetches these routes directly (the browser
   // cannot call ctx.tools); uiDispatch delegates to the same pipeline/ modules the
