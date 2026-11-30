@@ -141,6 +141,14 @@ export function logWebhookEvent(entry) {
 
 // Panel view: last received event + 24h counters, derived ONLY from the log
 // (one source of truth, no second counter state to keep in sync).
+export function webhookRecentEvents(limit = 100) {
+  try {
+    const file = eventLogPath()
+    if (!existsSync(file)) return []
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean).slice(-Math.min(1000, Math.max(1, Number(limit) || 100))).reverse().flatMap(line => { try { const x=JSON.parse(line); return [{ at:x.at??null, object_kind:x.object_kind??null, project:x.project??null, iid:x.iid??null, note_id:x.note_id??null, author:x.author??null, action:x.action??null }] } catch { return [] } })
+  } catch { return [] }
+}
+
 export function webhookStats() {
   try {
     const file = eventLogPath()

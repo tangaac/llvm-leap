@@ -1,20 +1,33 @@
 # dsh-llvm-issue-workflow
 
-Two layers in one bundle:
+The bundle contains three cooperating layers:
 
 1. **Legacy single-issue tool** `llvm_issue_prepare_patch` — analyst → implementer → reviewer for a manually supplied issue.
-2. **llvm-la automation pipeline** (`pipeline/`) — the full discovered-to-upstream-ready flow, driven by scheduled pipeline ticks. See `pipeline/README.md` for the design (grilling-consensus), state machine, configuration and credentials.
-3. **Dashboard UI** (`client.js`) — a host-shell main-area panel (左栏「自动化任务」下方，LLVM 流水线；总览 / 救援 / 车间 / 配置) registered via the client `slots` seam (`sidebar.panellist` + `main`), replacing the earlier dsh-better-sidebar tab. Form controls ride the host's own `dsh-client-ui-primitives` (native MenuSurface model picker, Input, SettingsSecretField, DisclosureRow, Button) with hand-rolled fallbacks when the primitives seam is unavailable. Design agreed 2026-11-24 (grilling consensus), extended 2026-11-24 v2, UI polish 2026-11-24 v3 (dsw-token theming, action-first list, narrow-pane collapse), reliability hardening 2026-11-25 (state lock, effects backoff, health entries, publish modes, pause, bounded re-triage, notify queue, panel search; design notes removed from docs/, see git history):
+2. **LLVM automation adapter** (`pipeline/`) — upstream Issue polling, triage, DSH role sessions, transcript capture, internal GitLab webhook processing, review wakeups and the existing write-ahead MR side-effect queue.
+3. **LAEP control plane** (`platform/`) — unified WorkItems, versioned Workflow Definitions, Runs/Tasks, PatchSets, Review/Approval, persistent Scheduler, Outbox, Session Registry, Knowledge Base and operational APIs.
 
-- **总览**：三问健康条（下一步动作 · 阶段推导一致性 · GitLab token · 轮询节拍，学自 dsh-superagent 面板原则；2026-11-25 起含系统问题 ×连败、暂停态、发布模式、死信重置入口；2026-11-26 起含 Webhook 最近接收/无事件警告）+ 阶段计数徽章（可点过滤）+ 列表搜索（#编号/标题/MR）+ issue 列表/详情（事件时间线、分诊坐标 P 徽章、triage 理由、log.md、分诊摘要 digest.md、diff stat、agent 会话归档倒带、外链）。60s 自动刷新（无动效：动效底座 2026-11-27 下线）。
-- **救援页**：挂起 issue 的交接材料（卡点/worktree/log 尾部）+「我修完了，送回质量门」按钮（Q20-A：质量门不因人写代码而豁免）。
-- **车间页**：每角色模型档位编辑（`model_*` 配置键，`agentOptions` 注入，Q23-B）+ 提示词只读查看（`pipeline/prompts/<role>.md`，改文件即生效，Q24-B/Q29-A）。
-- **操作**：`Poll issues`（轮询上游 issue + 收内部需求单，无风险）；`Advance`（手动投递 tick，带确认）。
-- **配置页**：`~/tangyan/llvm-pipeline/ui-config.json`（文件 > env > 默认值，保存即生效）；GitLab token 走 0600 文件只显掩码；「测试连接」。
-- **数据路径**：浏览器不能调 `ctx.tools`，host half 经 `webServer.register` 暴露 `/llvm-pipeline/api/*`，与工具共享同一份 pipeline/ 实现（单一读取路径）。
-- **角色对话轨迹**（2026-11-25，design-v4 C1）：每个角色调用的**思考过程与工具调用**都被采集（子会话自定 id + `session/event` 实时抓取）→ `issues/N/sessions/*.jsonl`；归档 md 里带「对话轨迹」小节，面板工单详情可看「会话存档」与「原始事件流」。以前只能看到结论，现在能看到过程。
-- **一键进入角色会话**（2026-11-25，design-v4 C3）：工单详情的「角色会话」列表里，每条角色运行都带「打开会话」按钮 —— 直接跳进 DSH 工作区里那个子会话（角色标签、轮次、事件数、会话 id 均可看，会话 id 可复制）。子会话经它的直接父会话（跑角色的 tick 会话）寻址。
-- client half 是手写的 DSH ModuleLoader 格式，无前端构建链；改 client.js 后靠 client-HMR 热更。
+## LAEP productized workspace (0.3.0)
+
+The primary operator UI is the embedded React workspace in `client.js`, mounted by the DSH client ModuleLoader and using the existing DSH React runtime. It includes Command Center, Issue Center, Workflow Runs, Patch Review, Workflow Editor, Agents & Workflows, Schedules, GitLab Integration, AI Sessions, Knowledge, Analytics, Logs/Audit and Settings. No second React runtime or separate frontend build chain is introduced.
+
+The UI talks to `/laep/api/*`; the DSH `laep_*` tools and HTTP API share the same LAEP service/store. Legacy pipeline tickets are incrementally synchronized into WorkItems by stable external identity. The old `llvm_pipeline_*` tools and `/llvm-pipeline/api/*` remain available as compatibility adapters.
+
+Persistent Schedules support interval/Cron + IANA timezone, Workflow/legacy/DSH targets, manual trigger, edit/enable/disable, execution history, leases, retry backoff and misfire policy. Automatic Issue Scanning and Automatic AI Fix are separate persistent switches. Workflow schedules create WorkItems and WorkflowRuns; Agent execution still requires a DSH Harness tool context (`laep_run_next_task`). For unattended AI work, configure a DSH Schedule Task to invoke the LAEP run tool, or use the DSH Task compatibility target.
+
+GitLab integration includes PAT configuration, project listing/selection, Webhook Secret generation, automatic project Webhook create/update/test/delete, redacted inbound event history and MR listing. Session Registry combines legacy transcript sessions and LAEP task sessions; the panel shows redacted event summaries and copies the DSH navigation payload where available. Knowledge entries remain drafts until a maintainer approves them; only approved entries are exposed to the `laep_search_knowledge` tool.
+
+See [`README-LAEP.md`](README-LAEP.md), [`platform/README.md`](platform/README.md), and [`docs/laep-design/12-ui-productization-implementation.md`](docs/laep-design/12-ui-productization-implementation.md) for API routes, operational limits, security and rollout.
+
+## DSH installation and runtime
+
+- Install/reload the plugin using the normal DSH plugin mechanism; the full React workspace appears in the plugin's main panel.
+- Production runtime requirement: Node.js >=24.9.0 and DSH >=0.2.2-rc.1 <0.3.0.
+- Data defaults to `~/tangyan/laep` (`LAEP_HOME`) and `~/tangyan/llvm-pipeline` (`LLVM_PIPELINE_HOME`). Back up both before rollout.
+- `npm test` runs the automated suite; `npm run doctor` checks the local LAEP store/workflows. `npm start` starts a standalone API/compatibility console; it is not the embedded DSH React panel.
+
+## Legacy pipeline panel notes
+
+The prior panel design (总览 / 救援 / 车间 / 配置) has been replaced by the LAEP workspace. Pipeline modules and tools remain in place, including triage, role prompts, rescue handoff, publish queue, notifications, memory and webhook receiver. The embedded LAEP panel uses `/laep/api/*`; the legacy receiver stays at `/llvm-pipeline/api/gitlab-webhook` by default.
 
 ## v2 pipeline architecture (design-v2.md, 2026-11-24)
 

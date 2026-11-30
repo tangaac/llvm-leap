@@ -27,7 +27,7 @@ import { listPromptRoles, readPromptSource } from './prompts.js'
 import { summarize as effectsSummary, resetDead } from './effects.js'
 import { withLock, lockInfo } from './lock.js'
 import { problems as healthProblems, snapshot as healthSnapshot } from './health.js'
-import { readSessionMeta, deepLinkTarget } from './transcript.js'
+import { readSessionMeta, deepLinkTarget, readTranscript, renderTimeline } from './transcript.js'
 
 const STAGE_ORDER = [
   'needs_human', 'ready_observe', 'triaging', 'fixing', 'fix_failed', 'revising', 'publishing',
@@ -468,6 +468,44 @@ export async function dispatch(method, body = {}, services = {}) {
         return { number, kind, file: name, title: `${name} — #${number}`, md: readFileSync(p, 'utf8') }
       }
       throw new Error(`unknown reader kind ${kind}`)
+    }
+    case 'sessions': {
+      const cfg = loadConfig()
+      const state = loadState()
+      let dirs = []
+      try { dirs = readdirSync(path.join(cfg.pipelineHome, 'issues'), { withFileTypes: true }).filter(d => d.isDirectory() && /^\d+$/.test(d.name)).map(d => Number(d.name)) } catch {}
+      const out = []
+      for (const number of dirs) {
+        const dir = path.join(cfg.pipelineHome, 'issues', String(number), 'sessions')
+        let files = []
+        try { files = readdirSync(dir).filter(f => f.endsWith('.jsonl')) } catch { continue }
+        const rec = Object.values(state.tickets).find(x => Number(x.number) === number)
+        for (const file of files) {
+          const id = file.replace(/\.jsonl$/, '')
+          const meta = readSessionMeta(number, id)
+          out.push({ ...meta, number, issue_title: rec?.title ?? `LLVM Issue #${number}`, target: deepLinkTarget(meta), file })
+        }
+      }
+      return out.sort((a,b) => String(b.started_at ?? '').localeCompare(String(a.started_at ?? '')))
+    }
+    case 'session_detail': {
+      const number = Number(body.number)
+      const sessionId = String(body.session_id ?? '')
+      if (!/^llvm-issue-\d+-(gate|worker|checker)-r\d+-[A-Za-z0-9_-]+$/.test(sessionId) || !sessionId.startsWith(`llvm-issue-${number}-`)) throw new Error('invalid session id')
+      const events = readTranscript(number, sessionId)
+      const meta = readSessionMeta(number, sessionId)
+      const timeline = events.map(ev => {
+        const d = ev?.data ?? {}
+        let summary = ev.type
+        if (ev.type === 'tool/call') summary = `调用工具：${String(d.name ?? 'unknown')}`
+        else if (ev.type === 'tool/result') summary = '工具执行完成（详细参数与原始输出未在控制台展开）'
+        else if (ev.type === 'assistant/message') summary = (d.message?.content ?? []).filter(c => c?.type === 'text' && c.text).map(c => String(c.text).slice(0, 600)).join(' ').slice(0, 600) || 'Agent 消息（无可展示文本）'
+        else if (ev.type === 'session/created') summary = `会话创建 · 工作目录 ${String(d.cwd ?? '未知').slice(0, 180)}`
+        else if (ev.type === 'subagent/descriptor') summary = `Agent：${String(d.label ?? '未命名')} · ${String(d.mode ?? '')}`
+        else if (ev.type === 'session/title') summary = `标题：${String(d.title ?? '').slice(0, 180)}`
+        return { type: ev.type, time: ev.time ? new Date(ev.time).toISOString() : null, summary }
+      })
+      return { meta, target: deepLinkTarget(meta), timeline }
     }
     case 'session': {
       // Read-only replay of one archived agent session (Q31).

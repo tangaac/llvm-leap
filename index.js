@@ -3,7 +3,7 @@ import { definePipelineTools, pollUpstreamIssues } from './pipeline/tools.js'
 import { dispatch as uiDispatch } from './pipeline/ui-api.js'
 import { installTranscriptCapture } from './pipeline/transcript.js'
 import { defineLaepTools } from './platform/dsh-tools.js'
-import { laepDispatch } from './platform/web-api.js'
+import { laepDispatch, configureLaepScheduleDispatch, tickLaepScheduler, tickLaepOutbox, tickLaepLegacySync } from './platform/web-api.js'
 
 export const name = 'llvm-issue-workflow'
 // `subagents` seam runs the role agents; the host workflow engine is broken in
@@ -86,6 +86,27 @@ export function apply(ctx) {
       }
     },
   }), 'llvm-pipeline: dashboard api routes')
+
+  // Persistent LAEP scheduler. Schedule definitions and run leases live in the
+  // LAEP store; DSH Schedule Service is used only as the execution delivery
+  // adapter for the referenced DSH task. The browser never owns a timer.
+  ctx.effect(() => {
+    let schedule = null
+    try { schedule = ctx.get('schedule') } catch { /* non-web DSH profile */ }
+    configureLaepScheduleDispatch(async ({ id }) => {
+      if (!schedule?.run) throw new Error('DSH Schedule Service unavailable in this profile')
+      const result = await schedule.run({ id })
+      if (result && typeof result === 'object' && result.code === 'schedule_execution_pending') throw new Error('DSH scheduled task is already running')
+      return result
+    }, async () => {
+      if (!schedule?.list) return { available: false, items: [] }
+      const page = await schedule.list({ active: true, limit: 100 })
+      return { available: true, items: (page?.items ?? []).map(x => ({ id: x.id, title: x.title ?? x.name ?? x.id, prompt: String(x.prompt ?? '').slice(0, 180) })) }
+    }, async () => uiDispatch('advance', {}, { schedule }))
+    const timer = setInterval(() => { tickLaepScheduler().catch(err => console.warn('LAEP scheduler tick failed:', err)); tickLaepOutbox().catch(err => console.warn('LAEP outbox tick failed:', err)) }, 5000)
+    const syncTimer = setInterval(() => tickLaepLegacySync().catch(err => console.warn('LAEP legacy sync failed:', err)), 30000)
+    return () => { clearInterval(timer); clearInterval(syncTimer) }
+  }, 'laep: persistent scheduler worker')
 
   // LAEP control-plane API (/laep/api/*) for the LAEP panel in the client half.
   // GET reads, POST commands; no agent execution over HTTP (see platform/web-api.js).

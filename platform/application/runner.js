@@ -1,13 +1,13 @@
-import {readyTasks} from '../domain/workflow.js'
 import {captureWorktreePatch} from '../runtime/git-snapshot.js'
 import {loadConfig} from '../../pipeline/config.js'
 export class WorkflowRunner{
  constructor(service,harness,{snapshotter=captureWorktreePatch,mainCheckout=()=>loadConfig().mainCheckout}={}){this.service=service;this.harness=harness;this.snapshotter=snapshotter;this.mainCheckout=mainCheckout}
  async advance(runId){
-  const run=await this.service.getRun(runId)
-  if(['paused','cancelled','succeeded','failed'].includes(run.status))return{run,status:'not-runnable'}
-  const ready=readyTasks(run.tasks);if(!ready.length)return{run,status:run.status}
-  const task=ready[0];await this.service.transitionTask(task.id,'ready');await this.service.transitionTask(task.id,'running')
+  const before=await this.service.getRun(runId)
+  if(['paused','cancelled','succeeded','failed'].includes(before.status))return{run:before,status:'not-runnable'}
+  const task=await this.service.claimNextTask(runId)
+  if(!task){const current=await this.service.getRun(runId);return{run:current,status:current.status}}
+  const run=before
   const item=await this.service.getWorkItem(run.work_item_id);let output,state,patchset=null
   try{output=await this.harness.runTask({role:task.owner_role,task,workItem:item,context:{run}});state=output?.status==='waiting_human'?'waiting_human':output?.status==='failed'?'failed':'succeeded'}
   catch(e){output={error:String(e.message??e)};state='failed'}
@@ -19,7 +19,10 @@ export class WorkflowRunner{
    if(!item.workspace_path){state='waiting_human';output={...output,patch_capture_error:'No isolated workspace_path configured'}}
    else try{const snap=this.snapshotter(item.workspace_path,this.mainCheckout(),runId);if(!snap){state='waiting_human';output={...output,patch_capture_error:'Implementation produced no diff'}}else patchset=await this.service.createPatchSet({work_item_id:item.id,run_id:runId,...snap})}catch(e){state='waiting_human';output={...output,patch_capture_error:String(e.message??e)}}
   }
-  const result=await this.service.transitionTask(task.id,state,{output:output??null,session_id:output?.session_id})
+  const retryMax=Number(task.retry_policy?.max_attempts??2)
+  if(state==='failed'&&task.attempt_count<retryMax){const retry=await this.service.transitionTask(task.id,'pending',{output:output??null,session_id:output?.session_id,error:output?.error??output?.summary??'task failed',retry_scheduled:true});return{status:'retry_scheduled',task:retry.task,output,attempt:task.attempt_count,max_attempts:retryMax}}
+  const result=await this.service.transitionTask(task.id,state,{output:output??null,session_id:output?.session_id,error:output?.error})
+  if(result.ignored)return{status:'cancelled',task:result.task,output}
   let quality_check=null,review=null
   const itemPatchsets=(await this.service.getWorkItem(run.work_item_id)).patchsets.sort((a,b)=>b.sequence-a.sequence)
   const latestPatch=itemPatchsets[0]

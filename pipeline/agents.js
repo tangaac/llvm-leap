@@ -151,6 +151,7 @@ export async function runAgent({ exec, label, role, issueNumber, round, prompt, 
   // sequence-number dedupe in transcript.js makes the overlap harmless.
   const detachCapture = attachSessionCapture(parent?.ctx)
   let activation
+  let actualSessionId = sessionId
   try {
     try {
       activation = await runtime.startActivation({
@@ -185,9 +186,9 @@ export async function runAgent({ exec, label, role, issueNumber, round, prompt, 
     detachCapture()
   }
   if (!ok) {
-    return { ok: false, stopReason: result.stopReason, diagnostic: result.diagnostic, output: result.output };
+    return { ok: false, stopReason: result.stopReason, diagnostic: result.diagnostic, output: result.output, sessionId: actualSessionId };
   }
-  return { ok: true, structured: result.structured };
+  return { ok: true, structured: result.structured, sessionId: actualSessionId };
 }
 
 // --- Role model routes from config (empty value = inherit parent) ------------
