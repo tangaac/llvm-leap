@@ -1,7 +1,12 @@
-import {captureWorktreePatch} from '../runtime/git-snapshot.js'
-import {loadConfig} from '../../pipeline/config.js'
+// Application-layer runner (candidate #2, architecture review 2026-11-30):
+// this module no longer imports pipeline/config.js (module-load side effect:
+// reads ui-config) or runtime/git-snapshot.js. Snapshot wiring is injected —
+// {snapshotter, mainCheckout} — by the composition root (platform/runtime.js).
+// Unconfigured snapshotting degrades safely: an implementation task that
+// "succeeded" becomes waiting_human with patch_capture_error instead of
+// writing a PatchSet or touching any worktree.
 export class WorkflowRunner{
- constructor(service,harness,{snapshotter=captureWorktreePatch,mainCheckout=()=>loadConfig().mainCheckout}={}){this.service=service;this.harness=harness;this.snapshotter=snapshotter;this.mainCheckout=mainCheckout}
+ constructor(service,harness,{snapshotter=null,mainCheckout=null}={}){this.service=service;this.harness=harness;this.snapshotter=snapshotter;this.mainCheckout=mainCheckout}
  async advance(runId){
   const before=await this.service.getRun(runId)
   if(['paused','cancelled','succeeded','failed'].includes(before.status))return{run:before,status:'not-runnable'}
@@ -17,6 +22,7 @@ export class WorkflowRunner{
   // worktree and remotes are not mutated, and no push is possible here.
   if(task.task_type==='implementation'&&state==='succeeded'){
    if(!item.workspace_path){state='waiting_human';output={...output,patch_capture_error:'No isolated workspace_path configured'}}
+   else if(!this.snapshotter||!this.mainCheckout){state='waiting_human';output={...output,patch_capture_error:'snapshotter/mainCheckout not wired at the composition root; implementation output cannot become a PatchSet'}}
    else try{const snap=this.snapshotter(item.workspace_path,this.mainCheckout(),runId);if(!snap){state='waiting_human';output={...output,patch_capture_error:'Implementation produced no diff'}}else patchset=await this.service.createPatchSet({work_item_id:item.id,run_id:runId,...snap})}catch(e){state='waiting_human';output={...output,patch_capture_error:String(e.message??e)}}
   }
   const retryMax=Number(task.retry_policy?.max_attempts??2)

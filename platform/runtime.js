@@ -34,6 +34,8 @@ import { OutboxWorker } from './application/outbox.js'
 import { loadState as loadLegacyPipelineState } from '../pipeline/state.js'
 import { dispatch as legacyPipelineDispatch } from '../pipeline/ui-api.js'
 import path from 'node:path'
+import { captureWorktreePatch } from './runtime/git-snapshot.js'
+import { loadConfig } from '../pipeline/config.js'
 
 let RUNTIME = null
 let RUNTIME_HOME = null
@@ -51,11 +53,15 @@ export async function listDshSchedules() { try { return await SCHEDULE_LIST() } 
 
 // The runner is executor-bound (DSH tools pass the per-call exec context), so
 // runnerFor() cheaply wraps the shared service per call instead of caching it.
-export function runnerFor(executor) { return new WorkflowRunner(getRuntime().service, { runTask: executor }) }
+// Candidate #2: the application layer no longer defaults these — patch
+// snapshot wiring is injected here, the only place that knows the legacy
+// config layout. WorkflowRunner degrades to waiting_human when unwired.
+const GIT_PATCH_CAPTURE = { snapshotter: captureWorktreePatch, mainCheckout: () => loadConfig().mainCheckout }
+export function runnerFor(executor) { return new WorkflowRunner(getRuntime().service, { runTask: executor }, GIT_PATCH_CAPTURE) }
 
 // HTTP path: advancing a run stops at human checkpoints instead of pretending
 // to run agents. Agent execution has no HTTP entry by design.
-const httpRunner = service => new WorkflowRunner(service, { runTask: async () => ({ status: 'waiting_human', summary: 'HTTP 通道不执行 Agent 任务；请在 DSH 会话中调用 laep_run_next_task。' }) })
+const httpRunner = service => new WorkflowRunner(service, { runTask: async () => ({ status: 'waiting_human', summary: 'HTTP 通道不执行 Agent 任务；请在 DSH 会话中调用 laep_run_next_task。' }) }, GIT_PATCH_CAPTURE)
 
 // Automation gate: one implementation, exercised by every dispatch path
 // (previously inlined in the HTTP adapter only — dsh-side schedule dispatch
