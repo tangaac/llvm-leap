@@ -632,7 +632,7 @@ window.__ModuleLoader__.load({
 						h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 } },
 							h(PrimButton, { onClick: () => setCreating(false), type: "button" }, "取消"),
 							h(PrimButton, { variant: "primary", busy: busy === "create", type: "submit" }, "创建工单")),
-					)));
+					)), document.body);
 			}
 			function field(label, control) {
 				return h("label", { style: { display: "block", flex: 1, marginBottom: 9 } },
