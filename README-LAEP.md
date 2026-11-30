@@ -3,6 +3,7 @@
 LAEP (LLVM AI Engineering Platform) is the unified operator/control plane for the LLVM automation plugin.
 
 - `client.js`: primary embedded React workspace mounted inside DSH.
+- `platform/ui/index.html`: standalone responsive bilingual operator console.
 - `platform/`: unified WorkItem, versioned Workflow, Run/Task state machine, persistent Scheduler, Outbox, Session Registry, Patch Review, Knowledge Base and API.
 - `pipeline/`: retained compatibility/execution adapter for upstream LLVM issue polling, DSH role agents, transcript capture, GitLab webhook processing and existing internal MR flow.
 
@@ -20,7 +21,7 @@ npm run doctor
 npm start
 ```
 
-`npm start` starts the standalone authenticated API/compatibility console at `http://127.0.0.1:8787`. The full React workspace is embedded in DSH after the plugin is installed/reloaded. Data defaults to `~/tangyan/laep`; override with `LAEP_HOME`.
+`npm start` starts the standalone authenticated bilingual operator console at `http://127.0.0.1:8787`. The full React workspace is embedded in DSH after the plugin is installed/reloaded. Data defaults to `~/tangyan/laep`; override with `LAEP_HOME`.
 
 Supported DSH production line: Node.js >=24.9.0, DSH >=0.2.2-rc.1 <0.3.0. The test suite is also compatible with Node 22.
 
@@ -28,9 +29,16 @@ Supported DSH production line: Node.js >=24.9.0, DSH >=0.2.2-rc.1 <0.3.0. The te
 
 Follow the plugin installation procedure in [`README.md`](README.md), reload the DSH profile, then open the LLVM Issue Workflow panel. Both `llvm_pipeline_*` and `laep_*` tool families remain registered.
 
-## Main UI modules
+## Operator experience 0.4.0
 
-Command Center · Issue Center · Workflow Runs · Patch Review · Workflow Editor · Agents & Workflows · Schedules · GitLab · AI Sessions · Knowledge · Analytics · Logs/Audit · Settings.
+- Issue 360°: current state, complete recorded lifecycle/events, Run/Task DAG, per-step session links, legacy pipeline event history, worktree and PatchSet references.
+- Session workbench: captured transcript events where available; otherwise explicit task input/output and adapter limitation notice.
+- Agent transparency: role catalog (mission/tool allowlist/forbidden actions) is separate from the actual `gate.md`, `worker.md`, and `checker.md` runtime prompt templates.
+- Observability: Domain Events, Audit Log, and Outbox are explained separately. Process stdout/stderr remain in DSH/Node host logs.
+- i18n: Chinese/English language preference in both embedded and standalone operator surfaces; state labels and key explanations are localized.
+- Git-oriented review: base/head commit IDs, changed file list, insertions/deletions, immutable PatchSet diff and review gate.
+
+See [`docs/laep-design/13-operator-experience-i18n.md`](docs/laep-design/13-operator-experience-i18n.md) for UX model and data semantics.
 
 ## Important automation semantics
 

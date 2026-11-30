@@ -76,6 +76,37 @@ test('web-api: patchset review / check / approval gate over HTTP', async () => {
 	assert.equal(res.payload.gate.ready, true)
 })
 
+test('web-api: issue detail includes workflow tasks, event history, sessions and audit context', async () => {
+  let res = fakeRes()
+  await laepDispatch(fakeReq('POST', '/laep/api/work-items', { title: 'Inspectable issue', kind: 'bug', priority: 'P1', start_workflow: 'llvm.issue-fix' }), res)
+  const id = res.payload.work_item.id
+  const runId = res.payload.run.id
+  res = fakeRes(); await laepDispatch(fakeReq('GET', `/laep/api/work-items/${id}`), res)
+  assert.equal(res.status, 200)
+  assert.equal(res.payload.runs.length, 1)
+  assert.equal(res.payload.runs[0].tasks.length, 5)
+  assert.ok(res.payload.events.some(e => e.type === 'WorkflowRunStarted'))
+  assert.ok(res.payload.audit.some(e => e.action === 'workflow.start'))
+  res = fakeRes(); await laepDispatch(fakeReq('GET', `/laep/api/runs/${runId}`), res)
+  assert.equal(res.payload.definition.id, 'llvm.issue-fix')
+  assert.equal(res.payload.tasks.length, 5)
+})
+
+test('web-api: task session without a captured transcript still returns task evidence', async () => {
+  let res=fakeRes(); await laepDispatch(fakeReq('POST','/laep/api/work-items',{title:'Session fallback issue',kind:'bug',source_ref:{system:'github',id:'9876'},start_workflow:'llvm.issue-fix'}),res)
+  const workItem=res.payload.work_item, task=res.payload.tasks[0], run=res.payload.run
+  res=fakeRes(); await laepDispatch(fakeReq('POST',`/laep/api/runs/${run.id}/advance`,{}),res)
+  res=fakeRes(); await laepDispatch(fakeReq('POST',`/laep/api/tasks/${task.id}/complete`,{decision:'succeeded',session_id:'dsh-session-9876',output:{summary:'structured result'}}),res)
+  res=fakeRes(); await laepDispatch(fakeReq('GET','/laep/api/sessions/by-id/dsh-session-9876'),res)
+  assert.equal(res.status,200); assert.equal(res.payload.task.id,task.id); assert.match(res.payload.message,/未提供该会话的原始消息流/)
+})
+
+test('web-api: prompt catalog exposes the actual gate / worker / checker source files', async () => {
+  let res = fakeRes(); await laepDispatch(fakeReq('GET', '/laep/api/prompts'), res)
+  assert.deepEqual(res.payload.map(x => x.id).sort(), ['checker', 'gate', 'worker'])
+  assert.ok(res.payload.every(x => x.content.includes('You are')))
+})
+
 test('web-api: bad route 404 and invalid body 400', async () => {
 	let res = fakeRes(); await laepDispatch(fakeReq('GET', '/laep/api/nope'), res)
 	assert.equal(res.status, 404)

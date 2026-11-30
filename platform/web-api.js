@@ -14,11 +14,12 @@ import { PersistentScheduler } from './application/scheduler.js'
 import { OutboxWorker } from './application/outbox.js'
 import { loadState as loadLegacyPipelineState } from '../pipeline/state.js'
 import { dispatch as legacyPipelineDispatch } from '../pipeline/ui-api.js'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listProjectWebhooks, ensureProjectWebhook, deleteProjectWebhook, testProjectWebhook, listMergeRequests, listAccessibleProjects } from '../pipeline/gitlab-integration.js'
 import { webhookStats, webhookRecentEvents } from '../pipeline/webhook.js'
+import { ROLES as PIPELINE_PROMPT_ROLES, readPromptSource } from '../pipeline/prompts.js'
 
 let RUNTIME = null
 let RUNTIME_HOME = null
@@ -67,7 +68,12 @@ async function dispatchScheduled(payload, service) {
 
 function roles() {
 	const here = path.dirname(fileURLToPath(import.meta.url))
-	return JSON.parse(readFileSync(path.join(here, 'team/roles.json'), 'utf8'))
+	const rows = JSON.parse(readFileSync(path.join(here, 'team/roles.json'), 'utf8'))
+	const promptsDir = path.resolve(here, '../pipeline/prompts')
+	return rows.map(role => {
+		const file = path.join(promptsDir, `${role.id}.md`)
+		return { ...role, prompt_file: existsSync(file) ? `${role.id}.md` : null, prompt: existsSync(file) ? readFileSync(file, 'utf8') : null }
+	})
 }
 
 const seg = (req) => new URL(req.url, 'http://dsh.internal').pathname
@@ -99,13 +105,23 @@ export async function laepDispatch(req, res) {
 			if (p.length === 0) return send(200, await service.commandCenter())
 			if (p[0] === 'command-center') { const d=await service.commandCenter(); d.schedules=await scheduler.list(); d.counts.schedules=d.schedules.length; d.counts.enabled_schedules=d.schedules.filter(x=>x.enabled).length; try { const legacy=await legacyPipelineDispatch('status'); d.legacy_pipeline={stages:legacy.stages,issues:legacy.issues,active:legacy.active,next_action:legacy.next_action,paused:legacy.paused,webhook:legacy.webhook,config:legacy.config,generated_at:legacy.generated_at}; d.counts.legacy_issues=legacy.issues.length } catch(e) { d.legacy_pipeline={available:false,error:String(e.message??e)}; d.counts.legacy_issues=0 } return send(200,d) }
 			if (p[0] === 'legacy-pipeline' && p.length === 1) return send(200, await legacyPipelineDispatch('status'))
-			if (p[0] === 'sessions' && p.length === 1) { const rows=await legacyPipelineDispatch('sessions'); const state=runtime().store.read(); const legacy=rows.map(x=>{ const w=Object.values(state.work_items).find(y=>String(y.source_ref?.id)===String(x.number)); const run=w?Object.values(state.workflow_runs).filter(r=>r.work_item_id===w.id).sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]:null; return {...x,work_item_id:w?.id??null,run_id:run?.id??null,source:'legacy-pipeline'} }); const known=new Set(legacy.map(x=>x.id)); const platform=Object.values(state.sessions??{}).filter(x=>!known.has(x.id)).map(x=>({...x,number:/^\d+$/.test(String(state.work_items[x.work_item_id]?.source_ref?.id??''))?Number(state.work_items[x.work_item_id].source_ref.id):null,issue_title:state.work_items[x.work_item_id]?.title??x.work_item_id,role:x.agent_role,label:x.agent_role,events:0,source:'laep',started_at:x.created_at})); return send(200,[...platform,...legacy].sort((a,b)=>String(b.started_at??'').localeCompare(String(a.started_at??'')))) }
-			if (p[0] === 'sessions' && p[1] === 'by-id' && p.length === 3) { const row=runtime().store.read().sessions?.[p[2]]; if(!row) return send(404,{error:'session not found'}); if(row.work_item_id && /^\d+$/.test(String(runtime().store.read().work_items[row.work_item_id]?.source_ref?.id??''))) { const n=runtime().store.read().work_items[row.work_item_id].source_ref.id; const detail=await legacyPipelineDispatch('session_detail',{number:n,session_id:row.id}); return send(200,{meta:{...detail.meta,...row},target:detail.target??null,timeline:detail.timeline,total:detail.timeline.length,source:'laep'}) } return send(200,{meta:row,target:null,timeline:[],total:0,source:'laep',message:'该 DSH Session 未产生可归档的旧 Pipeline transcript；请使用 DSH 会话导航入口。'}) }
+			if (p[0] === 'legacy-pipeline' && p[1] === 'issues' && p.length === 3) return send(200, await legacyPipelineDispatch('issue', { number: Number(p[2]) }))
+			if (p[0] === 'sessions' && p.length === 1) { const rows=await legacyPipelineDispatch('sessions'); const state=runtime().store.read(); const legacy=rows.map(x=>{ const w=Object.values(state.work_items).find(y=>String(y.source_ref?.id)===String(x.number)); const run=w?Object.values(state.workflow_runs).filter(r=>r.work_item_id===w.id).sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]:null; return {...x,work_item_id:w?.id??null,run_id:run?.id??null,source:'legacy-pipeline'} }); const known=new Set(legacy.map(x=>x.id)); const platform=Object.values(state.sessions??{}).filter(x=>!known.has(x.id)).map(x=>({...x,number:/^\d+$/.test(String(state.work_items[x.work_item_id]?.source_ref?.id??''))?Number(state.work_items[x.work_item_id].source_ref.id):null,issue_title:state.work_items[x.work_item_id]?.title??x.work_item_id,role:x.agent_role,label:x.agent_role,events:(state.events??[]).filter(e=>e.aggregate_id===x.task_id).length,source:'laep',started_at:x.created_at})); return send(200,[...platform,...legacy].sort((a,b)=>String(b.started_at??'').localeCompare(String(a.started_at??'')))) }
+			if (p[0] === 'sessions' && p[1] === 'by-id' && p.length === 3) {
+				const state=runtime().store.read(),row=state.sessions?.[p[2]]; if(!row) return send(404,{error:'session not found'})
+				const task=state.tasks?.[row.task_id]??null
+				if(row.work_item_id && /^\d+$/.test(String(state.work_items[row.work_item_id]?.source_ref?.id??''))) {
+					const n=state.work_items[row.work_item_id].source_ref.id
+					try { const detail=await legacyPipelineDispatch('session_detail',{number:n,session_id:row.id}); return send(200,{meta:{...detail.meta,...row},target:detail.target??null,timeline:detail.timeline,total:detail.timeline.length,task,source:'laep'}) } catch { /* session exists in LAEP registry but no replayable transcript was captured */ }
+				}
+				return send(200,{meta:row,target:null,timeline:[],total:0,task,events:(state.events??[]).filter(e=>e.aggregate_id===row.task_id),source:'laep',message:'当前 DSH 适配器未提供该会话的原始消息流；此处展示任务输入/输出、状态和可用事件。'})
+			}
 			if (p[0] === 'sessions' && p.length === 3) { const detail=await legacyPipelineDispatch('session_detail', { number: p[1], session_id: p[2] }); const q=new URL(req.url,'http://dsh.internal').searchParams; const offset=Math.max(0,Number(q.get('offset')??0)),limit=Math.min(500,Math.max(1,Number(q.get('limit')??100))); const timeline=detail.timeline??[]; return send(200,{...detail,total:timeline.length,offset,limit,next_offset:offset+limit<timeline.length?offset+limit:null,timeline:timeline.slice(offset,offset+limit)}) }
 			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 2) return send(200, await legacyPipelineDispatch('config.get'))
 			if (p[0] === 'integrations' && p[1] === 'dsh-schedules' && p.length === 2) return send(200, await listDshSchedules())
 			if (p[0] === 'workflows') return send(200, runtime().registry.list())
 			if (p[0] === 'roles') return send(200, roles())
+			if (p[0] === 'prompts') return send(200, PIPELINE_PROMPT_ROLES.map(role => ({ id: role, file: `${role}.md`, content: readPromptSource(role) ?? '' })))
 			if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list())
 			if (p[0] === 'work-items' && p.length === 2) return send(200, await service.getWorkItem(p[1]))
 			if (p[0] === 'runs' && p.length === 2) return send(200, await service.getRun(p[1]))
@@ -164,7 +180,7 @@ export async function laepDispatch(req, res) {
 			if (p[0] === 'runs' && p.length === 3 && p[2] === 'advance') return send(200, await runner.advance(p[1]))
 			if (p[0] === 'runner' && p[1] === 'advance') return send(200, await runner.advance(body.run_id))
 			if (p[0] === 'runner' && p[1] === 'drain') return send(200, await runner.drain(body.run_id,{maxSteps:body.max_steps??20}))
-			if (p[0] === 'tasks' && p.length === 3 && p[2] === 'complete') return send(200, await service.completeHumanTask(p[1], body.decision ?? 'succeeded', body.note ?? ''))
+			if (p[0] === 'tasks' && p.length === 3 && p[2] === 'complete') return send(200, await service.completeHumanTask(p[1], body.decision ?? 'succeeded', body.note ?? '', { session_id: body.session_id, output: body.output }))
 			if (p[0] === 'patchsets' && p.length === 1) return send(201, await service.createPatchSet(body))
 			if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'reviews') return send(200, await service.review(p[1], body))
 			if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'checks') return send(200, await service.recordQualityCheck(p[1], body))

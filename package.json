@@ -1,8 +1,8 @@
 {
   "name": "dsh-llvm-issue-workflow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "LLVM AI Engineering Platform: workflow orchestration, agent team, patch review and DSH integration",
+  "description": "LLVM AI Engineering Platform: traceable issue workbench, workflow DAGs, Agent sessions, prompt transparency and observability",
   "type": "module",
   "main": "index.js",
   "scripts": {

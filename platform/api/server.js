@@ -21,8 +21,8 @@ function tokenFor(home) {
 }
 
 // Standalone HTTP mode and the embedded DSH panel now share the same Control
-// Plane implementation and LAEP_HOME store. The static page remains a small
-// compatibility console; the full React workspace is mounted by client.js in DSH.
+// Plane implementation and LAEP_HOME store. The static page is the standalone
+// bilingual operator console; the embedded React workspace is mounted by client.js in DSH.
 export function createLaepServer(options = {}) {
   const home = path.resolve(options.home ?? process.env.LAEP_HOME ?? path.join(process.cwd(), '.laep'))
   const host = options.host ?? process.env.LAEP_HOST ?? '127.0.0.1'
@@ -38,7 +38,7 @@ export function createLaepServer(options = {}) {
       res.end(type.startsWith('text/html') ? data : JSON.stringify(data))
     }
     if (req.method === 'GET' && req.url === '/') { send(200, html, 'text/html; charset=utf-8'); return }
-    if (req.method === 'GET' && req.url === '/healthz') { send(200, { ok: true, service: 'LAEP', version: '0.3.0', time: new Date().toISOString() }); return }
+    if (req.method === 'GET' && req.url === '/healthz') { send(200, { ok: true, service: 'LAEP', version: '0.4.0', time: new Date().toISOString() }); return }
     const remote = !['127.0.0.1', '::1', 'localhost'].includes(host)
     if (remote || process.env.LAEP_REQUIRE_AUTH === '1') {
       const got = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')

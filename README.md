@@ -6,24 +6,24 @@ The bundle contains three cooperating layers:
 2. **LLVM automation adapter** (`pipeline/`) — upstream Issue polling, triage, DSH role sessions, transcript capture, internal GitLab webhook processing, review wakeups and the existing write-ahead MR side-effect queue.
 3. **LAEP control plane** (`platform/`) — unified WorkItems, versioned Workflow Definitions, Runs/Tasks, PatchSets, Review/Approval, persistent Scheduler, Outbox, Session Registry, Knowledge Base and operational APIs.
 
-## LAEP productized workspace (0.3.0)
+## LAEP operator experience (0.4.0)
 
-The primary operator UI is the embedded React workspace in `client.js`, mounted by the DSH client ModuleLoader and using the existing DSH React runtime. It includes Command Center, Issue Center, Workflow Runs, Patch Review, Workflow Editor, Agents & Workflows, Schedules, GitLab Integration, AI Sessions, Knowledge, Analytics, Logs/Audit and Settings. No second React runtime or separate frontend build chain is introduced.
+The primary operator UI is the embedded React workspace in `client.js`, mounted by the DSH client ModuleLoader and using the existing DSH React runtime. The standalone console (`platform/ui/index.html`) now uses the same operator concepts and provides a responsive bilingual experience. Issue detail includes lifecycle/event history, workflow task graph, per-step session entry, legacy pipeline history, worktree and PatchSet links. Agent role definitions are separated from the actual `gate` / `worker` / `checker` prompt templates. The Observability page explains Domain Events, Audit and Outbox as separate data products.
 
-The UI talks to `/laep/api/*`; the DSH `laep_*` tools and HTTP API share the same LAEP service/store. Legacy pipeline tickets are incrementally synchronized into WorkItems by stable external identity. The old `llvm_pipeline_*` tools and `/llvm-pipeline/api/*` remain available as compatibility adapters.
+The UI talks to `/laep/api/*`; the DSH `laep_*` tools and HTTP API share the same LAEP service/store. A persisted language preference switches the primary navigation, issue detail, status labels, Agent prompt documentation and observability explanations between Chinese and English. Legacy pipeline tickets are incrementally synchronized into WorkItems by stable external identity. The old `llvm_pipeline_*` tools and `/llvm-pipeline/api/*` remain available as compatibility adapters.
 
 Persistent Schedules support interval/Cron + IANA timezone, Workflow/legacy/DSH targets, manual trigger, edit/enable/disable, execution history, leases, retry backoff and misfire policy. Automatic Issue Scanning and Automatic AI Fix are separate persistent switches. Workflow schedules create WorkItems and WorkflowRuns; Agent execution still requires a DSH Harness tool context (`laep_run_next_task`). For unattended AI work, configure a DSH Schedule Task to invoke the LAEP run tool, or use the DSH Task compatibility target.
 
 GitLab integration includes PAT configuration, project listing/selection, Webhook Secret generation, automatic project Webhook create/update/test/delete, redacted inbound event history and MR listing. Session Registry combines legacy transcript sessions and LAEP task sessions; the panel shows redacted event summaries and copies the DSH navigation payload where available. Knowledge entries remain drafts until a maintainer approves them; only approved entries are exposed to the `laep_search_knowledge` tool.
 
-See [`README-LAEP.md`](README-LAEP.md), [`platform/README.md`](platform/README.md), and [`docs/laep-design/12-ui-productization-implementation.md`](docs/laep-design/12-ui-productization-implementation.md) for API routes, operational limits, security and rollout.
+See [`README-LAEP.md`](README-LAEP.md), [`platform/README.md`](platform/README.md), [`docs/laep-design/12-ui-productization-implementation.md`](docs/laep-design/12-ui-productization-implementation.md), and [`docs/laep-design/13-operator-experience-i18n.md`](docs/laep-design/13-operator-experience-i18n.md) for API routes, operational limits, security and rollout.
 
 ## DSH installation and runtime
 
 - Install/reload the plugin using the normal DSH plugin mechanism; the full React workspace appears in the plugin's main panel.
 - Production runtime requirement: Node.js >=24.9.0 and DSH >=0.2.2-rc.1 <0.3.0.
 - Data defaults to `~/tangyan/laep` (`LAEP_HOME`) and `~/tangyan/llvm-pipeline` (`LLVM_PIPELINE_HOME`). Back up both before rollout.
-- `npm test` runs the automated suite; `npm run doctor` checks the local LAEP store/workflows. `npm start` starts a standalone API/compatibility console; it is not the embedded DSH React panel.
+- `npm test` runs the automated suite; `npm run doctor` checks the local LAEP store/workflows. `npm start` starts a standalone bilingual operator console; the embedded DSH React panel remains available through `client.js`.
 
 ## Legacy pipeline panel notes
 

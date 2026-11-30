@@ -130,3 +130,8 @@ node --check index.js
 ```
 
 The final implementation test run covers 212 tests. A real DSH profile, GitLab project, webhook network path, LLVM build farm and isolated worktree still require deployment acceptance testing.
+
+
+## Operator UI 0.4.0
+
+The embedded DSH panel (`../client.js`) and standalone console (`ui/index.html`) provide bilingual Issue 360° detail, workflow task/session navigation, legacy issue history, prompt transparency, Git-oriented PatchSet inspection, and explained Domain Events / Audit / Outbox views. See [`../docs/laep-design/13-operator-experience-i18n.md`](../docs/laep-design/13-operator-experience-i18n.md) for evidence semantics and adapter limits.
