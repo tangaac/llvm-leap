@@ -8,7 +8,7 @@ The bundle contains three cooperating layers:
 
 ## LAEP operator experience (0.4.0)
 
-The primary operator UI is the embedded React workspace in `client.js`, mounted by the DSH client ModuleLoader and using the existing DSH React runtime. The standalone console (`platform/ui/index.html`) now uses the same operator concepts and provides a responsive bilingual experience. Issue detail includes lifecycle/event history, workflow task graph, per-step session entry, pipeline history, worktree and PatchSet links. Agent role definitions are separated from the actual `gate` / `worker` / `checker` prompt templates. The Observability page explains Domain Events, Audit and Outbox as separate data products.
+The primary operator UI is the embedded React workspace in `client-src/`. DSH mounts the generated `client.js` entry with its own React runtime. The standalone console (`platform/ui/index.html`) now uses the same operator concepts and provides a responsive bilingual experience. Issue detail includes lifecycle/event history, workflow task graph, per-step session entry, pipeline history, worktree and PatchSet links. Agent role definitions are separated from the actual `gate` / `worker` / `checker` prompt templates. The Observability page explains Domain Events, Audit and Outbox as separate data products.
 
 The UI talks to `/laep/api/*`; the DSH `laep_*` tools and HTTP API share the same LAEP service/store. A persisted language preference switches the primary navigation, issue detail, status labels, Agent prompt documentation and observability explanations between Chinese and English. Pipeline tickets are incrementally synchronized into WorkItems by stable external identity. The `llvm_pipeline_*` tools and `/pipeline/api/*` remain available as compatibility adapters.
 
@@ -24,6 +24,8 @@ See [`README-LAEP.md`](README-LAEP.md), [`platform/README.md`](platform/README.m
 - Production runtime requirement: Node.js >=24.9.0 and DSH >=0.2.2-rc.1 <0.3.0.
 - Data defaults to `~/tangyan/laep` (`LAEP_HOME`) and `~/tangyan/llvm-pipeline` (`LLVM_PIPELINE_HOME`). Back up both before rollout.
 - `npm test` runs the automated suite; `npm run doctor` checks the local LAEP store/workflows. `npm start` starts a standalone bilingual operator console; the embedded DSH React panel remains available through `client.js`.
+- Run `npm ci` and `npm run build:client` to compile the JSX in `client-src/`. From the repository root, run `npx @deepseek-ai/dsh web --no-open` with the plugin installed or linked in the Web profile. Open the URL printed by DSH and select **LAEP 平台**.
+- Run `npm run check:client` to verify the generated entry. `npm pack` rebuilds `client.js` before packaging. The build uses DSH's React, theme and UI primitives. If a host cannot render a portal or the browser blocks a popup, PatchSet diffs open within the panel. The popup still works when the host exposes React DOM portals and the browser permits it.
 
 ## Pipeline panel notes
 

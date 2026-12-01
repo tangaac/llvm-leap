@@ -7,6 +7,9 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test tests/*.spec.js",
+    "build:client": "node scripts/build-client.mjs",
+    "check:client": "node scripts/build-client.mjs --check",
+    "prepack": "npm run build:client",
     "start": "node platform/cli.js start",
     "doctor": "node platform/cli.js doctor",
     "import:legacy": "node platform/cli.js import-legacy"
@@ -14,6 +17,8 @@
   "files": [
     "index.js",
     "client.js",
+    "client-src",
+    "scripts/build-client.mjs",
     "pipeline",
     "platform",
     "cordis.patch.yml",
@@ -52,6 +57,7 @@
     "laep": "./platform/cli.js"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "oxfmt": "^0.81.0"
   }
 }
