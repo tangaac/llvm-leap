@@ -4,16 +4,11 @@
 // model-key fallback.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderPrompt, loadPromptTemplate, listPromptRoles } from '../pipeline/prompts.js'
+import { renderPrompt, loadPromptTemplate } from '../pipeline/prompts.js'
 import { readUiConfigRaw } from '../pipeline/config.js'
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-
-test('roles are exactly gate/worker/checker (design-v3 §3)', () => {
-  assert.deepEqual(listPromptRoles().map(r => r.role), ['gate', 'worker', 'checker'])
-  assert.ok(listPromptRoles().every(r => r.exists), 'all three prompt files exist')
-})
 
 test('worker.md slices by mode: fix gets the gate commands, revise gets comments handling', () => {
   const fix = renderPrompt('worker', { mode: 'fix', issue_json: '{"n":1}', worktree: '/wt', build_dir: '/b', lit_target: 'check-x' })

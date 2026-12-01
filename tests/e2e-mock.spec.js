@@ -3,7 +3,7 @@
 // deterministic inbox gate → digest build → prompt render (digest + memory) →
 // fake subagents runtime returning scripted structured verdicts → engine
 // transitions → session archive + issue log — with zero network and zero model.
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -128,4 +128,4 @@ test('E2E recovery context: the recovery note rides the prompt (L10)', async () 
   assert.match(prompt.version, /^[a-f0-9]{64}$/)
 })
 
-test('cleanup temp home', () => { rmSync(HOME, { recursive: true, force: true }) })
+after(() => { rmSync(HOME, { recursive: true, force: true }) })

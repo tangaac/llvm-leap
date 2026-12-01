@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import os from 'node:os'
@@ -13,7 +13,7 @@ import {dshExecutor} from '../platform/runtime/dsh-executor.js'
 import {KnowledgeService} from '../platform/application/knowledge.js'
 
 let home,store,registry,service
- test('setup LAEP isolated store',()=>{home=mkdtempSync(path.join(os.tmpdir(),'laep-'));store=new JsonStore(home);registry=new WorkflowRegistry();service=new PlatformService(store,registry)})
+ before(()=>{home=mkdtempSync(path.join(os.tmpdir(),'laep-'));store=new JsonStore(home);registry=new WorkflowRegistry();service=new PlatformService(store,registry)})
 test('workflow registry loads versioned issue-fix and review DAGs',()=>{assert.ok(registry.get('llvm.issue-fix',1));assert.ok(registry.get('llvm.patch-review',1));assert.equal(registry.list().length,2)})
 test('workflow definition rejects cycles and missing dependencies',()=>{assert.throws(()=>validateDefinition({id:'x.workflow',version:1,name:'Invalid test',tasks:[{id:'a',type:'analysis',title:'A',depends_on:['b']},{id:'b',type:'analysis',title:'B',depends_on:['a']}]}),/cycle/);assert.throws(()=>validateDefinition({id:'x.workflow',version:1,name:'Invalid test',tasks:[{id:'a',type:'analysis',title:'A',depends_on:['z']}]}),/unknown dependency/)})
 test('create WorkItem is idempotent by dedupe key',async()=>{const a=await service.createWorkItem({title:'LoongArch issue',dedupe_key:'gh:123'});const b=await service.createWorkItem({title:'Different title',dedupe_key:'gh:123'});assert.equal(a.id,b.id);assert.equal((await service.commandCenter()).counts.work_items,1);globalThis.workItem=a})
@@ -118,4 +118,4 @@ test('session read models live behind the service interface (platform-only witho
 test('knowledge entries require approval before Agent search and edits return to draft',async()=>{const knowledge=new KnowledgeService(store);const k=await knowledge.createKnowledge({title:'LoongArch ABI note',content:'ABI argument passing and register rules.',category:'abi',tags:['LoongArch','ABI']});assert.equal(k.status,'draft');assert.equal((await knowledge.listKnowledge({query:'argument',status:'approved'})).length,0);const approved=await knowledge.approveKnowledge(k.id,'maintainer');assert.equal(approved.status,'approved');assert.equal((await knowledge.listKnowledge({query:'argument',status:'approved'})).length,1);const edited=await knowledge.updateKnowledge(k.id,{expected_version:approved.version,content:'Updated ABI note.'});assert.equal(edited.status,'draft');await assert.rejects(()=>knowledge.updateKnowledge(k.id,{expected_version:1,title:'stale'}),/changed/);assert.equal((await knowledge.listKnowledge({status:'approved'})).length,0)})
 test('analytics and audit log expose aggregate metrics without secrets',async()=>{const a=await service.analytics();assert.ok(a.work_items.total>=1);assert.ok(a.runs.total>=1);const logs=await service.auditLog();assert.ok(Array.isArray(logs))})
 
-test('cleanup',()=>rmSync(home,{recursive:true,force:true}))
+after(()=>rmSync(home,{recursive:true,force:true}))

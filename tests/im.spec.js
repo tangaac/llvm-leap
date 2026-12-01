@@ -2,7 +2,7 @@
 // webhook transports (payload shapes, response-code checks, failure taxonomy),
 // the notify_im one-shot guard, and the dual-channel enqueue on notifyIssueEvent.
 // Real HTTP against a localhost stub server — no external calls.
-import { test } from 'node:test'
+import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -30,7 +30,7 @@ test('imPayload: three platform shapes, unknown platform throws', () => {
 // --- sendIM against a stub server ------------------------------------------------
 
 let server, url, lastBody, respond
-test('setup: stub IM webhook server', async () => {
+before(async () => {
   server = createServer((req, res) => {
     let buf = ''
     req.on('data', c => { buf += c })
@@ -78,10 +78,6 @@ test('sendIM: unconfigured / malformed config is a clean no-op, not a crash', as
   assert.equal((await sendIM({ text: 'x', url: '', kind: 'feishu' })).why, 'IM 未配置（留空禁用）')
   assert.match((await sendIM({ text: 'x', url: 'ftp://x', kind: 'feishu' })).why, /http\(s\) URL/)
   assert.match((await sendIM({ text: 'x', url, kind: 'slack' })).why, /未知 IM 平台/)
-})
-
-test('teardown: stub server', async () => {
-  await new Promise(r => server.close(r))
 })
 
 // --- effects: notify_im one-shot guard ---------------------------------------------
@@ -142,6 +138,7 @@ test('notify_im unconfigured channel settles as done via the drain handler', asy
   assert.deepEqual(summarize().pending, 0)
 })
 
-test('cleanup temp homes', () => {
+after(async () => {
+  await new Promise(r => server.close(r))
   rmSync(HOME, { recursive: true, force: true })
 })

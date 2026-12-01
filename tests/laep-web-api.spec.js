@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
 import os from 'node:os'
@@ -286,4 +286,4 @@ test('web-api: legacy sessions stay separate from newer runs on the same issue',
   assert.deepEqual(rows.filter(row => row.id === sessionId).map(row => [row.work_item_id, row.run_id, row.source]), [[item.id, null, 'pipeline']])
 })
 
-test('cleanup', () => rmSync(testHome, { recursive: true, force: true }))
+after(() => rmSync(testHome, { recursive: true, force: true }))

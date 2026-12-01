@@ -120,15 +120,19 @@ test('active stage maps to its step', () => {
   }
 })
 
-test('stale *_started event sets the recovery note (L10)', () => {
+test('stale *_started event sets the recovery flag + structured recovery_note (L10)', () => {
   const stale = rec('fixing', { events: [{ type: 'fix_started', at: iso(NOW - 90 * 60_000) }] })
   const a = planNext(stateOf(stale), opts())
   assert.equal(a.action, 'fix_issue')
   assert.equal(a.recovery, true)
   assert.match(a.instructions, /RECOVERY/)
+  assert.match(a.recovery_note, /RECOVERY/)
+  assert.match(a.recovery_note, /sessions/) // points the agent at its own archives
 
   const fresh = rec('fixing', { events: [{ type: 'fix_started', at: iso(NOW - 60_000) }] })
-  assert.equal(planNext(stateOf(fresh), opts()).recovery, false)
+  const f = planNext(stateOf(fresh), opts())
+  assert.equal(f.recovery, false)
+  assert.equal(f.recovery_note, null)
 
   // A *_finished latest event is never stale, regardless of age.
   const done = rec('fixing', { events: [{ type: 'triage_accepted', at: iso(NOW - 90 * 60_000) }] })
@@ -187,13 +191,4 @@ test('exhausted triage returns an engine action without mutating its input', () 
   assert.deepEqual(state, before)
 })
 
-test('stale fixing returns a structured recovery_note (L10, reaches the agent now)', () => {
-  const stale = rec('fixing', { events: [{ type: 'fix_started', at: iso(NOW - 90 * 60_000) }] })
-  const a = planNext(stateOf(stale), opts())
-  assert.equal(a.action, 'fix_issue')
-  assert.equal(a.recovery, true)
-  assert.match(a.recovery_note, /RECOVERY/)
-  assert.match(a.recovery_note, /sessions/) // points the agent at its own archives
-  const fresh = planNext(stateOf(rec('fixing', { events: [{ type: 'fix_started', at: iso(NOW - 60_000) }] })), opts())
-  assert.equal(fresh.recovery_note, null)
-})
+

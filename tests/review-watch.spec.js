@@ -4,7 +4,7 @@
 // fact the webhook writes → wake the tick via the panel advance route. The
 // injected seams (gitlab / wake / configured / state) keep every rule testable
 // without network or an LLM.
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -78,7 +78,4 @@ test('unconfigured gitlab → clean skip, no health noise', async () => {
   assert.deepEqual(out.nudged, [])
 })
 
-test('cleanup', () => {
-  rmSync(HOME, { recursive: true, force: true })
-  assert.ok(true)
-})
+after(() => { rmSync(HOME, { recursive: true, force: true }) })

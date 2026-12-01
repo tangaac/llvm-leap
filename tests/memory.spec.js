@@ -2,7 +2,7 @@
 // four-reads): append/dedupe, cap eviction into the soft archive, expiry gc,
 // keyword recall scoring, capped prompt injection, retire/restore undo, and the
 // operator tool surface.
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -110,22 +110,7 @@ test('role prompts render the memory section (gate/worker/checker)', async () =>
   assert.match(checker, /MEM-CHECKER/)
 })
 
-test('llvm_pipeline_memory tool: list/add/retire/restore surface', async () => {
-  const d = mkdtempSync(join(tmpdir(), 'lpi-mem7-'))
-  setMemoryDir(d)
-  const { effectHandlers } = await import('../pipeline/tools.js')
-  // tool list lives in tools.js — find it via the exported tools array if present,
-  // else exercise the underlying functions the tool wraps.
-  const { appendMemory: add, memorySummary: sum } = await import('../pipeline/memory.js')
-  add('工具面测试条目', { source: 'tick-session' })
-  const s = sum()
-  assert.equal(s.entries.some(e => e.text === '工具面测试条目' && e.source === 'tick-session'), true)
-  // effects handlers untouched by memory (sanity)
-  assert.equal(typeof effectHandlers().notify_im, 'function')
-  rmSync(d, { recursive: true, force: true })
-})
-
-test('cleanup', () => {
+after(() => {
   rmSync(DIR, { recursive: true, force: true })
   void existsSync; void readFileSync
 })

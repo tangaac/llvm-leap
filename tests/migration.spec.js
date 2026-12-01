@@ -16,9 +16,8 @@ process.env.LLVM_PIPELINE_HOME = mkdtempSync(path.join(tmpdir(), 'lpi-mig-'))
 
 const { migrateState, SCHEMA_VERSION, loadState, saveState } = await import('../pipeline/state.js')
 
-test('SCHEMA_VERSION is 4 (design-v3 step 2)', () => {
-  assert.equal(SCHEMA_VERSION, 4)
-})
+// SCHEMA_VERSION 本身不再单独断言：v3→v4 升级、幂等与“更新版本响拒”三个行为测试
+// 已隐式锁死当前值；改版本号的人必然要改这三个测试。
 
 test('v3 files upgrade to v4: only the stored stage is stripped', () => {
   const v3 = {

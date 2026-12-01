@@ -1,11 +1,11 @@
-import test from 'node:test'
+import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {createLaepServer} from '../platform/api/server.js'
 let home,app,base
- test('start LAEP HTTP console',async()=>{home=mkdtempSync(path.join(os.tmpdir(),'laep-api-'));app=createLaepServer({home,host:'127.0.0.1',port:0});const addr=await app.listen();base=`http://127.0.0.1:${addr.port}`})
+ before(async()=>{home=mkdtempSync(path.join(os.tmpdir(),'laep-api-'));app=createLaepServer({home,host:'127.0.0.1',port:0});const addr=await app.listen();base=`http://127.0.0.1:${addr.port}`})
 test('health and console are served',async()=>{const h=await fetch(base+'/healthz');assert.equal(h.status,200);assert.equal((await h.json()).ok,true);const page=await fetch(base+'/');assert.match(await page.text(),/LLVM Engineering Platform|工单中心|Issue Center/)})
 test('API creates WorkItem and starts versioned workflow',async()=>{let r=await fetch(base+'/api/work-items',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:'API smoke issue',kind:'bug'})});assert.equal(r.status,200);const w=await r.json();r=await fetch(base+'/api/runs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({work_item_id:w.id,workflow_id:'llvm.issue-fix',workflow_version:1})});assert.equal(r.status,202);const run=await r.json();assert.equal(run.tasks.length,5)})
 test('API returns command center with patchset collection',async()=>{const r=await fetch(base+'/api/command-center');const d=await r.json();assert.equal(d.counts.work_items,1);assert.ok(Array.isArray(d.patchsets))})
@@ -22,4 +22,4 @@ test('issue-fix approvals use the authenticated standalone operator', async () =
  assert.equal(reply.status, 200)
  assert.equal((await reply.json()).actor_id, 'standalone-operator')
 })
-test('cleanup',()=>{app.server.close();rmSync(home,{recursive:true,force:true})})
+after(()=>{app.server.close();rmSync(home,{recursive:true,force:true})})

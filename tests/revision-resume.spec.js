@@ -3,7 +3,7 @@
 // to strand the ticket in `revising` forever, and since planNext always returns
 // the active ticket first, it blocked EVERY later step (triage starved).
 // interruptedRevision() is the pure resume-decision seam of the fix.
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -99,4 +99,4 @@ test('isDirty mirrors git porcelain status (the resume commit guard)', async () 
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('cleanup temp home', () => { rmSync(HOME, { recursive: true, force: true }) })
+after(() => { rmSync(HOME, { recursive: true, force: true }) })

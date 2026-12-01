@@ -3,7 +3,7 @@
 // (relevance, dedupe+freshness, MR state changes, MR→ticket mapping) are asserted
 // here, plus one end-to-end pass through handleWebhook against a temp state file
 // and the planner seam showing a fresh nudge makes review immediately due.
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -233,8 +233,7 @@ test('route mapping: hyphen and underscore action names both reach the receiver'
   assert.equal(bad.__status, 401, 'a bad secret must surface as 401 (GitLab must not retry)')
 })
 
-test('cleanup', () => {
+after(() => {
   delete process.env.GITLAB_WEBHOOK_SECRET
   rmSync(HOME, { recursive: true, force: true })
-  assert.ok(true)
 })
