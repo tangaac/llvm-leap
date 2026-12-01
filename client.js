@@ -208,7 +208,39 @@ window.__ModuleLoader__.load({
             发送测试: 'Send test',
             '确认删除 GitLab Webhook？': 'Delete this GitLab webhook?',
             删除: 'Delete',
-            连接测试结果: 'Connection test results',
+            连接测试: 'Connection test',
+            // GitLab 审阅平台 tab：角色概览 + 使用点卡，文案与 pipeline/gitlab.js、
+            // pipeline/webhook.js 的实现同步维护（ai/* 前缀、payload 信号原则、main 同步）。
+            'GitLab 在流水线中的角色': 'The role of GitLab in the pipeline',
+            '内部 GitLab 是修复代码的 MR 审阅平台：GitHub 上游对自动化只读，Agent 的修复以 ai/* 分支推送到内部 GitLab 并自动创建 MR，人工审阅评论驱动下一轮修订。':
+                'The internal GitLab is the MR review platform for fix code: the GitHub upstream is read-only for automation; agent fixes are pushed as ai/* branches and MRs are created automatically; human review comments drive the next revision round.',
+            'GitHub issue → Agent 修复 → 推送 ai/* 分支 → 自动创建 MR → 审阅人评论 → Webhook / 轮询感知 → 修订再推（循环）→ 人工合并':
+                'GitHub issue → agent fix → push ai/* branch → create MR automatically → reviewer comments → webhook / polling → revise and re-push (loop) → human merge',
+            '流水线在哪些环节使用 GitLab': 'Where the pipeline uses GitLab',
+            发布: 'Publish',
+            审阅: 'Review',
+            收尾: 'Close-out',
+            同步: 'Sync',
+            写: 'write',
+            '读+信号': 'read + signal',
+            '推送 ai/* 分支（仅允许 ai/ 前缀）+ 按下方 Target Branch 创建 MR；写操作走 Pipeline 写前队列。':
+                'Pushes ai/* branches (ai/ prefix enforced) and creates MRs against the Target Branch below; writes go through the Pipeline write-ahead queue.',
+            '轮询 MR 评论，并经下方 Webhook 接收 note / MR 事件；payload 仅作「有新审阅意见」信号，内容以 API 重读为准；系统与 CI 自身评论被过滤。':
+                'Polls MR notes and receives note / MR events via the webhook below; payloads only signal "fresh review input" — content is re-read via the API; system notes and the CI account\'s own comments are filtered out.',
+            '关闭 MR 并附原因评论。': 'Closes the MR with a reason comment.',
+            '本机 fetch 上游 main 后 force-push 到 GitLab main，使其恒等于 GitHub 上游。':
+                'Fetches the upstream main locally, then force-pushes it to the GitLab main so it always mirrors the GitHub upstream.',
+            'GitHub 上游保持只读；所有对 GitLab 的远程写操作受 Pipeline 写前队列与配置策略约束。':
+                'The GitHub upstream stays read-only; all remote GitLab writes are governed by the Pipeline write-ahead queue and configuration policy.',
+            'GitLab 连接 · 内部审阅平台': 'GitLab connection · internal review platform',
+            '凭据与 Webhook Secret': 'Credentials & webhook secret',
+            '项目 Webhook 与 MR 列表': 'Project webhooks & MR list',
+            '内部 GitLab 站点地址': 'Internal GitLab site URL',
+            '修复 MR 所在项目': 'Project hosting the fix MRs',
+            '修复 MR 的目标分支': 'Target branch for fix MRs',
+            'GitLab 在 MR / 评论事件时回调此地址': 'GitLab calls this URL on MR / note events',
+            'PAT 需具备 api + write_repository 权限；保存至 ~/.llvm-pipeline-gitlab-token（0600），界面仅显示掩码。':
+                'The PAT needs api + write_repository scopes; it is saved to ~/.llvm-pipeline-gitlab-token (0600) and only shown masked.',
             '服务端执行 · 浏览器关闭不影响调度':
                 'Server-side execution · schedules continue when the browser closes',
             编辑: 'Edit',
@@ -1189,7 +1221,7 @@ window.__ModuleLoader__.load({
                 workflows: '自动化配置',
                 team: 'Agent 与提示词',
                 schedules: '定时任务',
-                gitlab: 'GitLab 集成',
+                gitlab: 'GitLab 审阅平台',
                 sessions: 'AI 会话',
                 knowledge: '知识库',
                 analytics: '分析',
@@ -1263,7 +1295,7 @@ window.__ModuleLoader__.load({
                 workflows: 'Automation',
                 team: 'Agents & Prompts',
                 schedules: 'Schedules',
-                gitlab: 'GitLab',
+                gitlab: 'GitLab Review Platform',
                 sessions: 'AI Sessions',
                 knowledge: 'Knowledge Base',
                 analytics: 'Analytics',
@@ -4600,6 +4632,40 @@ window.__ModuleLoader__.load({
                         return r;
                     });
                 };
+                // 使用点卡为静态说明：文案与 pipeline/gitlab.js、pipeline/webhook.js 的实现
+                // 同步维护（ai/* 前缀强制、payload 仅信号、main 同步、审阅轮询）。
+                const usageRow = (name, badge, desc) =>
+                    h(
+                        'div',
+                        {
+                            key: name,
+                            style: {
+                                display: 'flex',
+                                gap: 8,
+                                alignItems: 'baseline',
+                                borderTop: `1px solid ${T.borderSoft}`,
+                                padding: '6px 0',
+                                fontSize: FS.meta,
+                            },
+                        },
+                        h('b', { style: { flexShrink: 0 } }, name),
+                        h(
+                            'span',
+                            {
+                                style: {
+                                    flexShrink: 0,
+                                    fontSize: FS.hint,
+                                    color: T.fg3,
+                                    border: `1px solid ${T.borderSoft}`,
+                                    borderRadius: R.chip,
+                                    padding: '1px 6px',
+                                    whiteSpace: 'nowrap',
+                                },
+                            },
+                            badge,
+                        ),
+                        h('span', { style: { color: T.fg3, flex: 1, fontSize: FS.hint } }, desc),
+                    );
                 return h(
                     'div',
                     {
@@ -4611,7 +4677,46 @@ window.__ModuleLoader__.load({
                     },
                     h(
                         Card,
-                        { title: 'GitLab Connection' },
+                        { title: 'GitLab 在流水线中的角色', style: { gridColumn: '1 / -1' } },
+                        h(
+                            'div',
+                            { style: { fontSize: FS.hint, color: T.fg3, lineHeight: 1.7 } },
+                            '内部 GitLab 是修复代码的 MR 审阅平台：GitHub 上游对自动化只读，Agent 的修复以 ai/* 分支推送到内部 GitLab 并自动创建 MR，人工审阅评论驱动下一轮修订。',
+                        ),
+                        h(
+                            'div',
+                            { style: { fontSize: FS.hint, color: T.fg2, marginTop: 6 } },
+                            'GitHub issue → Agent 修复 → 推送 ai/* 分支 → 自动创建 MR → 审阅人评论 → Webhook / 轮询感知 → 修订再推（循环）→ 人工合并',
+                        ),
+                    ),
+                    h(
+                        Card,
+                        { title: '流水线在哪些环节使用 GitLab', style: { gridColumn: '1 / -1' } },
+                        usageRow(
+                            '发布',
+                            '写',
+                            '推送 ai/* 分支（仅允许 ai/ 前缀）+ 按下方 Target Branch 创建 MR；写操作走 Pipeline 写前队列。',
+                        ),
+                        usageRow(
+                            '审阅',
+                            '读+信号',
+                            '轮询 MR 评论，并经下方 Webhook 接收 note / MR 事件；payload 仅作「有新审阅意见」信号，内容以 API 重读为准；系统与 CI 自身评论被过滤。',
+                        ),
+                        usageRow('收尾', '写', '关闭 MR 并附原因评论。'),
+                        usageRow(
+                            '同步',
+                            '写',
+                            '本机 fetch 上游 main 后 force-push 到 GitLab main，使其恒等于 GitHub 上游。',
+                        ),
+                        h(
+                            'div',
+                            { style: { fontSize: FS.hint, color: T.fg3, marginTop: 8 } },
+                            'GitHub 上游保持只读；所有对 GitLab 的远程写操作受 Pipeline 写前队列与配置策略约束。',
+                        ),
+                    ),
+                    h(
+                        Card,
+                        { title: 'GitLab 连接 · 内部审阅平台' },
                         h(
                             'form',
                             { onSubmit: save },
@@ -4621,6 +4726,7 @@ window.__ModuleLoader__.load({
                                     name: 'gitlabUrl',
                                     defaultValue: value('gitlabUrl'),
                                 }),
+                                '内部 GitLab 站点地址',
                             ),
                             field(
                                 'Project Path',
@@ -4628,6 +4734,7 @@ window.__ModuleLoader__.load({
                                     name: 'gitlabProject',
                                     defaultValue: value('gitlabProject'),
                                 }),
+                                '修复 MR 所在项目',
                             ),
                             field(
                                 'Target Branch',
@@ -4635,6 +4742,7 @@ window.__ModuleLoader__.load({
                                     name: 'gitlabTargetBranch',
                                     defaultValue: value('gitlabTargetBranch'),
                                 }),
+                                '修复 MR 的目标分支',
                             ),
                             field(
                                 'Webhook Callback URL',
@@ -4642,6 +4750,7 @@ window.__ModuleLoader__.load({
                                     name: 'webhookPublicUrl',
                                     defaultValue: value('webhookPublicUrl'),
                                 }),
+                                'GitLab 在 MR / 评论事件时回调此地址',
                             ),
                             gitlabProjects.length > 0 &&
                                 field(
@@ -4706,7 +4815,7 @@ window.__ModuleLoader__.load({
                     ),
                     h(
                         Card,
-                        { title: 'Access Token & Webhook' },
+                        { title: '凭据与 Webhook Secret' },
                         h(
                             'div',
                             { style: { fontSize: 11, color: T.fg3, marginBottom: 5 } },
@@ -4734,6 +4843,7 @@ window.__ModuleLoader__.load({
                                     required: true,
                                     placeholder: 'glpat-…',
                                 }),
+                                'PAT 需具备 api + write_repository 权限；保存至 ~/.llvm-pipeline-gitlab-token（0600），界面仅显示掩码。',
                             ),
                             h(
                                 PrimButton,
@@ -4812,7 +4922,7 @@ window.__ModuleLoader__.load({
                     h(
                         Card,
                         {
-                            title: 'GitLab Project Webhooks & Merge Requests',
+                            title: '项目 Webhook 与 MR 列表',
                             extra: h(
                                 PrimButton,
                                 {
@@ -4970,7 +5080,7 @@ window.__ModuleLoader__.load({
                     gitlabTest &&
                         h(
                             Card,
-                            { title: '连接测试结果' },
+                            { title: '连接测试' },
                             gitlabTest.map((x) =>
                                 h(
                                     'div',
@@ -6653,7 +6763,7 @@ window.__ModuleLoader__.load({
                 );
                 const tabs = [
                     ['general', lang === 'zh' ? '平台设置' : 'Platform'],
-                    ['gitlab', lang === 'zh' ? 'GitLab 集成' : 'GitLab integration'],
+                    ['gitlab', lang === 'zh' ? 'GitLab 审阅平台' : 'GitLab Review Platform'],
                 ];
                 return h(
                     'div',
@@ -6863,7 +6973,7 @@ window.__ModuleLoader__.load({
                     document.body,
                 );
             }
-            function field(label, control) {
+            function field(label, control, hint) {
                 return h(
                     'label',
                     {
@@ -6878,6 +6988,8 @@ window.__ModuleLoader__.load({
                     },
                     h('div', { style: { fontSize: 11, color: T.fg3, marginBottom: 4 } }, label),
                     control,
+                    hint &&
+                        h('div', { style: { fontSize: FS.hint, color: T.fg3, marginTop: 4 } }, hint),
                 );
             }
 
