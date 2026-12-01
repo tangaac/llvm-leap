@@ -152,6 +152,84 @@ export function diffStat(dir) {
     }
 }
 
+// Structured per-file change list for the UI detail page: one row per (path ×
+// side), carrying the porcelain status letter and numstat counts. 学自
+// dsh-better-sidebar §changes（staged/unstaged 两侧各自成行、porcelain 状态 +
+// numstat）—— 它把这份列表折成目录树，我们面板行数少，先平铺。Read-only；坏仓
+// 库/无 git 返回 []（UI 块降级回一行摘要，不抛错）。
+export function changeList(dir) {
+    let porcelain;
+    try {
+        porcelain = git(['status', '--porcelain', '--untracked-files=all'], { cwd: dir });
+    } catch {
+        return [];
+    }
+    const numstat = (args) => {
+        const map = new Map();
+        try {
+            for (const line of git(args, { cwd: dir }).split('\n')) {
+                if (!line) continue;
+                const parts = line.split('\t');
+                if (parts.length < 3) continue;
+                // rename 行（实测 git 2.34+，无 -z）：路径字段是 `old => new` 或
+                // `dir/{old => new}/rest` —— 取最后一个 ' => ' 之后并剥掉可能残留
+                // 的 '}'，还原成 porcelain 的新路径；剥不干净就落空（该行 ± 数缺
+                // 失仍渲染，状态字母不受影响）。
+                let p = parts[parts.length - 1];
+                const arrow = p.lastIndexOf(' => ');
+                if (arrow >= 0) p = p.slice(arrow + 4).replace('}', '');
+                map.set(p, {
+                    additions: parts[0] === '-' ? null : Number(parts[0]),
+                    deletions: parts[1] === '-' ? null : Number(parts[1]),
+                });
+            }
+        } catch {
+            /* 该侧计数缺失；行本身仍渲染 */
+        }
+        return map;
+    };
+    const unstaged = numstat(['diff', '--numstat']);
+    const staged = numstat(['diff', '--cached', '--numstat']);
+    const out = [];
+    for (const line of porcelain.split('\n')) {
+        if (!line) continue;
+        const x = line[0];
+        const y = line[1];
+        let rest = line.slice(3);
+        // porcelain rename：`R  old -> new` —— 身份取新路径。
+        const arrow = rest.indexOf(' -> ');
+        const p = arrow >= 0 ? rest.slice(arrow + 4) : rest;
+        if (x === '?' && y === '?') {
+            out.push({
+                path: p,
+                status: '?',
+                staged: false,
+                untracked: true,
+                additions: null,
+                deletions: null,
+            });
+            continue;
+        }
+        if (x !== ' ' && x !== '?' && x !== '!')
+            out.push({
+                path: p,
+                status: x,
+                staged: true,
+                untracked: false,
+                ...(staged.get(p) ?? { additions: null, deletions: null }),
+            });
+        if (y !== ' ' && y !== '?' && y !== '!')
+            out.push({
+                path: p,
+                status: y,
+                staged: false,
+                untracked: false,
+                ...(unstaged.get(p) ?? { additions: null, deletions: null }),
+            });
+    }
+    return out;
+}
+
 // True when the worktree has any staged/unstaged/untracked changes.
 export function isDirty(dir) {
     return git(['status', '--porcelain'], { cwd: dir }).trim() !== '';

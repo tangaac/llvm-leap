@@ -1232,6 +1232,11 @@ window.__ModuleLoader__.load({
                 copyTarget: '复制 DSH 会话入口',
                 conversationUnavailable:
                     '当前 DSH 适配器未暴露完整原始消息流；下方展示任务状态、输入输出与事件。',
+                wtNoChanges: '工作树暂无未提交变更。',
+                wtOpenHint:
+                    'Diff / 文件在 better-sidebar 侧栏打开；要求当前会话工作区位于本仓库检出（主检出或其任一 worktree）内。',
+                wtDiffBtn: 'Diff',
+                wtFileBtn: '文件',
             },
             en: {
                 dash: 'Overview',
@@ -1294,6 +1299,11 @@ window.__ModuleLoader__.load({
                 copyTarget: 'Copy DSH session entry',
                 conversationUnavailable:
                     'The current DSH adapter does not expose the full raw message stream. Task state, input/output and available events are shown below.',
+                wtNoChanges: 'No uncommitted changes in the worktree.',
+                wtOpenHint:
+                    'Diff / File open in the better-sidebar sidebar; the active session workspace must be inside this repository checkout (main checkout or any of its worktrees).',
+                wtDiffBtn: 'Diff',
+                wtFileBtn: 'File',
             },
         };
 
@@ -1627,6 +1637,163 @@ window.__ModuleLoader__.load({
             }
 
             // ---------------------------------------------------------------- views
+
+            // Issue worktree block（工单详情概览页）。学自 dsh-better-sidebar
+            // §changes / SidebarDiffRef：行 = porcelain 状态字母（着色）+ numstat；
+            // Diff/文件按钮经可选的 ctx.betterSidebar 服务深链进它内置的 diff tab
+            // 与编辑器 —— 服务缺失时按钮不渲染、只列清单，绝不 throw（插件是可选
+            // 依赖，符合“只用缝不打补丁”硬规则）。
+            const WT_STATUS_COLOR = {
+                M: T.warn, // modified
+                T: T.warn, // typechange
+                A: T.ok, // added
+                D: T.err, // deleted
+                R: T.violet, // renamed
+                C: T.violet, // copied
+                U: T.err, // unmerged/conflict
+                '?': T.accent, // untracked
+            };
+            const betterSidebarService = () => {
+                try {
+                    return HOST_CTX?.get?.('betterSidebar') ?? null;
+                } catch {
+                    return null; // 服务未注册（未装插件）
+                }
+            };
+            function worktreeBlock(wt) {
+                if (!wt?.dir) return null;
+                const changes = wt.changes ?? [];
+                const svc = betterSidebarService();
+                const baseName = (p) => p.slice(p.lastIndexOf('/') + 1);
+                const dirName = (p) =>
+                    p.lastIndexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+                const openDiff = (ch) =>
+                    svc?.openTab({
+                        type: 'diff',
+                        title: baseName(ch.path),
+                        diff: {
+                            kind: 'worktree',
+                            path: ch.path,
+                            staged: !!ch.staged,
+                            untracked: !!ch.untracked,
+                            worktree: wt.dir,
+                            repoRoot: wt.repo_root ?? wt.dir,
+                        },
+                    });
+                const openFile = (ch) =>
+                    svc?.openFile(undefined, wt.dir + '/' + ch.path, baseName(ch.path));
+                const miniBtn = {
+                    fontSize: FS.hint,
+                    color: T.link,
+                    background: 'none',
+                    border: `1px solid ${T.borderSoft}`,
+                    borderRadius: R.chip,
+                    padding: '1px 7px',
+                    cursor: 'pointer',
+                };
+                return h(
+                    'div',
+                    {
+                        style: {
+                            borderTop: `1px solid ${T.borderSoft}`,
+                            marginTop: 9,
+                            paddingTop: 8,
+                        },
+                    },
+                    h('div', { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, wt.dir),
+                    changes.length === 0
+                        ? h(
+                              'div',
+                              { style: { fontSize: FS.meta, color: T.fg3, marginTop: 6 } },
+                              t('wtNoChanges'),
+                          )
+                        : h(
+                              'div',
+                              { style: { marginTop: 4 } },
+                              changes.map((ch, i) => {
+                                  const cnt = [];
+                                  if (ch.additions != null)
+                                      cnt.push(
+                                          h('span', { key: 'a', style: { color: T.ok } }, `+${ch.additions}`),
+                                      );
+                                  if (ch.deletions != null)
+                                      cnt.push(
+                                          h(
+                                              'span',
+                                              { key: 'd', style: { color: T.err, marginLeft: 4 } },
+                                              `-${ch.deletions}`,
+                                          ),
+                                      );
+                                  return h(
+                                      'div',
+                                      {
+                                          key: `${ch.staged ? 's' : 'u'}:${i}:${ch.path}`,
+                                          style: {
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              gap: 8,
+                                              padding: '2px 0',
+                                              fontSize: FS.title,
+                                          },
+                                      },
+                                      h(
+                                          'span',
+                                          {
+                                              style: {
+                                                  color: WT_STATUS_COLOR[ch.status] ?? T.fg3,
+                                                  fontSize: FS.meta,
+                                                  width: 10,
+                                                  textAlign: 'center',
+                                                  flexShrink: 0,
+                                              },
+                                              title: ch.staged ? 'staged' : 'unstaged',
+                                          },
+                                          ch.status,
+                                      ),
+                                      h(
+                                          'span',
+                                          {
+                                              style: {
+                                                  flex: 1,
+                                                  overflowWrap: 'anywhere',
+                                                  minWidth: 0,
+                                              },
+                                          },
+                                          h('span', { style: { color: T.fg3 } }, dirName(ch.path)),
+                                          h('span', null, baseName(ch.path)),
+                                      ),
+                                      cnt.length > 0 &&
+                                          h(
+                                              'span',
+                                              { style: { ...mono, fontSize: FS.hint, flexShrink: 0 } },
+                                              cnt,
+                                          ),
+                                      svc &&
+                                          h(
+                                              'span',
+                                              { style: { display: 'flex', gap: 4, flexShrink: 0 } },
+                                              h(
+                                                  'button',
+                                                  { style: miniBtn, onClick: () => openDiff(ch) },
+                                                  t('wtDiffBtn'),
+                                              ),
+                                              h(
+                                                  'button',
+                                                  { style: miniBtn, onClick: () => openFile(ch) },
+                                                  t('wtFileBtn'),
+                                              ),
+                                          ),
+                                  );
+                              }),
+                          ),
+                    svc &&
+                        h(
+                            'div',
+                            { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } },
+                            t('wtOpenHint'),
+                        ),
+                );
+            }
 
             function overviewView() {
                 // Waiting runs are already shown with their review controls above.
@@ -2592,9 +2759,10 @@ window.__ModuleLoader__.load({
                                         'div',
                                         { style: { ...small, marginTop: 6 } },
                                         pipelineIssueDetail.worktree?.branch
-                                            ? `分支 ${pipelineIssueDetail.worktree.branch} · ${pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`
+                                            ? `分支 ${pipelineIssueDetail.worktree.branch} · ${pipelineIssueDetail.worktree.changes?.length ?? pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`
                                             : 'Pipeline 工单阶段与产物已同步到此详情。',
                                     ),
+                                    worktreeBlock(pipelineIssueDetail.worktree),
                                 )
                               : h(
                                     Card,
