@@ -52,11 +52,18 @@ export async function withTaskWorkspace(mainCheckout, workItem, task, patch, use
  const { workspace, branch } = validateWorktree(workItem.workspace_path, mainCheckout)
  const implementation = task.task_type === 'implementation'
  if (implementation && git(['status', '--porcelain'], workspace)) {
-  throw new Error('the configured source worktree has uncommitted changes; provide a clean baseline')
+  // AI-dedicated worktree (ai/ branch, owned by the pipeline): a crashed
+  // attempt or a read-only role regression may leave residue. Reset to the
+  // committed baseline instead of failing the attempt — every landed attempt
+  // snapshot lives in refs/laep/patchsets, so nothing durable is lost.
+  console.warn(`[laep] worktree ${workspace} dirty before implementation, auto-resetting:\n${git(['status', '--porcelain'], workspace)}`)
+  git(['reset', '--hard'], workspace)
+  git(['clean', '-fd'], workspace)
  }
- const commit = implementation ? git(['rev-parse', 'HEAD'], workspace) : patch.head_commit_sha
+ // Triage runs before any PatchSet exists; pin it to the committed baseline too.
+ const commit = patch ? patch.head_commit_sha : git(['rev-parse', 'HEAD'], workspace)
  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit)) throw new Error('invalid PatchSet commit')
- if (!implementation) {
+ if (patch && !implementation) {
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(patch.base_commit_sha) ||
     git(['diff', '--binary', patch.base_commit_sha, commit], workspace) !== patch.diff) {
    throw new Error('PatchSet diff does not match its Git commits')

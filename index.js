@@ -93,32 +93,51 @@ export function apply(ctx) {
   // LAEP store; DSH Schedule Service is used only as the execution delivery
   // adapter for the referenced DSH task. The browser never owns a timer.
   ctx.effect(() => {
-    let schedule = null
-    try { schedule = ctx.get('schedule') } catch { /* non-web DSH profile */ }
+    // Resolve the schedule seam lazily at call time (the service may start
+    // after this plugin's effect runs — eager ctx.get here used to cache null
+    // forever and left integrations/dsh-schedules stuck at available:false).
+    const safeGetSchedule = () => { try { return ctx.get('schedule') } catch { return null } }
     configureLaepScheduleDispatch(async ({ id }) => {
+      const schedule = safeGetSchedule()
       if (!schedule?.run) throw new Error('DSH Schedule Service unavailable in this profile')
       const result = await schedule.run({ id })
       if (result && typeof result === 'object' && result.code === 'schedule_execution_pending') throw new Error('DSH scheduled task is already running')
       return result
     }, async () => {
+      const schedule = safeGetSchedule()
       if (!schedule?.list) return { available: false, items: [] }
       const page = await schedule.list({ active: true, limit: 100 })
       return { available: true, items: (page?.items ?? []).map(x => ({ id: x.id, title: x.title ?? x.name ?? x.id, prompt: String(x.prompt ?? '').slice(0, 180) })) }
-    }, async () => uiDispatch('advance', {}, { schedule }))
+    }, async () => uiDispatch('advance', {}, { schedule: safeGetSchedule() }))
     const timer = setInterval(() => { tickLaepScheduler().catch(err => console.warn('LAEP scheduler tick failed:', err)); tickLaepOutbox().catch(err => console.warn('LAEP outbox tick failed:', err)) }, 5000)
     const syncTimer = setInterval(() => tickLaepPipelineSync().catch(err => console.warn('LAEP pipeline sync failed:', err)), 30000)
     return () => { clearInterval(timer); clearInterval(syncTimer) }
   }, 'laep: persistent scheduler worker')
 
   // LAEP control-plane API (/laep/api/*) for the LAEP panel in the client half.
-  // GET reads, POST commands; no agent execution over HTTP (see platform/web-api.js).
-  ctx.effect(() => ctx.webServer.register({
+  // GET reads, POST commands; no agent execution over HTTP unless the operator
+  // sets LAEP_ENABLE_HTTP_EXECUTION=1 — then a synthetic exec wrapping this
+  // plugin's root ctx enables POST /laep/api/runner/advance-next (the role
+  // agents resolve through ctx.get('subagents'), which the plugin injects).
+  ctx.effect(() => {
+    const safeGetSchedule = () => { try { return ctx.get('schedule') } catch { return null } }
+    return ctx.webServer.register({
     kind: 'prefix',
     path: '/laep/api',
     // DSH owns the access policy of the embedded panel; its WebServer seam
     // does not supply a per-user principal for this plugin route.
-    handler: (req, res) => laepDispatch(req, res, { operator: { id: 'dsh-operator', role: 'maintainer' } }),
-  }), 'laep: control-plane api routes')
+    handler: (req, res) => laepDispatch(req, res, {
+      operator: { id: 'dsh-operator', role: 'maintainer' },
+      schedule: safeGetSchedule(),
+      ...(process.env.LAEP_ENABLE_HTTP_EXECUTION === '1' ? {
+        exec: {
+          agent: { ctx },
+          signal: AbortSignal.timeout(55 * 60 * 1000),
+        },
+      } : {}),
+    }),
+  })
+  }, 'laep: control-plane api routes')
 }
 
 // Kept for completeness: programmatic poll entry (used by tests / future schedulers).

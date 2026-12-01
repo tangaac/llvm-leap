@@ -56,7 +56,7 @@ export class WorkflowRunner {
   if (run.workflow_id === 'llvm.issue-fix' && ['verification', 'independent_review'].includes(task.task_type) && !patch) {
    return waiting('当前运行缺少可唯一定位的 PatchSet，请重新执行实施步骤。')
   }
-  const use = async ({ path, capture } = {}) => {
+  const use = async ({ path, capture, workItem: item } = {}) => {
    if (patch && task.task_type === 'verification') {
     if (!this.verifier) return waiting('当前执行环境未配置 LLVM 验证器。')
     const check = await this.verifier({ path, patch, task })
@@ -71,7 +71,7 @@ export class WorkflowRunner {
    }
 
    let output = await this.harness.runTask({
-    role: task.owner_role, task, workItem, context: { run, workspacePath: path, patch },
+    role: task.owner_role, task, workItem: item ?? workItem, context: { run, workspacePath: path, patch },
    })
    if (!taskStates.has(output?.status)) {
     return { output: { ...output, status: 'failed', error: output?.summary ?? 'Agent did not report a valid task outcome' } }
@@ -91,6 +91,21 @@ export class WorkflowRunner {
     return { output, review: { kind: 'ai', reviewer_id: task.owner_role, status: blocking ? 'changes_requested' : 'accepted', summary: output.summary ?? '', findings } }
    }
    return { output }
+  }
+  // Triage is isolated like implementation when a workspace exists: a read-only
+  // role historically wrote reproduction scratch into the source worktree and
+  // broke the implementation baseline. Unlike implementation it degrades to a
+  // tree-less run when the workspace is missing or unusable — triage never
+  // parks the run on workspace trouble — and the withheld path keeps the prompt
+  // from ever pointing back at the source worktree (the historical bug mode).
+  if (this.withWorkspace && task.task_type === 'triage') {
+   if (!workItem.workspace_path) return use()
+   try {
+    return await this.withWorkspace(workItem, task, patch, use)
+   } catch (error) {
+    console.warn(`[laep] triage workspace unavailable (${String(error.message ?? error)}); running without a tree`)
+    return use({ workItem: { ...workItem, workspace_path: undefined } })
+   }
   }
   if (this.withWorkspace && (task.task_type === 'implementation' || patch && ['verification', 'independent_review'].includes(task.task_type))) {
    return this.withWorkspace(workItem, task, patch, use)

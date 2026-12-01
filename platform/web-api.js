@@ -13,13 +13,13 @@
 // calls out. (Architecture review 2026-11-30, candidate #1.)
 import { audit } from './application/store.js'
 import { dispatch as pipelineDispatch } from '../pipeline/ui-api.js'
-import { getRuntime, listDshSchedules, scheduleAdapters } from './runtime.js'
+import { getRuntime, listDshSchedules, scheduleAdapters, runnerFor } from './runtime.js'
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listProjectWebhooks, ensureProjectWebhook, deleteProjectWebhook, testProjectWebhook, listMergeRequests, listAccessibleProjects } from '../pipeline/gitlab-integration.js'
 import { webhookStats, webhookRecentEvents } from '../pipeline/webhook.js'
-import { laepPromptTemplate } from './runtime/dsh-executor.js'
+import { laepPromptTemplate, dshExecutor } from './runtime/dsh-executor.js'
 import { ROLES as PIPELINE_PROMPT_ROLES, readPromptSource } from '../pipeline/prompts.js'
 
 function pageSession(detail, url) {
@@ -56,7 +56,7 @@ async function readBody(req) {
 	return raw ? JSON.parse(raw) : {}
 }
 
-export async function laepDispatch(req, res, { operator = null } = {}) {
+export async function laepDispatch(req, res, { operator = null, exec = null, schedule = null } = {}) {
 	const { service, runner, scheduler, knowledge } = getRuntime()
 	const send = (status, payload) => {
 		res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -142,6 +142,33 @@ export async function laepDispatch(req, res, { operator = null } = {}) {
 			if (p[0] === 'runs' && p.length === 3 && ['pause', 'resume', 'cancel'].includes(p[2])) return send(200, await service[`${p[2]}Run`](p[1]))
 			if (p[0] === 'runs' && p.length === 3 && p[2] === 'advance') return send(200, await runner.advance(p[1]))
 			if (p[0] === 'runner' && p[1] === 'advance') return send(200, await runner.advance(body.run_id))
+			// Opt-in HTTP execution channel (env LAEP_ENABLE_HTTP_EXECUTION=1 in the
+			// host process): drive laep_run_next_scheduled_task without a chat
+			// session. Default OFF — without exec this route is a loud 403, keeping
+			// the "no agent execution over HTTP" posture for deployments that do not
+			// explicitly request it.
+			if (p[0] === 'runner' && p.length === 2 && p[1] === 'advance-next') {
+				if (!exec) throw Object.assign(new Error('HTTP 执行通道未启用：需以 LAEP_ENABLE_HTTP_EXECUTION=1 启动 DSH，或在 DSH 会话中调用 laep_run_next_scheduled_task'), { code: 'FORBIDDEN' })
+				const out = await runnerFor(dshExecutor(exec)).advanceNextScheduled()
+				await getRuntime().store.transaction(s => audit(s, 'web-user', 'runner.advanceNextScheduled', 'run', out.run_id ?? '', out))
+				return send(200, out)
+			}
+			// Create a one-shot DSH Schedule Task (fresh session, delivered once by
+			// DSH's own scheduler ~60s out). This is the supported unattended
+			// execution channel: the delivered session has a live parent agent, so
+			// its laep_run_next_scheduled_task calls spawn role agents normally —
+			// no synthetic exec needed. No immediate run() here: it would deliver
+			// twice (now + the scheduled occurrence).
+			if (p[0] === 'dsh-tasks' && p.length === 1) {
+				if (!schedule?.create) throw Object.assign(new Error('DSH Schedule Service unavailable in this profile'), { code: 'UNAVAILABLE' })
+				const title = String(body.title ?? 'LAEP task').slice(0, 120)
+				const prompt = String(body.prompt ?? '').trim()
+				if (!prompt) throw Object.assign(new Error('prompt is required'), { code: 'INPUT_INVALID' })
+				const afterSeconds = Number.isSafeInteger(body.after_seconds) && body.after_seconds >= 60 ? body.after_seconds : 60
+				const task = await schedule.create({ title, prompt, timing: { kind: 'after', after_seconds: afterSeconds }, target: { kind: 'new_once' } }, operator?.id ?? 'dsh-operator')
+				await getRuntime().store.transaction(s => audit(s, 'web-user', 'dsh-task.create', 'dsh-task', task?.id ?? '', { title, after_seconds: afterSeconds }))
+				return send(201, { task })
+			}
 			if (p[0] === 'runner' && p[1] === 'drain') return send(200, await runner.drain(body.run_id,{maxSteps:body.max_steps??20}))
 			if (p[0] === 'tasks' && p.length === 3 && p[2] === 'complete') return send(200, await service.completeHumanTask(p[1], body.decision ?? 'succeeded', body.note ?? '', { session_id: body.session_id, output: body.output }))
 			if (p[0] === 'patchsets' && p.length === 1) return send(201, await service.createPatchSet(body))
