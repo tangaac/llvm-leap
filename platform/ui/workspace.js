@@ -11,12 +11,14 @@ import {
 } from './components.js';
 
 function issueRow(item, { t, date }) {
+    const priorityText = t(`priority_${item.priority}`);
     return `<article class="record">
     <div>
       <a class="record-title" href="${esc(route('issues', item.id))}">${esc(item.title)}</a>
-      ${metadata(item.source_ref?.id ? '#' + item.source_ref.id : item.id, t(item.kind), t(item.priority), date(item.updated_at))}
+      ${metadata(item.source_ref?.id ? '#' + item.source_ref.id : item.id, t(item.kind), priorityText, date(item.updated_at))}
+      ${(item.subsystem_tags ?? []).length ? `<div class="issue-tags">${item.subsystem_tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join('')}</div>` : ''}
     </div>
-    ${badge(item.status, t)}
+    <div class="issue-row-state">${badge(item.status, t)}<span class="priority-code priority-${esc(item.priority?.toLowerCase() ?? 'p2')}" title="${esc(t(`priority_help_${item.priority}`))}">${esc(priorityText)}</span></div>
   </article>`;
 }
 
@@ -100,6 +102,9 @@ export async function issues({ api, locale, filters }) {
     const { t } = locale;
     const items = await api('work-items?limit=500');
     const statuses = ['new', 'accepted', 'active', 'blocked', 'done', 'cancelled', 'archived'];
+    const kinds = [...new Set(items.map((item) => item.kind).filter(Boolean))].sort();
+    const priorities = ['P0', 'P1', 'P2', 'P3'];
+    const tags = [...new Set(items.flatMap((item) => item.subsystem_tags ?? []))].sort();
     return {
         html: `<div class="filter-bar">
       <label>${esc(t('search'))}<input id="issue-query" type="search" value="${esc(filters.query)}"></label>
@@ -107,36 +112,67 @@ export async function issues({ api, locale, filters }) {
         <option value="">${esc(t('all'))}</option>
         ${statuses.map((value) => `<option value="${value}" ${filters.status === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}
       </select></label>
+      <label>${esc(t('priority'))}<select id="issue-priority"><option value="">${esc(t('all'))}</option>${priorities.map((value) => `<option value="${value}" ${filters.priority === value ? 'selected' : ''}>${esc(t(`priority_${value}`))}</option>`).join('')}</select></label>
+      <label>${esc(t('kind'))}<select id="issue-kind"><option value="">${esc(t('all'))}</option>${kinds.map((value) => `<option value="${esc(value)}" ${filters.kind === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}</select></label>
       <p id="issue-count" class="filter-count" role="status"></p>
     </div>
+    <details class="priority-guide"><summary>${esc(t('priorityGuide'))}</summary><div class="priority-guide-grid">${priorities.map((value) => `<p><span class="priority-code priority-${value.toLowerCase()}">${esc(t(`priority_${value}`))}</span><span>${esc(t(`priority_help_${value}`))}</span></p>`).join('')}</div></details>
+    <div class="tag-filter" role="group" aria-label="${esc(t('filterByTag'))}"><span>${esc(t('labels'))}</span><button type="button" class="tag-filter-chip" data-tag="">${esc(t('allTags'))}</button>${tags.map((tag) => `<button type="button" class="tag-filter-chip" data-tag="${esc(tag)}" aria-pressed="${filters.tag === tag}">${esc(tag)}</button>`).join('')}</div>
     ${panel(t('items'), '<div id="issue-list"></div>')}`,
         mount(root) {
             const list = root.querySelector('#issue-list');
             const count = root.querySelector('#issue-count');
+            const pager = document.createElement('nav');
+            pager.className = 'pagination';
+            pager.setAttribute('aria-label', t('pagination'));
+            list.after(pager);
             function applyFilters() {
                 const query = filters.query.trim().toLowerCase();
                 const matches = items.filter(
                     (item) =>
                         (!filters.status || item.status === filters.status) &&
+                        (!filters.priority || item.priority === filters.priority) &&
+                        (!filters.kind || item.kind === filters.kind) &&
+                        (!filters.tag || (item.subsystem_tags ?? []).includes(filters.tag)) &&
                         (!query ||
-                            [item.title, item.description, item.id, item.source_ref?.id]
+                            [item.title, item.description, item.id, item.source_ref?.id, ...(item.subsystem_tags ?? [])]
                                 .join(' ')
                                 .toLowerCase()
                                 .includes(query)),
                 );
-                count.textContent = `${locale.number(matches.length)} / ${locale.number(items.length)}`;
+                const pageSize = 20;
+                const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+                filters.page = Math.min(Math.max(1, filters.page || 1), pageCount);
+                const start = (filters.page - 1) * pageSize;
+                count.textContent = matches.length
+                    ? `${locale.number(start + 1)}–${locale.number(Math.min(start + pageSize, matches.length))} / ${locale.number(matches.length)} ${t('ofItems')}`
+                    : `0 / ${locale.number(items.length)} ${t('ofItems')}`;
                 list.innerHTML =
-                    matches.map((item) => issueRow(item, locale)).join('') ||
+                    matches.slice(start, start + pageSize).map((item) => issueRow(item, locale)).join('') ||
                     empty(t(items.length ? 'noMatches' : 'noItems'));
+                pager.innerHTML = `<button type="button" data-page="prev" ${filters.page <= 1 ? 'disabled' : ''}>${esc(t('previous'))}</button><span>${esc(t('pageOf').replace('{page}', locale.number(filters.page)).replace('{pages}', locale.number(pageCount)))}</span><button type="button" data-page="next" ${filters.page >= pageCount ? 'disabled' : ''}>${esc(t('next'))}</button>`;
+                pager.querySelectorAll('button').forEach((button) => button.addEventListener('click', () => {
+                    filters.page += button.dataset.page === 'next' ? 1 : -1;
+                    applyFilters();
+                    list.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                }));
+                root.querySelectorAll('.tag-filter-chip').forEach((button) => {
+                    button.setAttribute('aria-pressed', String((filters.tag ?? '') === button.dataset.tag));
+                });
             }
             root.querySelector('#issue-query').addEventListener('input', (event) => {
                 filters.query = event.target.value;
+                filters.page = 1;
                 applyFilters();
             });
             root.querySelector('#issue-status').addEventListener('change', (event) => {
                 filters.status = event.target.value;
+                filters.page = 1;
                 applyFilters();
             });
+            root.querySelector('#issue-priority').addEventListener('change', (event) => { filters.priority = event.target.value; filters.page = 1; applyFilters(); });
+            root.querySelector('#issue-kind').addEventListener('change', (event) => { filters.kind = event.target.value; filters.page = 1; applyFilters(); });
+            root.querySelectorAll('.tag-filter-chip').forEach((button) => button.addEventListener('click', () => { filters.tag = button.dataset.tag; filters.page = 1; applyFilters(); }));
             applyFilters();
         },
     };
@@ -176,6 +212,42 @@ export function eventRows(events, { t, date }) {
             )
             .join('') || empty(t('noHistory'))
     );
+}
+
+function workflowLabel(id, t) {
+    return ({ 'llvm.issue-fix': t('workflowIssueFix'), 'llvm.patch-review': t('workflowPatchReview') })[id] ?? id;
+}
+
+function timelineRows(events, locale, tasks = []) {
+    const { t, date } = locale;
+    const rows = [...events].sort((a, b) => Date.parse(b.occurred_at ?? 0) - Date.parse(a.occurred_at ?? 0));
+    const labels = {
+        WorkItemCreated: t('activityCreated'),
+        WorkflowRunStarted: t('activityRunStarted'),
+        WorkflowRunReadyForExecution: t('activityRunReady'),
+        TaskTransitioned: t('activityTaskChanged'),
+        PatchSetCreated: t('activityPatchCreated'),
+        ReviewSubmitted: t('activityReviewSubmitted'),
+        QualityCheckRecorded: t('activityCheckRecorded'),
+        ApprovalRecorded: t('activityApprovalRecorded'),
+        FindingResolved: t('activityFindingResolved'),
+    };
+    return `<ol class="activity-timeline" aria-label="${esc(t('history'))}">${rows.map((event) => {
+        const payload = event.payload ?? {};
+        const task = tasks.find((row) => row.id === event.aggregate_id);
+        const summary = event.type === 'TaskTransitioned'
+            ? `${task?.title ?? t('task')} · ${t(payload.from ?? 'unknown')} → ${t(payload.to ?? 'unknown')}`
+            : event.type === 'WorkflowRunStarted'
+              ? `${workflowLabel(payload.workflow_id, t)}${payload.version ? ` · v${payload.version}` : ''}`
+              : event.type === 'QualityCheckRecorded'
+                ? `${payload.check_type ?? t('qualityCheck')} · ${t(payload.status ?? 'unknown')}`
+                : event.type === 'ApprovalRecorded'
+                  ? `${t('maintainer')} · ${t(payload.decision ?? 'unknown')}`
+                  : event.type === 'ReviewSubmitted'
+                    ? `${t('review')} · ${t(payload.status ?? 'unknown')}`
+                    : String(payload.summary ?? payload.reason ?? payload.title ?? payload.status ?? payload.action ?? '');
+        return `<li class="activity-timeline-item"><time datetime="${esc(event.occurred_at)}">${esc(date(event.occurred_at))}</time><span class="activity-dot" aria-hidden="true"></span><div class="activity-card"><strong>${esc(labels[event.type] ?? event.type)}</strong>${summary ? `<p>${esc(summary)}</p>` : ''}<details><summary>${esc(t('details'))}</summary><pre>${esc(JSON.stringify(payload, null, 2))}</pre></details></div></li>`;
+    }).join('')}</ol>`;
 }
 
 function patchRow(patch, { t }, showFiles = false) {
@@ -312,6 +384,8 @@ export async function issueDetail({ api, locale, parts }) {
         }
     }
     const sessionIds = new Set((item.sessions ?? []).map((session) => session.id));
+    const isMockItem = /^\[MOCK\]/i.test(item.title ?? '');
+    const displayTitle = (item.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || item.title;
     const sessions = [
         ...(item.sessions ?? []),
         ...(pipeline?.role_sessions ?? [])
@@ -325,15 +399,16 @@ export async function issueDetail({ api, locale, parts }) {
 
     const html = `<div class="back-row">${link('issues', t('back'))}</div>
     <section class="panel issue-heading">
-      <header class="step-heading"><h2>${esc(item.title)}</h2>${badge(item.status, t)}</header>
-      ${metadata(item.id, t(item.kind), t(item.priority), 'v' + item.version)}
-      <p class="description">${esc(item.description || '—')}</p>
-      ${metadata(`${t('created')}: ${date(item.created_at)}`, `${t('updated')}: ${date(item.updated_at)}`, `${t('owner')}: ${item.created_by ?? '—'}`)}
+      <header class="step-heading"><h2>${esc(displayTitle)}</h2><div class="issue-primary-badges">${badge(item.status, t)}<span class="priority-code priority-${esc(item.priority?.toLowerCase() ?? 'p2')}" title="${esc(t(`priority_help_${item.priority}`))}">${esc(t(`priority_${item.priority}`))}</span><span class="badge">${esc(t(item.kind))}</span>${isMockItem ? `<span class="badge">${lang === 'zh' ? '模拟数据' : 'Mock data'}</span>` : ''}</div></header>
+      ${item.subsystem_tags?.length ? `<div class="issue-tags">${item.subsystem_tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join('')}</div>` : ''}
+      <p class="description-preview">${esc(item.description || '—')}</p>
+      ${item.description?.length > 220 ? `<details class="description-more"><summary>${esc(t('readFullDescription'))}</summary><p class="description">${esc(item.description)}</p></details>` : ''}
+      <details class="issue-metadata"><summary>${esc(t('moreIssueInfo'))}</summary>${metadata(`${t('created')}: ${date(item.created_at)}`, `${t('updated')}: ${date(item.updated_at)}`, `${t('owner')}: ${item.created_by ?? '—'}`, `${t('identifier')}: ${item.id}`, `${t('version')}: v${item.version}`, item.source_ref ? `${t('source')}: ${item.source_ref.system ?? '—'}${item.source_ref.id ? ' · ' + item.source_ref.id : ''}` : '')}</details>
     </section>
     <div class="columns detail-columns">
       <div>
         ${panel(t('flow'), (item.runs ?? []).map((run) => runSteps(run, locale)).join('') || empty(t('noRuns')))}
-        ${panel(t('history'), eventRows(item.events ?? [], locale))}
+        ${panel(t('history'), timelineRows(item.events ?? [], locale, item.tasks ?? []))}
         ${
             pipeline
                 ? panel(
@@ -356,7 +431,7 @@ export async function issueDetail({ api, locale, parts }) {
             sessions
                 .map(
                     (session) => `<article class="record">
-          <div><strong>${esc(session.agent_role || session.id)}</strong>${metadata(session.id)}${badge(session.status, t)}</div>
+          <div><strong>${esc((item.tasks ?? []).find((task) => task.id === session.task_id)?.title || session.agent_role || t('conversation'))}</strong>${metadata(session.agent_role || '', date(session.started_at))}${badge(session.status, t)}<details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('sessionId')}: ${session.id}`, `${t('run')}: ${session.run_id ?? '—'}`, `${t('task')}: ${session.task_id ?? '—'}`)}</details></div>
           ${link('sessions', t('conversation'), session.id, session.source || 'laep', session.number ?? '')}
         </article>`,
                 )

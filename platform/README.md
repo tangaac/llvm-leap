@@ -133,6 +133,12 @@ node --check index.js
 
 The test suite uses isolated state and simulated integrations. A real DSH profile, GitLab project, webhook network path and LLVM build farm still require deployment acceptance testing.
 
+## Full mock lifecycle
+
+Run `node platform/cli.js mock-run` to execute a deterministic, network-free lifecycle against the real LAEP application services and state machine: create a sample WorkItem, start `llvm.issue-fix`, deliver the transactional Outbox event, run scripted triage/implementation/independent-review roles, record an immutable mock PatchSet and passing verification evidence, bind a maintainer approval to its digest, and complete the human checkpoint. It prints a JSON report with IDs, task/session states, Outbox, event and audit summaries. The default temporary store is removed after success. Use `--keep` to retain it under a temporary directory, or `--home=/absolute/path` to inspect data in a chosen isolated directory. The mock does not call DSH, Git, CMake/Ninja, GitHub, GitLab or mail; successful mock evidence is lifecycle evidence only, not LLVM build evidence.
+
+For UI debugging, run `node platform/cli.js mock-seed --home=/absolute/path/to/isolated-laep`. This idempotently adds a broad fixture set without deleting existing records: WorkItem kinds and statuses, queued/running/waiting/failed/paused/cancelled Runs, pending and retryable Tasks, passing and failing PatchSet gates, schedules and schedule history, draft/approved/archived knowledge, sessions, webhook summaries, audit/events, analytics and Outbox pending/processing/dead-letter cases. Every fixture is synthetic and marked `[MOCK]` or `mock-suite`; the seeder does not dispatch schedules, call integrations, or create credentials. Point the console's `LAEP_HOME` at that same directory. The fixture version marker prevents duplicate seeding on repeat runs.
+
 
 ## Operator UI 0.4.0
 

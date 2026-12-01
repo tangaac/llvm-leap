@@ -33,7 +33,8 @@ function sessionDetail(detail, { t, date }, selectedId) {
           ? (task.output ?? task.error)
           : null;
     const body =
-        metadata(id, duration(metrics?.duration_ms ?? attempt?.duration_ms, t)) +
+        metadata(t('duration'), duration(metrics?.duration_ms ?? attempt?.duration_ms, t), attempt?.status ? `${t('outcome')}: ${t(attempt.status)}` : '') +
+        `<details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('sessionId')}: ${id}`, `${t('task')}: ${task?.id ?? '—'}`, `${t('run')}: ${detail.meta?.run_id ?? '—'}`)}</details>` +
         metadata(
             t('inputTokens') + ' ' + (usage?.input_tokens ?? t('uncollected')),
             t('outputTokens') + ' ' + (usage?.output_tokens ?? t('uncollected')),
@@ -47,7 +48,7 @@ function sessionDetail(detail, { t, date }, selectedId) {
             : `<p class="muted">${esc(t('noRenderedPrompt'))}</p>`) +
         (task
             ? `<section class="session-task"><h3>${esc(task.title || task.id)}</h3>
-      ${metadata(task.owner_role)}${badge(attempt?.status ?? task.status, t)}
+      ${metadata(roleLabel(task.owner_role, t))}${badge(attempt?.status ?? task.status, t)}
       ${rawData(attempt?.input_summary ?? task.input_artifacts ?? [], t('inputSummary'))}
       ${output == null ? '' : rawData(output, t('outcome'))}
     </section>`
@@ -65,7 +66,7 @@ function sessionDetail(detail, { t, date }, selectedId) {
         (detail.next_offset != null
             ? `<button type="button" id="more-events">${esc(t('moreEvents'))}</button>`
             : '');
-    return panel(detail.meta?.role || detail.meta?.agent_role || t('detail'), body, {
+    return panel(roleLabel(detail.meta?.role || detail.meta?.agent_role, t), body, {
         action: `<button id="copy-session" type="button" data-copy="${esc(id)}">${esc(t('copy'))}</button>`,
     });
 }
@@ -85,28 +86,31 @@ function traceGroups(rows, selected, { t, date }) {
             const first = tasks.values().next().value[0];
             const active = [...tasks.values()].some((task) => task.includes(selected));
             const name = first.run_id
-                ? [first.workflow_id ?? t('run'), first.workflow_version].filter(Boolean).join('@')
+                ? [workflowLabel(first.workflow_id, t), first.workflow_version && `v${first.workflow_version}`].filter(Boolean).join(' · ')
                 : 'Pipeline';
+            const issueTitle = first.issue_title
+                ? first.issue_title.replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '[MOCK] ')
+                : name;
             return `<details class="trace-group"${active || index === 0 ? ' open' : ''}>
-      <summary><strong>${esc(name)}</strong> ${esc(first.issue_title || first.work_item_id)}</summary>
-      ${metadata(first.run_id || (first.number && 'LLVM #' + first.number))}
+      <summary><strong>${esc(issueTitle)}</strong> <span class="muted">${esc(name)}</span></summary>
+      ${metadata(t('sessionCount').replace('{count}', String([...tasks.values()].reduce((sum, task) => sum + task.length, 0))), first.number ? `LLVM #${first.number}` : '')}
       ${[...tasks.values()]
           .map(
               (
                   task,
-              ) => `<section class="trace-task"><h3>${esc(task[0].task_title || task[0].role || 'Agent')}</h3>
+              ) => `<section class="trace-task"><h3>${esc(task[0].task_title || roleLabel(task[0].role, t))}</h3>
         ${task
             .map(
                 (
                     session,
-                ) => `<article class="record"><div><a class="record-title" href="${esc(route('sessions', session.id, session.source ?? '', session.number ?? ''))}"
+              ) => `<article class="record"><div><a class="record-title" href="${esc(route('sessions', session.id, session.source ?? '', session.number ?? ''))}"
           ${session === selected ? 'aria-current="true"' : ''}>${esc(
               session.attempt_count || session.round
                   ? t('attempt') + ' ' + (session.attempt_count ?? session.round)
                   : t('conversation'),
           )}</a>
-          ${metadata(date(session.started_at))}</div>
-          ${session.status ? badge(session.status, t) : ''}</article>`,
+          ${metadata(date(session.started_at), roleLabel(session.role || session.agent_role, t))}</div>
+          <div class="session-row-side">${session.status ? badge(session.status, t) : ''}<details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('sessionId')}: ${session.id}`, `${t('task')}: ${session.task_id ?? '—'}`)}</details></div></article>`,
             )
             .join('')}
       </section>`,
@@ -115,6 +119,23 @@ function traceGroups(rows, selected, { t, date }) {
     </details>`;
         })
         .join('');
+}
+
+function workflowLabel(id, t) {
+    return ({ 'llvm.issue-fix': t('workflowIssueFix'), 'llvm.patch-review': t('workflowPatchReview') })[id] ?? id ?? t('run');
+}
+
+function roleLabel(role, t) {
+    return (
+        {
+            llvm_tech_lead: t('roleTechnicalLead'),
+            loongarch_backend_engineer: t('roleBackendEngineer'),
+            test_engineer: t('roleTestEngineer'),
+            independent_reviewer: t('roleIndependentReviewer'),
+            security_reviewer: t('roleSecurityReviewer'),
+            maintainer: t('roleMaintainer'),
+        }[role] ?? role?.replaceAll('_', ' ') ?? t('detail')
+    );
 }
 
 export async function sessions({ api, locale, parts, notify }) {

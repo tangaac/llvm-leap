@@ -7,6 +7,8 @@ import { loadState } from '../pipeline/state.js';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { homedir } from 'node:os';
+import { runMockSimulation } from './mock-simulation.js';
+import { seedMockFixtures } from './mock-fixtures.js';
 const [command = 'start', ...args] = process.argv.slice(2);
 if (command === 'start') {
     const app = createLaepServer();
@@ -62,9 +64,22 @@ if (command === 'start') {
     const store = new JsonStore();
     const service = new PlatformService(store, new WorkflowRegistry(), loadState);
     console.log(JSON.stringify(await service.syncPipelineTickets(), null, 2));
+} else if (command === 'mock-run') {
+    const keep = args.includes('--keep');
+    const homeArg = args.find((x) => x.startsWith('--home='));
+    const report = await runMockSimulation({
+        keep,
+        ...(homeArg ? { home: homeArg.slice('--home='.length) } : {}),
+    });
+    console.log(JSON.stringify(report, null, 2));
+} else if (command === 'mock-seed') {
+    const homeArg = args.find((x) => x.startsWith('--home='));
+    const home = homeArg?.slice('--home='.length) || process.env.LAEP_HOME;
+    if (!home) throw new Error('mock-seed requires --home=/isolated/path or LAEP_HOME');
+    console.log(JSON.stringify(await seedMockFixtures(home), null, 2));
 } else if (command === 'help' || command === '--help' || command === '-h')
     console.log(
-        'LAEP commands:\n  node platform/cli.js start         Start the local Engineering Console\n  node platform/cli.js doctor        Check storage and workflow definitions\n  node platform/cli.js sync-tickets  Sync pipeline tickets into WorkItems (idempotent)',
+        'LAEP commands:\n  node platform/cli.js start         Start the local Engineering Console\n  node platform/cli.js doctor        Check storage and workflow definitions\n  node platform/cli.js sync-tickets  Sync pipeline tickets into WorkItems (idempotent)\n  node platform/cli.js mock-run      Run a fully isolated, deterministic lifecycle simulation (--keep, --home=PATH)\n  node platform/cli.js mock-seed     Add broad UI/debug fixtures to an explicit isolated LAEP home (--home=PATH)',
     );
 else {
     console.error(`Unknown command: ${command}`);

@@ -541,6 +541,12 @@ window.__ModuleLoader__.load({
             tech_debt: '技术债',
         };
         const PRIO_COLOR = { P0: T.err, P1: T.warn, P2: T.accent, P3: T.fg3 };
+        const PRIORITY_META = {
+            P0: ['紧急', '核心构建或大范围代码生成错误，或安全问题；立即处理。', 'Emergency', 'Core builds or widespread code generation are broken, or a security issue; act immediately.'],
+            P1: ['高', '常见路径上的错误代码生成、崩溃或关键功能回归；优先处理。', 'High', 'Wrong code generation, crashes, or critical regressions on common paths; prioritize.'],
+            P2: ['普通', '影响有限且有规避方案的一般缺陷；按计划处理。', 'Normal', 'Limited impact with a workaround; handle in the normal plan.'],
+            P3: ['低', '低影响问题、文档或改进建议；有余力时处理。', 'Low', 'Low impact, documentation, or improvement request; handle when capacity allows.'],
+        };
         const SEV_COLOR = { critical: T.err, high: T.err, medium: T.warn, low: T.fg2, info: T.fg3 };
 
         function statusLabel(value) {
@@ -1448,6 +1454,11 @@ window.__ModuleLoader__.load({
             const [gitlabHooks, setGitlabHooks] = useState([]);
             const [webhookInfo, setWebhookInfo] = useState(null);
             const [issueQuery, setIssueQuery] = useState('');
+            const [issueStatusFilter, setIssueStatusFilter] = useState('');
+            const [issuePriorityFilter, setIssuePriorityFilter] = useState('');
+            const [issueKindFilter, setIssueKindFilter] = useState('');
+            const [issueTagFilter, setIssueTagFilter] = useState('');
+            const [issuePage, setIssuePage] = useState(1);
             const [mergeRequests, setMergeRequests] = useState([]);
             const [gitlabProjects, setGitlabProjects] = useState([]);
             const [workflowJson, setWorkflowJson] = useState('');
@@ -2014,6 +2025,9 @@ window.__ModuleLoader__.load({
             }
 
             function workItemRow(w) {
+                const priority = PRIORITY_META[w.priority] ?? PRIORITY_META.P2;
+                const priorityName = lang === 'zh' ? priority[0] : priority[2];
+                const priorityHelp = lang === 'zh' ? priority[1] : priority[3];
                 return h(
                     'div',
                     {
@@ -2052,9 +2066,15 @@ window.__ModuleLoader__.load({
                         h(
                             'div',
                             { style: { color: T.fg2, fontSize: 12, marginTop: 3 } },
-                            [KIND_LABEL[w.kind] ?? w.kind, w.priority, relTime(w.updated_at)]
+                            [KIND_LABEL[w.kind] ?? w.kind, relTime(w.updated_at)]
                                 .filter(Boolean)
                                 .join(' · '),
+                        ),
+                        h(
+                            'div',
+                            { style: { display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 } },
+                            h('span', { title: priorityHelp, style: { display: 'inline-flex', gap: 5, alignItems: 'center', border: `1px solid ${PRIO_COLOR[w.priority] ?? T.border}`, borderRadius: 999, padding: '2px 8px', color: PRIO_COLOR[w.priority] ?? T.fg2, fontSize: 11, fontWeight: 650 } }, `${w.priority} · ${priorityName}`),
+                            ...(w.subsystem_tags ?? []).map((tag) => h('span', { key: tag, style: { borderRadius: 999, background: T.layer2, color: T.fg2, padding: '2px 8px', fontSize: 10 } }, tag)),
                         ),
                         w.workspace_path &&
                             h(
@@ -2080,6 +2100,8 @@ window.__ModuleLoader__.load({
                     sessionsForIssue = w.sessions ?? [],
                     events = w.events ?? [],
                     patches = w.patchsets ?? [];
+                const isMockIssue = /^\[MOCK\]/i.test(w.title ?? '');
+                const displayIssueTitle = (w.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || w.title;
                 const small = { fontSize: 11, color: T.fg3 };
                 const newestRuns = runs
                     .slice()
@@ -2214,7 +2236,7 @@ window.__ModuleLoader__.load({
                         e.type === 'TaskTransitionGroup'
                             ? `${task?.title ?? '步骤'} · ${transitionSummary}`
                             : e.type === 'WorkflowRunStarted'
-                              ? `${payload.workflow_id ?? '工作流'}${payload.version ? ' · v' + payload.version : ''}`
+                              ? `${({ 'llvm.issue-fix': evidenceLabel('缺陷修复流程', 'Issue fix workflow'), 'llvm.patch-review': evidenceLabel('补丁审查流程', 'Patch review workflow') })[payload.workflow_id] ?? payload.workflow_id ?? '工作流'}${payload.version ? ' · v' + payload.version : ''}`
                               : e.type === 'WorkflowRunReadyForExecution'
                                 ? '已进入 DSH Agent 执行队列'
                                 : e.type === 'PatchSetCreated'
@@ -2225,7 +2247,9 @@ window.__ModuleLoader__.load({
                                       ? `维护者${stateLabel(payload.decision)}`
                                       : e.type === 'ReviewSubmitted'
                                         ? `审查${stateLabel(payload.status)}`
-                                        : (payload.summary ??
+                                        : e.type === 'WorkItemCreated'
+                                          ? displayIssueTitle
+                                          : (payload.summary ??
                                           payload.reason ??
                                           payload.title ??
                                           payload.status ??
@@ -2241,27 +2265,33 @@ window.__ModuleLoader__.load({
                             style: {
                                 display: 'grid',
                                 gridTemplateColumns: narrow
-                                    ? '1fr'
-                                    : 'minmax(130px,.55fr) minmax(0,2fr)',
-                                gap: 4,
-                                borderTop: `1px solid ${T.borderSoft}`,
-                                padding: PAD.rowSub,
+                                    ? '16px minmax(0,1fr)'
+                                    : 'minmax(100px,30%) 22px minmax(0,1fr)',
+                                gap: narrow ? '0 8px' : '0 4px',
+                                padding: '8px 0 14px',
                             },
                         },
                         h(
                             'div',
-                            null,
+                            { style: narrow ? { gridColumn: 2, gridRow: 1, fontSize: 10, color: T.fg3, paddingBottom: 3 } : { textAlign: 'right', paddingTop: 4 } },
                             h('b', { style: { fontSize: 11 } }, label),
                             h('div', { style: small }, fmtTime(e.occurred_at)),
                         ),
+                        h('span', { 'aria-hidden': true, style: { gridColumn: narrow ? 1 : 2, gridRow: narrow ? '1 / span 2' : 1, justifySelf: 'center', alignSelf: 'start', marginTop: narrow ? 4 : 6, width: 12, height: 12, borderRadius: '50%', background: e.type === 'TaskTransitionGroup' ? T.accent : T.layer1, border: `2px solid ${e.type === 'TaskTransitionGroup' ? T.accent : T.fg3}`, zIndex: 1 } }),
                         h(
                             'div',
                             {
                                 style: {
+                                    gridColumn: narrow ? 2 : 3,
+                                    gridRow: narrow ? 2 : 1,
                                     minWidth: 0,
                                     fontSize: 12,
                                     color: T.fg2,
                                     overflowWrap: 'anywhere',
+                                    padding: '8px 10px',
+                                    border: `1px solid ${T.borderSoft}`,
+                                    borderRadius: R.inner,
+                                    background: T.layer1,
                                 },
                             },
                             h('div', null, String(summary)),
@@ -2289,6 +2319,131 @@ window.__ModuleLoader__.load({
                                 ),
                             ),
                         ),
+                    );
+                });
+                const historyTimeline = h(
+                    'div',
+                    { style: { position: 'relative' } },
+                    h('span', { 'aria-hidden': true, style: { position: 'absolute', left: narrow ? 7 : 'calc(30% + 11px)', top: 12, bottom: 18, width: 2, background: T.borderSoft } }),
+                    history,
+                );
+                const runById = new Map(newestRuns.map((run) => [run.id, run]));
+                const taskById = new Map(
+                    newestRuns.flatMap((run) => (run.tasks ?? []).map((task) => [task.id, task])),
+                );
+                const sessionsByRun = new Map();
+                sessionsForIssue.forEach((session) => {
+                    const key = session.run_id ?? 'unlinked';
+                    if (!sessionsByRun.has(key)) sessionsByRun.set(key, []);
+                    sessionsByRun.get(key).push(session);
+                });
+                const sessionRunGroups = [...sessionsByRun.entries()].map(([runId, rows], index) => {
+                    const run = runById.get(runId);
+                    const workflowTitle = run
+                        ? ({
+                              'llvm.issue-fix': evidenceLabel('缺陷修复流程', 'Issue fix workflow'),
+                              'llvm.patch-review': evidenceLabel('补丁审查流程', 'Patch review workflow'),
+                          })[run.workflow_id] ?? run.workflow_id
+                        : evidenceLabel('未关联工作流', 'Unlinked workflow');
+                    const byTask = new Map();
+                    rows.forEach((session) => {
+                        const taskKey = session.task_id ?? session.agent_role ?? 'agent';
+                        if (!byTask.has(taskKey)) byTask.set(taskKey, []);
+                        byTask.get(taskKey).push(session);
+                    });
+                    return h(
+                        'details',
+                        {
+                            key: runId,
+                            open: index === 0,
+                            style: {
+                                borderTop: `1px solid ${T.borderSoft}`,
+                                padding: '8px 0 2px',
+                            },
+                        },
+                        h(
+                            'summary',
+                            { style: { cursor: 'pointer', padding: '5px 0' } },
+                            h(
+                                'b',
+                                { style: { fontSize: FS.body } },
+                                run
+                                    ? `${workflowTitle} · v${run.workflow_version}`
+                                    : workflowTitle,
+                            ),
+                            h(
+                                'span',
+                                { style: { ...small, marginLeft: 8 } },
+                                `${rows.length} ${evidenceLabel('个会话', 'sessions')}${run ? ' · ' + fmtTime(run.created_at) : ''}`,
+                            ),
+                            run && h('span', { style: { marginLeft: 8 } }, h(Pill, { s: run.status })),
+                        ),
+                        [...byTask.entries()].map(([taskId, taskSessions]) => {
+                            const task = taskById.get(taskId);
+                            return h(
+                                'section',
+                                {
+                                    key: taskId,
+                                    style: {
+                                        margin: '6px 0 8px 8px',
+                                        paddingLeft: 12,
+                                        borderLeft: `2px solid ${T.borderSoft}`,
+                                    },
+                                },
+                                h(
+                                    'h4',
+                                    { style: { margin: '8px 0 2px', fontSize: FS.meta } },
+                                    task?.title ?? taskSessions[0].agent_role ?? evidenceLabel('Agent 步骤', 'Agent step'),
+                                ),
+                                taskSessions.map((session, sessionIndex) =>
+                                    h(
+                                        'div',
+                                        {
+                                            key: session.id,
+                                            style: {
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px 10px',
+                                                flexWrap: 'wrap',
+                                                padding: '8px 0',
+                                                borderTop: `1px solid ${T.borderSoft}`,
+                                            },
+                                        },
+                                        h(
+                                            'span',
+                                            { style: { fontSize: FS.meta, fontWeight: 600 } },
+                                            session.attempt_number || session.round || taskSessions.length > 1
+                                                ? `${evidenceLabel('尝试', 'Attempt')} #${session.attempt_number ?? session.round ?? sessionIndex + 1}`
+                                                : evidenceLabel('执行会话', 'Execution session'),
+                                        ),
+                                        h('span', { style: { ...small, flex: 1 } }, fmtTime(session.started_at)),
+                                        h(Pill, { s: session.status }),
+                                        h(
+                                            'details',
+                                            null,
+                                            h('summary', { style: { cursor: 'pointer', ...small } }, evidenceLabel('技术信息', 'Technical details')),
+                                            h(
+                                                'div',
+                                                { style: { ...small, overflowWrap: 'anywhere', padding: '4px 0' } },
+                                                `${evidenceLabel('会话', 'Session')}: ${session.id} · ${evidenceLabel('步骤', 'Step')}: ${session.task_id ?? '—'} · ${evidenceLabel('运行', 'Run')}: ${session.run_id ?? '—'}`,
+                                            ),
+                                        ),
+                                        h(
+                                            PrimButton,
+                                            {
+                                                onClick: () =>
+                                                    openTaskSession({
+                                                        ...(task ?? {}),
+                                                        session_id: session.id,
+                                                        run_id: session.run_id,
+                                                    }),
+                                            },
+                                            t('openSession'),
+                                        ),
+                                    ),
+                                ),
+                            );
+                        }),
                     );
                 });
                 const auditRows = (w.audit ?? [])
@@ -2696,43 +2851,16 @@ window.__ModuleLoader__.load({
                         { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
                         h(
                             Card,
-                            { title: t('conversations') },
+                            {
+                                title: `${t('conversations')} · ${sessionsForIssue.length}`,
+                            },
+                            h(
+                                'p',
+                                { style: { ...small, margin: '0 0 6px' } },
+                                evidenceLabel('按工作流运行和任务步骤归档', 'Grouped by workflow run and task step'),
+                            ),
                             sessionsForIssue.length
-                                ? sessionsForIssue.map((s) =>
-                                      h(
-                                          'div',
-                                          {
-                                              key: s.id,
-                                              style: {
-                                                  borderTop: `1px solid ${T.borderSoft}`,
-                                                  padding: PAD.rowSub,
-                                                  display: 'flex',
-                                                  gap: 8,
-                                                  alignItems: 'center',
-                                                  flexWrap: 'wrap',
-                                              },
-                                          },
-                                          h(
-                                              'b',
-                                              { style: { fontSize: FS.title } },
-                                              s.agent_role ?? s.id,
-                                          ),
-                                          h('span', { style: { ...small, flex: 1 } }, s.id),
-                                          h(Pill, { s: s.status }),
-                                          h(
-                                              PrimButton,
-                                              {
-                                                  onClick: () =>
-                                                      openTaskSession({
-                                                          ...tasks.find((x) => x.id === s.task_id),
-                                                          session_id: s.id,
-                                                          run_id: s.run_id,
-                                                      }),
-                                              },
-                                              t('openSession'),
-                                          ),
-                                      ),
-                                  )
+                                ? sessionRunGroups
                                 : h(EmptyState, null, '暂无已关联的 Agent 会话。'),
                         ),
                         pipelineIssueDetail?.role_sessions?.length > 0 &&
@@ -2761,9 +2889,15 @@ window.__ModuleLoader__.load({
                                         h(
                                             'span',
                                             { style: { ...small, flex: 1 } },
-                                            `${session.id} · ${session.events ?? 0} events`,
+                                            `${session.events ?? 0} ${evidenceLabel('条记录', 'events')}${session.started_at ? ' · ' + fmtTime(session.started_at) : ''}`,
                                         ),
                                         h(Pill, { s: session.status ?? 'completed' }),
+                                        h(
+                                            'details',
+                                            null,
+                                            h('summary', { style: { cursor: 'pointer', ...small } }, evidenceLabel('技术信息', 'Technical details')),
+                                            h('div', { style: { ...small, overflowWrap: 'anywhere' } }, `${evidenceLabel('会话', 'Session')}: ${session.id}`),
+                                        ),
                                         h(
                                             PrimButton,
                                             {
@@ -2809,7 +2943,7 @@ window.__ModuleLoader__.load({
                                     `${history.length} 条摘要 · ${events.length} 个事件`,
                                 ),
                             },
-                            history.length ? history : h(EmptyState, null, t('noHistory')),
+                            history.length ? historyTimeline : h(EmptyState, null, t('noHistory')),
                         ),
                         pipelineIssueDetail &&
                             h(
@@ -2928,7 +3062,7 @@ window.__ModuleLoader__.load({
                     { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
                     h(
                         Card,
-                        { style: { padding: '12px 14px' } },
+                            { style: { padding: '18px 18px 14px' } },
                         h(
                             'div',
                             {
@@ -2941,12 +3075,15 @@ window.__ModuleLoader__.load({
                             },
                             h(
                                 'div',
-                                { style: { flex: '1 1 260px', minWidth: 0 } },
-                                h('h2', { style: { fontSize: 19, margin: '0 0 4px' } }, w.title),
+                                { style: { flex: '1 1 360px', minWidth: 0 } },
+                                h('h2', { style: { fontSize: 23, lineHeight: 1.3, margin: '0 0 8px', color: T.fg } }, displayIssueTitle),
                                 h(
                                     'div',
-                                    { style: { ...small, overflowWrap: 'anywhere' } },
-                                    `${w.id} · v${w.version}`,
+                                    { style: { display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' } },
+                                    h(Pill, { s: w.status }),
+                                    h('span', { title: lang === 'zh' ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[1] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[3], style: { display: 'inline-flex', alignItems: 'center', border: `1px solid ${PRIO_COLOR[w.priority] ?? T.border}`, borderRadius: 999, padding: '3px 10px', color: PRIO_COLOR[w.priority] ?? T.fg2, fontSize: 12, fontWeight: 650 } }, `${w.priority} · ${lang === 'zh' ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[0] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[2]}`),
+                                    h(Pill, { s: KIND_LABEL[w.kind] ?? w.kind }),
+                                    isMockIssue && h(Pill, { s: evidenceLabel('模拟数据', 'Mock data'), color: T.fg3 }),
                                 ),
                             ),
                             h(
@@ -2966,9 +3103,14 @@ window.__ModuleLoader__.load({
                             {
                                 style: {
                                     marginTop: 8,
-                                    whiteSpace: 'pre-wrap',
-                                    fontSize: 12,
+                                    fontSize: 14,
+                                    lineHeight: 1.6,
                                     color: T.fg2,
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 3,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden',
+                                    maxWidth: 760,
                                 },
                             },
                             w.description ||
@@ -2986,18 +3128,18 @@ window.__ModuleLoader__.load({
                                     ...small,
                                 },
                             },
-                            h(Pill, { s: w.status }),
-                            h(Pill, { s: w.priority, color: PRIO_COLOR[w.priority] }),
-                            h(Pill, { s: w.kind }),
-                            h('span', null, t('created') + ': ' + fmtTime(w.created_at)),
-                            h('span', null, t('updated') + ': ' + fmtTime(w.updated_at)),
-                            h('span', null, t('owner') + ': ' + (w.created_by ?? 'system')),
-                            w.source_ref &&
-                                h(
-                                    'span',
-                                    null,
-                                    `来源：${w.source_ref.system ?? '外部系统'}${w.source_ref.id ? ' #' + w.source_ref.id : ''}`,
-                                ),
+                            h('span', null, t('updated') + ': ' + relTime(w.updated_at)),
+                            w.subsystem_tags?.length > 0 && h('span', { style: { display: 'inline-flex', gap: 5, flexWrap: 'wrap' } }, ...w.subsystem_tags.map((tag) => h('span', { key: tag, style: { borderRadius: 999, padding: '2px 8px', background: T.layer2, color: T.fg2 } }, tag))),
+                        ),
+                        h('details', { style: { marginTop: 8, borderTop: `1px solid ${T.borderSoft}`, paddingTop: 4, color: T.fg3 } },
+                            h('summary', { style: { cursor: 'pointer', fontSize: 11, minHeight: 34, display: 'flex', alignItems: 'center' } }, lang === 'zh' ? '创建、来源与技术信息' : 'Created, source and technical details'),
+                            h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, paddingBottom: 6 } },
+                                h('span', null, `${lang === 'zh' ? '工单 ID' : 'Work item ID'}: ${w.id}`),
+                                h('span', null, `v${w.version}`),
+                                h('span', null, `${t('created')}: ${fmtTime(w.created_at)}`),
+                                h('span', null, `${t('owner')}: ${w.created_by ?? 'system'}`),
+                                w.source_ref && h('span', null, `${lang === 'zh' ? '来源' : 'Source'}: ${w.source_ref.system ?? '—'}${w.source_ref.id ? ' · ' + w.source_ref.id : ''}`),
+                            ),
                         ),
                     ),
                     h(
@@ -3712,6 +3854,14 @@ window.__ModuleLoader__.load({
 
             function sessionsView() {
                 const metaStyle = { fontSize: FS.meta, color: T.fg3, overflowWrap: 'anywhere' };
+                const roleTitle = (role) => ({
+                    llvm_tech_lead: evidenceLabel('技术负责人', 'Technical lead'),
+                    loongarch_backend_engineer: evidenceLabel('LoongArch 后端工程师', 'LoongArch backend engineer'),
+                    test_engineer: evidenceLabel('测试工程师', 'Test engineer'),
+                    independent_reviewer: evidenceLabel('独立审查员', 'Independent reviewer'),
+                    security_reviewer: evidenceLabel('安全审查员', 'Security reviewer'),
+                    maintainer: evidenceLabel('维护者', 'Maintainer'),
+                })[role] ?? (role ? role.replaceAll('_', ' ') : evidenceLabel('Agent', 'Agent'));
                 const groups = new Map();
                 for (const row of sessions) {
                     const key =
@@ -3727,6 +3877,13 @@ window.__ModuleLoader__.load({
                     const active = [...tasks.values()].some((rows) =>
                         rows.some((row) => row.id === selectedSession?.id),
                     );
+                    const issueTitle = first.issue_title
+                        ? first.issue_title.replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '[MOCK] ')
+                        : evidenceLabel('未关联工单', 'Unlinked work item');
+                    const workflowTitle = ({
+                        'llvm.issue-fix': evidenceLabel('LLVM 问题修复', 'LLVM issue fix'),
+                        'llvm.patch-review': evidenceLabel('补丁独立审查', 'Independent patch review'),
+                    })[first.workflow_id] ?? first.workflow_id ?? evidenceLabel('Pipeline', 'Pipeline');
                     return h(
                         'details',
                         {
@@ -3737,19 +3894,24 @@ window.__ModuleLoader__.load({
                         h(
                             'summary',
                             { style: { cursor: 'pointer', fontSize: FS.title, fontWeight: 650 } },
-                            first.run_id
-                                ? `${first.workflow_id ?? evidenceLabel('运行', 'Run')}${first.workflow_version ? '@' + first.workflow_version : ''}`
-                                : 'Pipeline',
+                            issueTitle,
                             h(
                                 'span',
                                 { style: { ...metaStyle, marginLeft: 7, fontWeight: 400 } },
-                                first.issue_title ?? first.work_item_id,
+                                first.run_id
+                                    ? `${workflowTitle}${first.workflow_version ? ' · v' + first.workflow_version : ''}`
+                                    : evidenceLabel('Pipeline 兼容流程', 'Pipeline compatibility flow'),
                             ),
                         ),
                         h(
-                            'div',
-                            { style: { ...metaStyle, marginTop: 5 } },
-                            first.run_id ?? (first.number ? 'LLVM #' + first.number : ''),
+                            'details',
+                            { style: { marginTop: 4 } },
+                            h('summary', { style: { cursor: 'pointer', ...metaStyle } }, evidenceLabel('运行标识与来源', 'Run identifiers and source')),
+                            h(
+                                'div',
+                                { style: { ...metaStyle, overflowWrap: 'anywhere', padding: '4px 0' } },
+                                `${evidenceLabel('运行', 'Run')}: ${first.run_id ?? 'Pipeline'}${first.work_item_id ? ' · ' + evidenceLabel('工单', 'Work item') + ': ' + first.work_item_id : ''}${first.number ? ' · LLVM #' + first.number : ''}`,
+                            ),
                         ),
                         [...tasks].map(([taskId, rows]) =>
                             h(
@@ -3765,7 +3927,7 @@ window.__ModuleLoader__.load({
                                 h(
                                     'b',
                                     { style: { fontSize: FS.meta } },
-                                    rows[0].task_title ?? rows[0].role ?? 'Agent',
+                                rows[0].task_title ?? roleTitle(rows[0].role),
                                 ),
                                 rows.map((row) =>
                                     h(
@@ -3889,13 +4051,22 @@ window.__ModuleLoader__.load({
                     ? h(
                           'div',
                           { key: detail.meta.id },
-                          h('div', { style: metaStyle }, detail.meta.id),
+                          h(
+                              'div',
+                              { style: { fontSize: FS.title, fontWeight: 650, marginBottom: 6 } },
+                              task?.title ?? roleTitle(detail.meta.role),
+                          ),
+                          h(
+                              'details',
+                              { style: { marginBottom: 8 } },
+                              h('summary', { style: { cursor: 'pointer', ...metaStyle } }, evidenceLabel('会话技术标识', 'Session identifiers')),
+                              h('div', { style: { ...metaStyle, overflowWrap: 'anywhere', padding: '4px 0' } }, detail.meta.id),
+                          ),
                           h(
                               'div',
                               { style: { ...metaStyle, margin: '8px 0', lineHeight: 1.7 } },
                               [
-                                  task?.title,
-                                  detail.meta.role,
+                                  roleTitle(detail.meta.role),
                                   duration(metrics?.duration_ms ?? attempt?.duration_ms),
                                   evidenceLabel('输入 token', 'Input tokens') +
                                       ' ' +
@@ -6284,6 +6455,7 @@ window.__ModuleLoader__.load({
 
             function issuesView() {
                 const query = issueQuery.trim().toLowerCase();
+                const allItems = cc?.work_items ?? [];
                 const upstreamIssues = (cc?.pipeline?.issues ?? []).filter(
                     (issue) =>
                         !query ||
@@ -6291,22 +6463,51 @@ window.__ModuleLoader__.load({
                             .toLowerCase()
                             .includes(query),
                 );
-                const workItems = (cc?.work_items ?? []).filter(
+                const matchingItems = allItems.filter(
                     (item) =>
-                        !query ||
-                        `${item.title} ${item.description} ${item.source_ref?.id ?? ''}`
+                        (!issueStatusFilter || item.status === issueStatusFilter) &&
+                        (!issuePriorityFilter || item.priority === issuePriorityFilter) &&
+                        (!issueKindFilter || item.kind === issueKindFilter) &&
+                        (!issueTagFilter || (item.subsystem_tags ?? []).includes(issueTagFilter)) &&
+                        (!query || `${item.title} ${item.description} ${item.source_ref?.id ?? ''} ${(item.subsystem_tags ?? []).join(' ')}`
                             .toLowerCase()
-                            .includes(query),
+                            .includes(query)),
                 );
+                const pageSize = 10;
+                const pageCount = Math.max(1, Math.ceil(matchingItems.length / pageSize));
+                const currentPage = Math.min(issuePage, pageCount);
+                const workItems = matchingItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+                const kinds = [...new Set(allItems.map((item) => item.kind).filter(Boolean))].sort();
+                const tags = [...new Set(allItems.flatMap((item) => item.subsystem_tags ?? []))].sort();
                 const search = h(PrimInput, {
                     value: issueQuery,
-                    onChange: (event) => setIssueQuery(event.target.value),
+                    onChange: (event) => { setIssueQuery(event.target.value); setIssuePage(1); },
                     placeholder:
                         lang === 'zh'
                             ? '搜索标题、描述或 Issue 编号'
                             : 'Search title, description or issue ID',
                     style: { width: 260, maxWidth: '100%', boxSizing: 'border-box' },
                 });
+                const filterSelect = (label, value, onChange, options) =>
+                    h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 130, flex: '0 1 170px' } },
+                        h('span', { style: { fontSize: 11, color: T.fg3 } }, label),
+                        h('select', { value, onChange: (event) => { onChange(event.target.value); setIssuePage(1); }, style: inputStyle },
+                            h('option', { value: '' }, lang === 'zh' ? '全部' : 'All'),
+                            ...options.map(([key, text]) => h('option', { key, value: key }, text)),
+                        ),
+                    );
+                const priorityGuide = h('details', { style: { borderBottom: `1px solid ${T.borderSoft}`, padding: '0 0 8px', color: T.fg2 } },
+                    h('summary', { style: { cursor: 'pointer', minHeight: 40, display: 'flex', alignItems: 'center', fontSize: 12, color: T.link } }, lang === 'zh' ? '优先级说明：P0–P3 怎么判断？' : 'Priority guide: how to read P0–P3'),
+                    h('div', { style: { display: 'grid', gridTemplateColumns: narrow ? '1fr' : 'repeat(2,minmax(0,1fr))', gap: 8, padding: 8 } },
+                        ...['P0', 'P1', 'P2', 'P3'].map((priority) => {
+                            const meta = PRIORITY_META[priority];
+                            return h('div', { key: priority, style: { display: 'flex', gap: 8, fontSize: 11, lineHeight: 1.5 } },
+                                h('b', { style: { color: PRIO_COLOR[priority], whiteSpace: 'nowrap' } }, `${priority} · ${lang === 'zh' ? meta[0] : meta[2]}`),
+                                h('span', { style: { color: T.fg2 } }, lang === 'zh' ? meta[1] : meta[3]),
+                            );
+                        }),
+                    ),
+                );
 
                 return h(
                     'div',
@@ -6427,23 +6628,34 @@ window.__ModuleLoader__.load({
                         {
                             title: [
                                 lang === 'zh' ? 'LAEP 工程工单' : 'LAEP work items',
-                                workItems.length ? ` (${workItems.length})` : '',
+                                matchingItems.length ? ` (${matchingItems.length})` : '',
                             ],
                             extra: search,
                         },
-                        workItems.length
-                            ? workItems.map(workItemRow)
-                            : h(
-                                  EmptyState,
-                                  null,
-                                  query
-                                      ? lang === 'zh'
-                                          ? '没有匹配的 LAEP 工单。'
-                                          : 'No matching LAEP work items.'
-                                      : lang === 'zh'
-                                        ? '尚无已迁移或新建的 LAEP 工单。'
-                                        : 'No migrated or newly created LAEP work items.',
-                              ),
+                        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+                            h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end', paddingBottom: 8, borderBottom: `1px solid ${T.borderSoft}` } },
+                                filterSelect(lang === 'zh' ? '状态' : 'Status', issueStatusFilter, setIssueStatusFilter, ['new','accepted','active','blocked','done','cancelled','archived'].map((x) => [x, statusLabel(x)])),
+                                filterSelect(lang === 'zh' ? '优先级' : 'Priority', issuePriorityFilter, setIssuePriorityFilter, ['P0','P1','P2','P3'].map((x) => [x, `${x} · ${lang === 'zh' ? PRIORITY_META[x][0] : PRIORITY_META[x][2]}`])),
+                                filterSelect(lang === 'zh' ? '类型' : 'Type', issueKindFilter, setIssueKindFilter, kinds.map((x) => [x, KIND_LABEL[x] ?? x])),
+                                h('span', { role: 'status', style: { marginLeft: 'auto', color: T.fg3, fontSize: 11, padding: '8px 4px' } }, matchingItems.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, matchingItems.length)} / ${matchingItems.length} ${lang === 'zh' ? '条工单' : 'issues'}` : `0 / ${allItems.length}`),
+                            ),
+                            h('div', { role: 'group', 'aria-label': lang === 'zh' ? '按标签筛选' : 'Filter by label', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 } },
+                                h('span', { style: { color: T.fg3, fontSize: 11, marginRight: 3 } }, lang === 'zh' ? '标签' : 'Labels'),
+                                h(PrimButton, { 'aria-pressed': !issueTagFilter, variant: !issueTagFilter ? 'primary' : 'outline', onClick: () => { setIssueTagFilter(''); setIssuePage(1); } }, lang === 'zh' ? '全部' : 'All'),
+                                ...tags.map((tag) => h(PrimButton, { key: tag, 'aria-pressed': issueTagFilter === tag, variant: issueTagFilter === tag ? 'primary' : 'outline', onClick: () => { setIssueTagFilter(issueTagFilter === tag ? '' : tag); setIssuePage(1); } }, tag)),
+                            ),
+                            priorityGuide,
+                            workItems.length
+                                ? workItems.map(workItemRow)
+                                : h(EmptyState, null, query || issueStatusFilter || issuePriorityFilter || issueKindFilter || issueTagFilter
+                                    ? (lang === 'zh' ? '没有匹配的 LAEP 工单。请调整筛选条件。' : 'No matching LAEP work items. Adjust the filters.')
+                                    : (lang === 'zh' ? '尚无已迁移或新建的 LAEP 工单。' : 'No migrated or newly created LAEP work items.')),
+                            matchingItems.length > pageSize && h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 8 } },
+                                h(PrimButton, { disabled: currentPage <= 1, onClick: () => setIssuePage(Math.max(1, currentPage - 1)) }, lang === 'zh' ? '上一页' : 'Previous'),
+                                h('span', { style: { fontSize: 11, color: T.fg3 } }, `${lang === 'zh' ? '第' : 'Page'} ${currentPage} / ${pageCount}`),
+                                h(PrimButton, { disabled: currentPage >= pageCount, onClick: () => setIssuePage(Math.min(pageCount, currentPage + 1)) }, lang === 'zh' ? '下一页' : 'Next'),
+                            ),
+                        ),
                     ),
                 );
             }
