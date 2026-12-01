@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { Card, EmptyState, Pill, PrimButton } from './components.jsx';
 import { useLanguage } from './language.jsx';
@@ -9,6 +9,7 @@ import { WorktreeChanges, WorkspacePath } from './worktree.jsx';
 import { PatchCard } from './patch-review.jsx';
 
 function IssueDetail() {
+    const [checkpointNote, setCheckpointNote] = useState('');
     const {
         issueDetail,
         setIssueDetail,
@@ -68,14 +69,11 @@ function IssueDetail() {
         return detail;
     };
     const completeCheckpoint = (task, decision) => {
-        const note = prompt(
-            decision === 'succeeded' ? '人工检查结论（可留空）：' : '否决原因：',
-            decision === 'succeeded' ? '' : '需要修改',
-        );
-        if (note === null) return;
+        const note = checkpointNote.trim() || (decision === 'failed' ? '人工否决' : '');
         act('task:' + task.id, async () => {
             await api('tasks/' + task.id + '/complete', { body: { decision, note } });
             await refreshIssue();
+            setCheckpointNote('');
             return {
                 summary: decision === 'succeeded' ? '检查点已通过' : '检查点已否决',
             };
@@ -552,6 +550,16 @@ function IssueDetail() {
                                 marginTop: 10,
                             }}
                         >
+                            {waitingTask && (
+                                <textarea
+                                    aria-label={text('人工检查结论备注')}
+                                    placeholder={text('填写检查结论，否决时说明原因')}
+                                    rows={2}
+                                    value={checkpointNote}
+                                    onChange={(event) => setCheckpointNote(event.target.value)}
+                                    style={{ ...inputStyle, flex: '1 1 100%', resize: 'vertical' }}
+                                />
+                            )}
                             {waitingTask && (
                                 <PrimButton
                                     variant="primary"

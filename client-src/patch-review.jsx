@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useDiffViewer } from './diff-viewer.jsx';
 import { T, PAD, FS, mono, R, SEV_COLOR } from './styles.js';
 import { useWorkspace } from './workspace-state.js';
@@ -11,6 +11,8 @@ function PatchCard({ patch: p, workspacePath: ws }) {
     const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say } = useWorkspace();
     const { text, t } = useLanguage();
     const { api, betterSidebarService } = useHost();
+    const [decisionForm, setDecisionForm] = useState(null);
+    const [decisionDraft, setDecisionDraft] = useState({ summary: '', command: '', findings: '' });
     const small = { fontSize: 11, color: T.fg3 };
     const open = !!expanded[p.id];
     const d = patchDetails[p.id];
@@ -31,6 +33,78 @@ function PatchCard({ patch: p, workspacePath: ws }) {
     const blocking = findings.filter(
         (f) => f.resolution_status === 'open' && ['critical', 'high'].includes(f.severity),
     );
+    const beginDecision = (kind) => {
+        setDecisionForm(kind);
+        setDecisionDraft({
+            summary: kind === 'test' ? '' : '',
+            command: kind === 'test' ? '' : '',
+            findings: '',
+        });
+    };
+    const submitDecision = async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const summary = decisionDraft.summary.trim();
+        if (decisionForm !== 'test' && !summary) {
+            say('请填写结论或理由');
+            return;
+        }
+        if (decisionForm === 'test' && (!decisionDraft.command.trim() || !summary)) {
+            say('请填写实际检查命令和结果摘要');
+            return;
+        }
+        let findingsForReview = [];
+        if (decisionForm === 'changes') {
+            findingsForReview = decisionDraft.findings
+                .split('\n')
+                .map((title) => title.trim())
+                .filter(Boolean)
+                .map((title) => ({ severity: 'high', title, description: summary }));
+        }
+        const action = decisionForm;
+        const result = await act(`patch-decision:${p.id}`, async () => {
+            if (action === 'approve') {
+                await api('approvals', {
+                    body: {
+                        subject_type: 'patchset',
+                        subject_id: p.id,
+                        subject_version: d.diff_sha256,
+                        decision: 'approved',
+                        actor_id: 'maintainer',
+                        actor_role: 'maintainer',
+                        reason: summary,
+                    },
+                });
+                return true;
+            }
+            if (action === 'test') {
+                await api('patchsets/' + p.id + '/checks', {
+                    body: {
+                        status: 'passed',
+                        check_type: 'llvm-test',
+                        command: decisionDraft.command.trim(),
+                        summary,
+                        evidence: [decisionDraft.command.trim()],
+                    },
+                });
+                return true;
+            }
+            await api('patchsets/' + p.id + '/reviews', {
+                body: {
+                    kind: 'human',
+                    reviewer_id: 'maintainer',
+                    status: action === 'changes' ? 'changes_requested' : 'accepted',
+                    summary,
+                    findings: findingsForReview,
+                },
+            });
+            return true;
+        });
+        if (result) {
+            setDecisionForm(null);
+            await reloadPatch(p.id);
+        }
+    };
     return (
         <div key={p.id} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: PAD.row }}>
             <div
@@ -155,6 +229,11 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                         </div>
                     ) : (
                         <div style={{ color: T.fg3, fontSize: FS.meta }}>{text('载入中…')}</div>
+                    )}
+                    {gate && !gate.reviewed && (
+                        <p style={{ color: T.warn, fontSize: FS.meta, margin: '0 0 8px' }}>
+                            {text('批准前需要先记录已接受的人工审查。')}
+                        </p>
                     )}
                     {reviews.length > 0 && (
                         <div
@@ -333,123 +412,73 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                             variant="primary"
                             busy={busy === 'rev-ok:' + p.id}
                             disabled={busy != null || !gate}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                const summary = prompt('人工审查结论（通过）：', 'LGTM');
-                                if (summary === null) return;
-                                act('rev-ok:' + p.id, async () => {
-                                    await api('patchsets/' + p.id + '/reviews', {
-                                        body: {
-                                            kind: 'human',
-                                            reviewer_id: 'maintainer',
-                                            status: 'accepted',
-                                            summary,
-                                            findings: [],
-                                        },
-                                    });
-                                    await reloadPatch(p.id);
-                                });
-                            }}
+                            onClick={(e) => { e.stopPropagation(); beginDecision('accepted'); }}
                         >
                             {text('审查通过')}
                         </PrimButton>
                         <PrimButton
                             busy={busy === 'rev-cr:' + p.id}
                             disabled={busy != null || !gate}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                const summary = prompt('要求修改的理由：');
-                                if (summary === null) return;
-                                const raw = prompt(
-                                    'Findings JSON 数组（可留空）：示例 [{"severity":"high","title":"回归风险","description":"说明"}]',
-                                    '[]',
-                                );
-                                if (raw === null) return;
-                                let findings = [];
-                                try {
-                                    findings = JSON.parse(raw || '[]');
-                                    if (!Array.isArray(findings))
-                                        throw new Error('必须是 JSON 数组');
-                                } catch (err) {
-                                    say('Findings 无效：' + err.message);
-                                    return;
-                                }
-                                act('rev-cr:' + p.id, async () => {
-                                    await api('patchsets/' + p.id + '/reviews', {
-                                        body: {
-                                            kind: 'human',
-                                            reviewer_id: 'maintainer',
-                                            status: 'changes_requested',
-                                            summary,
-                                            findings,
-                                        },
-                                    });
-                                    await reloadPatch(p.id);
-                                });
-                            }}
+                            onClick={(e) => { e.stopPropagation(); beginDecision('changes'); }}
                         >
                             {text('要求修改')}
                         </PrimButton>
                         <PrimButton
                             busy={busy === 'chk:' + p.id}
                             disabled={busy != null || !gate}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                const command = prompt('测试命令 / 检查名称：', 'ninja check-llvm');
-                                if (command === null) return;
-                                const summary = prompt('测试摘要：', 'lit 回归通过');
-                                if (summary === null) return;
-                                act('chk:' + p.id, async () => {
-                                    await api('patchsets/' + p.id + '/checks', {
-                                        body: {
-                                            status: 'passed',
-                                            check_type: 'llvm-test',
-                                            command,
-                                            summary,
-                                            evidence: [command],
-                                        },
-                                    });
-                                    await reloadPatch(p.id);
-                                });
-                            }}
+                            onClick={(e) => { e.stopPropagation(); beginDecision('test'); }}
                         >
                             {text('记录测试通过')}
                         </PrimButton>
                         <PrimButton
                             variant="primary"
                             busy={busy === 'apr:' + p.id}
-                            disabled={busy != null || !gate}
+                            disabled={busy != null || !gate || !gate.reviewed}
                             title={
                                 gate && !gate.reviewed
                                     ? '必须先有 accepted review'
                                     : 'Maintainer 批准（绑定当前 diff SHA）'
                             }
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                if (gate && !gate.reviewed) {
-                                    say('必须先有 accepted review 才能批准');
-                                    return;
-                                }
-                                const reason = prompt('Maintainer 批准理由：');
-                                if (reason === null) return;
-                                act('apr:' + p.id, async () => {
-                                    await api('approvals', {
-                                        body: {
-                                            subject_type: 'patchset',
-                                            subject_id: p.id,
-                                            subject_version: d.diff_sha256,
-                                            decision: 'approved',
-                                            actor_id: 'maintainer',
-                                            actor_role: 'maintainer',
-                                            reason,
-                                        },
-                                    });
-                                    await reloadPatch(p.id);
-                                });
-                            }}
+                            onClick={(e) => { e.stopPropagation(); beginDecision('approve'); }}
                         >
                             {text('Maintainer 批准')}
                         </PrimButton>
+                        {decisionForm && (
+                            <form
+                                onSubmit={submitDecision}
+                                onClick={(e) => e.stopPropagation()}
+                                style={{ flex: '1 1 100%', display: 'grid', gap: 8, marginTop: 8 }}
+                            >
+                                {decisionForm === 'test' && (
+                                    <input
+                                        aria-label="实际检查命令"
+                                        placeholder="实际检查命令，例如 ninja check-llvm"
+                                        value={decisionDraft.command}
+                                        onChange={(e) => setDecisionDraft((value) => ({ ...value, command: e.target.value }))}
+                                    />
+                                )}
+                                <textarea
+                                    aria-label={decisionForm === 'approve' ? '批准理由' : decisionForm === 'test' ? '实际检查结果' : '审查结论'}
+                                    placeholder={decisionForm === 'approve' ? '批准理由' : decisionForm === 'test' ? '实际检查结果摘要' : decisionForm === 'changes' ? '要求修改的原因' : '审查结论'}
+                                    rows={3}
+                                    value={decisionDraft.summary}
+                                    onChange={(e) => setDecisionDraft((value) => ({ ...value, summary: e.target.value }))}
+                                />
+                                {decisionForm === 'changes' && (
+                                    <textarea
+                                        aria-label="审查发现"
+                                        placeholder="每行填写一条审查发现标题，可留空"
+                                        rows={3}
+                                        value={decisionDraft.findings}
+                                        onChange={(e) => setDecisionDraft((value) => ({ ...value, findings: e.target.value }))}
+                                    />
+                                )}
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                    <PrimButton variant="primary" disabled={busy != null} type="submit">{text('确认记录')}</PrimButton>
+                                    <PrimButton disabled={busy != null} onClick={() => setDecisionForm(null)}>{text('取消')}</PrimButton>
+                                </div>
+                            </form>
+                        )}
                         <PrimButton
                             disabled={busy != null}
                             onClick={(e) => {

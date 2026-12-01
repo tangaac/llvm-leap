@@ -15,7 +15,7 @@ function issueRow(item, { t, date }) {
     return `<article class="record">
     <div>
       <a class="record-title" href="${esc(route('issues', item.id))}">${esc(item.title)}</a>
-      ${metadata(item.source_ref?.id ? '#' + item.source_ref.id : item.id, t(item.kind), priorityText, date(item.updated_at))}
+      ${metadata(item.source_ref?.id ? '#' + item.source_ref.id : item.id, t(item.kind), date(item.updated_at))}
       ${(item.subsystem_tags ?? []).length ? `<div class="issue-tags">${item.subsystem_tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join('')}</div>` : ''}
     </div>
     <div class="issue-row-state">${badge(item.status, t)}<span class="priority-code priority-${esc(item.priority?.toLowerCase() ?? 'p2')}" title="${esc(t(`priority_help_${item.priority}`))}">${esc(priorityText)}</span></div>
@@ -40,6 +40,22 @@ function runRow(run, titles, locale, showTasks = false) {
   </article>`;
 }
 
+function waitingRunRow(run, titles, locale) {
+    const { t, date } = locale;
+    const task = (run.tasks ?? []).find((entry) => entry.status === 'waiting_human');
+    const href = task
+        ? route('issues', run.work_item_id, task.id)
+        : route('issues', run.work_item_id);
+    return `<article class="record waiting-record">
+    <div>
+      <a class="record-title" href="${esc(href)}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
+      ${metadata(task?.title ?? t('waiting'), run.workflow_id + '@v' + run.workflow_version, date(run.updated_at || run.created_at))}
+      ${task?.error || task?.output?.summary ? `<p class="waiting-reason">${esc(String(task.error ?? task.output.summary).slice(0, 240))}</p>` : ''}
+    </div>
+    ${badge(run.status, t)}
+  </article>`;
+}
+
 export async function overview({ api, locale }) {
     const { t, number } = locale;
     const [center, waiting] = await Promise.all([
@@ -48,6 +64,7 @@ export async function overview({ api, locale }) {
     ]);
     const counts = center.counts;
     const titles = new Map(center.work_items.map((item) => [item.id, item.title]));
+    const waitingItemIds = new Set(waiting.map((run) => run.work_item_id));
     const metrics = [
         ['items', counts.work_items, 'issues'],
         ['runs', counts.runs, 'runs'],
@@ -68,10 +85,10 @@ export async function overview({ api, locale }) {
       </div>
       <p class="connection"><span aria-hidden="true"></span>${esc(t('healthy'))}</p>
     </div>
-    <section class="attention-panel">
+    <section class="${counts.waiting_human ? 'attention-panel' : 'attention-panel is-clear'}">
       ${panel(
           t('waiting'),
-          waiting.map((run) => runRow(run, titles, locale)).join('') || empty(t('noWaiting')),
+          waiting.map((run) => waitingRunRow(run, titles, locale)).join('') || empty(t('noWaiting')),
           {
               count: counts.waiting_human,
               action: counts.waiting_human ? link('runs', t('allRuns'), 'waiting_human') : '',
@@ -82,6 +99,7 @@ export async function overview({ api, locale }) {
       ${panel(
           t('latestRuns'),
           center.runs
+              .filter((run) => run.status !== 'waiting_human')
               .slice(0, 8)
               .map((run) => runRow(run, titles, locale))
               .join('') || empty(t('noRuns')),
@@ -89,6 +107,7 @@ export async function overview({ api, locale }) {
       ${panel(
           t('items'),
           center.work_items
+              .filter((item) => !waitingItemIds.has(item.id))
               .slice(0, 8)
               .map((item) => issueRow(item, locale))
               .join('') || empty(t('noItems')),
@@ -112,8 +131,8 @@ export async function issues({ api, locale, filters }) {
         <option value="">${esc(t('all'))}</option>
         ${statuses.map((value) => `<option value="${value}" ${filters.status === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}
       </select></label>
-      <label>${esc(t('priority'))}<select id="issue-priority"><option value="">${esc(t('all'))}</option>${priorities.map((value) => `<option value="${value}" ${filters.priority === value ? 'selected' : ''}>${esc(t(`priority_${value}`))}</option>`).join('')}</select></label>
-      <label>${esc(t('kind'))}<select id="issue-kind"><option value="">${esc(t('all'))}</option>${kinds.map((value) => `<option value="${esc(value)}" ${filters.kind === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}</select></label>
+      <label>${esc(t('priority'))}<select id="issue-priority"><option value="">${esc(t('allPriorities'))}</option>${priorities.map((value) => `<option value="${value}" ${filters.priority === value ? 'selected' : ''}>${esc(t(`priority_${value}`))}</option>`).join('')}</select></label>
+      <label>${esc(t('kind'))}<select id="issue-kind"><option value="">${esc(t('allKinds'))}</option>${kinds.map((value) => `<option value="${esc(value)}" ${filters.kind === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}</select></label>
       <p id="issue-count" class="filter-count" role="status"></p>
     </div>
     <details class="priority-guide"><summary>${esc(t('priorityGuide'))}</summary><div class="priority-guide-grid">${priorities.map((value) => `<p><span class="priority-code priority-${value.toLowerCase()}">${esc(t(`priority_${value}`))}</span><span>${esc(t(`priority_help_${value}`))}</span></p>`).join('')}</div></details>
@@ -250,7 +269,7 @@ function timelineRows(events, locale, tasks = []) {
     }).join('')}</ol>`;
 }
 
-function patchRow(patch, { t }, showFiles = false) {
+function patchRow(patch, { t }, showFiles = false, workItemId = '') {
     const files = patch.changed_files ?? [];
     return `<article class="record">
     <div>
@@ -259,7 +278,7 @@ function patchRow(patch, { t }, showFiles = false) {
       ${metadata(`${patch.base_commit_sha ?? '—'} → ${patch.head_commit_sha ?? '—'}`)}
       ${showFiles && files.length ? rawData(files.map((file) => (typeof file === 'string' ? file : file.new_path || file.path || file.old_path)).join('\n'), t('files')) : ''}
     </div>
-    ${link('patches', t('diff'), patch.id)}
+    ${link('patches', t('diff'), patch.id, ...(workItemId ? [workItemId] : []))}
   </article>`;
 }
 
@@ -438,7 +457,7 @@ export async function issueDetail({ api, locale, parts }) {
                 )
                 .join('') || empty(t('noSessions')),
         )}
-        ${panel(t('changes'), (item.patchsets ?? []).map((patch) => patchRow(patch, locale, true)).join('') || empty(t('noPatches')))}
+        ${panel(t('changes'), (item.patchsets ?? []).map((patch) => patchRow(patch, locale, true, item.id)).join('') || empty(t('noPatches')))}
       </div>
     </div>`;
     return {
@@ -453,6 +472,11 @@ export async function issueDetail({ api, locale, parts }) {
                     detail.scrollIntoView({ block: 'nearest' });
                 }),
             );
+            const focusedTask = parts[1] && root.querySelector('#timeline-' + CSS.escape(parts[1]));
+            if (focusedTask) {
+                focusedTask.open = true;
+                focusedTask.scrollIntoView({ block: 'center' });
+            }
         },
     };
 }
@@ -477,18 +501,36 @@ export async function patchDetail({ api, locale, parts }) {
                 : '';
         file.lines.push(`<span class="${tone}">${esc(line || ' ')}</span>`);
     }
+    let parentItem;
+    if (parts[1]) {
+        try {
+            parentItem = await api('work-items/' + encodeURIComponent(parts[1]));
+        } catch (error) {
+            if (error.name === 'AbortError') throw error;
+        }
+    } else if (patch.work_item_id) {
+        try {
+            parentItem = await api('work-items/' + encodeURIComponent(patch.work_item_id));
+        } catch (error) {
+            if (error.name === 'AbortError') throw error;
+        }
+    }
+    const reviewState = (patch.reviews ?? []).some((review) => review.status === 'accepted') ? t('approved') : t('pending');
+    const checks = patch.quality_checks ?? [];
+    const passedChecks = checks.filter((check) => check.status === 'passed').length;
+    const approvalState = (patch.approvals ?? []).some((approval) => approval.decision === 'approved') ? t('approved') : t('pending');
     return (
-        `<div class="back-row">${link('patches', t('patches'))}</div>` +
+        `<div class="back-row">${parentItem ? link('issues', t('returnToIssue'), parentItem.id) : link('patches', t('patches'))}</div>` +
         panel(
             'PatchSet #' + patch.sequence,
-            patch.diff
+            `${parentItem ? `<p class="patch-parent">${esc(parentItem.title)}</p>` : ''}${metadata(`${t('review')}: ${reviewState}`, `${t('qualityCheck')}: ${passedChecks}/${checks.length}`, `${t('maintainer')}: ${approvalState}`, patch.diff_sha256 ? `Diff SHA: ${patch.diff_sha256}` : '')}${patch.diff
                 ? files
                       .map(
                           (entry) =>
                               `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`,
                       )
                       .join('')
-                : empty(t('noDiff')),
+                : empty(t('noDiff'))}`,
             { description: patch.branch || t('noBranch') },
         )
     );

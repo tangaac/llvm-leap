@@ -13,7 +13,10 @@ function Overview() {
     const { lang, text, t } = useLanguage();
     // Waiting runs are already shown with their review controls above.
     const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== 'waiting_human').slice(0, 8);
-    const recentItems = cc?.work_items?.slice(0, 8) ?? [];
+    const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
+    const recentItems = (cc?.work_items ?? [])
+        .filter((item) => !waitingItemIds.has(item.id))
+        .slice(0, 8);
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <Card

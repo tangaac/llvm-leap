@@ -249,6 +249,21 @@ window.__ModuleLoader__.load({
           "查看 Diff": "View diff",
           审查通过: "Accept review",
           要求修改: "Request changes",
+          确认记录: "Save decision",
+          "实际检查命令": "Check command",
+          "实际检查结果": "Check result",
+          "批准理由": "Approval reason",
+          "审查结论": "Review summary",
+          "审查发现": "Findings",
+          "实际检查命令，例如 ninja check-llvm": "Command actually run, for example ninja check-llvm",
+          "实际检查结果摘要": "Summary of the observed result",
+          "要求修改的原因": "Reason for requesting changes",
+          "每行填写一条审查发现标题，可留空": "Enter one finding title per line, or leave empty",
+          "批准前需要先记录已接受的人工审查。": "Record an accepted maintainer review before approval.",
+          "请填写结论或理由": "Enter a conclusion or reason",
+          "请填写实际检查命令和结果摘要": "Enter the command actually run and its result",
+          "人工检查结论备注": "Maintainer checkpoint note",
+          "填写检查结论，否决时说明原因": "Record the decision, or explain why it was rejected",
           记录测试通过: "Record passing test",
           "Maintainer 批准": "Maintainer approval",
           标记已解决: "Mark resolved",
@@ -1422,6 +1437,7 @@ window.__ModuleLoader__.load({
         // client-src/run-row.jsx
         var import_react6 = __toESM(require("react"), 1);
         function RunRow({ run: r }) {
+          const [checkpointNotes, setCheckpointNotes] = (0, import_react6.useState)({});
           const { expanded, runTasks, toggleRun, itemTitle, busy, act } = useWorkspace();
           const { text, relTime: relTime2 } = useLanguage();
           const { api } = useHost();
@@ -1493,9 +1509,22 @@ window.__ModuleLoader__.load({
                   {
                     style: {
                       display: "inline-flex",
+                      flexWrap: "wrap",
                       gap: 4
                     }
                   },
+                  /* @__PURE__ */ import_react6.default.createElement(
+                    "textarea",
+                    {
+                      "aria-label": text("人工检查结论备注"),
+                      placeholder: text("填写检查结论，否决时说明原因"),
+                      rows: 2,
+                      value: checkpointNotes[t.id] ?? "",
+                      onClick: (e) => e.stopPropagation(),
+                      onChange: (e) => setCheckpointNotes((notes) => ({ ...notes, [t.id]: e.target.value })),
+                      style: { minWidth: 220, flex: "1 1 100%", resize: "vertical" }
+                    }
+                  ),
                   /* @__PURE__ */ import_react6.default.createElement(
                     PrimButton,
                     {
@@ -1505,10 +1534,7 @@ window.__ModuleLoader__.load({
                       title: "完成人工检查点并继续流程",
                       onClick: (e) => {
                         e.stopPropagation();
-                        const note = prompt(
-                          "人工结论备注（可留空）："
-                        );
-                        if (note === null) return;
+                        const note = checkpointNotes[t.id]?.trim() ?? "";
                         act(
                           "task:" + t.id,
                           () => api("tasks/" + t.id + "/complete", {
@@ -1535,7 +1561,7 @@ window.__ModuleLoader__.load({
                           () => api("tasks/" + t.id + "/complete", {
                             body: {
                               decision: "failed",
-                              note: "人工否决"
+                              note: checkpointNotes[t.id]?.trim() || "人工否决"
                             }
                           })
                         );
@@ -1699,7 +1725,8 @@ window.__ModuleLoader__.load({
           const { cc, waitingRuns, setView, waitingQueue, narrow } = useWorkspace();
           const { lang, text, t } = useLanguage();
           const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== "waiting_human").slice(0, 8);
-          const recentItems = cc?.work_items?.slice(0, 8) ?? [];
+          const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
+          const recentItems = (cc?.work_items ?? []).filter((item) => !waitingItemIds.has(item.id)).slice(0, 8);
           return /* @__PURE__ */ import_react8.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ import_react8.default.createElement(
             Card,
             {
@@ -2218,6 +2245,8 @@ window.__ModuleLoader__.load({
           const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say } = useWorkspace();
           const { text, t } = useLanguage();
           const { api, betterSidebarService } = useHost();
+          const [decisionForm, setDecisionForm] = (0, import_react12.useState)(null);
+          const [decisionDraft, setDecisionDraft] = (0, import_react12.useState)({ summary: "", command: "", findings: "" });
           const small = { fontSize: 11, color: T.fg3 };
           const open = !!expanded[p.id];
           const d = patchDetails[p.id];
@@ -2238,6 +2267,74 @@ window.__ModuleLoader__.load({
           const blocking = findings.filter(
             (f) => f.resolution_status === "open" && ["critical", "high"].includes(f.severity)
           );
+          const beginDecision = (kind) => {
+            setDecisionForm(kind);
+            setDecisionDraft({
+              summary: kind === "test" ? "" : "",
+              command: kind === "test" ? "" : "",
+              findings: ""
+            });
+          };
+          const submitDecision = async (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const summary = decisionDraft.summary.trim();
+            if (decisionForm !== "test" && !summary) {
+              say("请填写结论或理由");
+              return;
+            }
+            if (decisionForm === "test" && (!decisionDraft.command.trim() || !summary)) {
+              say("请填写实际检查命令和结果摘要");
+              return;
+            }
+            let findingsForReview = [];
+            if (decisionForm === "changes") {
+              findingsForReview = decisionDraft.findings.split("\n").map((title) => title.trim()).filter(Boolean).map((title) => ({ severity: "high", title, description: summary }));
+            }
+            const action = decisionForm;
+            const result = await act(`patch-decision:${p.id}`, async () => {
+              if (action === "approve") {
+                await api("approvals", {
+                  body: {
+                    subject_type: "patchset",
+                    subject_id: p.id,
+                    subject_version: d.diff_sha256,
+                    decision: "approved",
+                    actor_id: "maintainer",
+                    actor_role: "maintainer",
+                    reason: summary
+                  }
+                });
+                return true;
+              }
+              if (action === "test") {
+                await api("patchsets/" + p.id + "/checks", {
+                  body: {
+                    status: "passed",
+                    check_type: "llvm-test",
+                    command: decisionDraft.command.trim(),
+                    summary,
+                    evidence: [decisionDraft.command.trim()]
+                  }
+                });
+                return true;
+              }
+              await api("patchsets/" + p.id + "/reviews", {
+                body: {
+                  kind: "human",
+                  reviewer_id: "maintainer",
+                  status: action === "changes" ? "changes_requested" : "accepted",
+                  summary,
+                  findings: findingsForReview
+                }
+              });
+              return true;
+            });
+            if (result) {
+              setDecisionForm(null);
+              await reloadPatch(p.id);
+            }
+          };
           return /* @__PURE__ */ import_react12.default.createElement("div", { key: p.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: PAD.row } }, /* @__PURE__ */ import_react12.default.createElement(
             "div",
             {
@@ -2337,6 +2434,7 @@ window.__ModuleLoader__.load({
                 text(gate.ready ? "READY" : "BLOCKED")
               )
             ) : /* @__PURE__ */ import_react12.default.createElement("div", { style: { color: T.fg3, fontSize: FS.meta } }, text("载入中…")),
+            gate && !gate.reviewed && /* @__PURE__ */ import_react12.default.createElement("p", { style: { color: T.warn, fontSize: FS.meta, margin: "0 0 8px" } }, text("批准前需要先记录已接受的人工审查。")),
             reviews.length > 0 && /* @__PURE__ */ import_react12.default.createElement(
               "div",
               {
@@ -2509,20 +2607,7 @@ window.__ModuleLoader__.load({
                 disabled: busy != null || !gate,
                 onClick: (e) => {
                   e.stopPropagation();
-                  const summary = prompt("人工审查结论（通过）：", "LGTM");
-                  if (summary === null) return;
-                  act("rev-ok:" + p.id, async () => {
-                    await api("patchsets/" + p.id + "/reviews", {
-                      body: {
-                        kind: "human",
-                        reviewer_id: "maintainer",
-                        status: "accepted",
-                        summary,
-                        findings: []
-                      }
-                    });
-                    await reloadPatch(p.id);
-                  });
+                  beginDecision("accepted");
                 }
               },
               text("审查通过")
@@ -2533,34 +2618,7 @@ window.__ModuleLoader__.load({
                 disabled: busy != null || !gate,
                 onClick: (e) => {
                   e.stopPropagation();
-                  const summary = prompt("要求修改的理由：");
-                  if (summary === null) return;
-                  const raw = prompt(
-                    'Findings JSON 数组（可留空）：示例 [{"severity":"high","title":"回归风险","description":"说明"}]',
-                    "[]"
-                  );
-                  if (raw === null) return;
-                  let findings2 = [];
-                  try {
-                    findings2 = JSON.parse(raw || "[]");
-                    if (!Array.isArray(findings2))
-                      throw new Error("必须是 JSON 数组");
-                  } catch (err) {
-                    say("Findings 无效：" + err.message);
-                    return;
-                  }
-                  act("rev-cr:" + p.id, async () => {
-                    await api("patchsets/" + p.id + "/reviews", {
-                      body: {
-                        kind: "human",
-                        reviewer_id: "maintainer",
-                        status: "changes_requested",
-                        summary,
-                        findings: findings2
-                      }
-                    });
-                    await reloadPatch(p.id);
-                  });
+                  beginDecision("changes");
                 }
               },
               text("要求修改")
@@ -2571,22 +2629,7 @@ window.__ModuleLoader__.load({
                 disabled: busy != null || !gate,
                 onClick: (e) => {
                   e.stopPropagation();
-                  const command = prompt("测试命令 / 检查名称：", "ninja check-llvm");
-                  if (command === null) return;
-                  const summary = prompt("测试摘要：", "lit 回归通过");
-                  if (summary === null) return;
-                  act("chk:" + p.id, async () => {
-                    await api("patchsets/" + p.id + "/checks", {
-                      body: {
-                        status: "passed",
-                        check_type: "llvm-test",
-                        command,
-                        summary,
-                        evidence: [command]
-                      }
-                    });
-                    await reloadPatch(p.id);
-                  });
+                  beginDecision("test");
                 }
               },
               text("记录测试通过")
@@ -2595,33 +2638,51 @@ window.__ModuleLoader__.load({
               {
                 variant: "primary",
                 busy: busy === "apr:" + p.id,
-                disabled: busy != null || !gate,
+                disabled: busy != null || !gate || !gate.reviewed,
                 title: gate && !gate.reviewed ? "必须先有 accepted review" : "Maintainer 批准（绑定当前 diff SHA）",
                 onClick: (e) => {
                   e.stopPropagation();
-                  if (gate && !gate.reviewed) {
-                    say("必须先有 accepted review 才能批准");
-                    return;
-                  }
-                  const reason = prompt("Maintainer 批准理由：");
-                  if (reason === null) return;
-                  act("apr:" + p.id, async () => {
-                    await api("approvals", {
-                      body: {
-                        subject_type: "patchset",
-                        subject_id: p.id,
-                        subject_version: d.diff_sha256,
-                        decision: "approved",
-                        actor_id: "maintainer",
-                        actor_role: "maintainer",
-                        reason
-                      }
-                    });
-                    await reloadPatch(p.id);
-                  });
+                  beginDecision("approve");
                 }
               },
               text("Maintainer 批准")
+            ), decisionForm && /* @__PURE__ */ import_react12.default.createElement(
+              "form",
+              {
+                onSubmit: submitDecision,
+                onClick: (e) => e.stopPropagation(),
+                style: { flex: "1 1 100%", display: "grid", gap: 8, marginTop: 8 }
+              },
+              decisionForm === "test" && /* @__PURE__ */ import_react12.default.createElement(
+                "input",
+                {
+                  "aria-label": "实际检查命令",
+                  placeholder: "实际检查命令，例如 ninja check-llvm",
+                  value: decisionDraft.command,
+                  onChange: (e) => setDecisionDraft((value) => ({ ...value, command: e.target.value }))
+                }
+              ),
+              /* @__PURE__ */ import_react12.default.createElement(
+                "textarea",
+                {
+                  "aria-label": decisionForm === "approve" ? "批准理由" : decisionForm === "test" ? "实际检查结果" : "审查结论",
+                  placeholder: decisionForm === "approve" ? "批准理由" : decisionForm === "test" ? "实际检查结果摘要" : decisionForm === "changes" ? "要求修改的原因" : "审查结论",
+                  rows: 3,
+                  value: decisionDraft.summary,
+                  onChange: (e) => setDecisionDraft((value) => ({ ...value, summary: e.target.value }))
+                }
+              ),
+              decisionForm === "changes" && /* @__PURE__ */ import_react12.default.createElement(
+                "textarea",
+                {
+                  "aria-label": "审查发现",
+                  placeholder: "每行填写一条审查发现标题，可留空",
+                  rows: 3,
+                  value: decisionDraft.findings,
+                  onChange: (e) => setDecisionDraft((value) => ({ ...value, findings: e.target.value }))
+                }
+              ),
+              /* @__PURE__ */ import_react12.default.createElement("div", { style: { display: "flex", gap: 6 } }, /* @__PURE__ */ import_react12.default.createElement(PrimButton, { variant: "primary", disabled: busy != null, type: "submit" }, text("确认记录")), /* @__PURE__ */ import_react12.default.createElement(PrimButton, { disabled: busy != null, onClick: () => setDecisionForm(null) }, text("取消")))
             ), /* @__PURE__ */ import_react12.default.createElement(
               PrimButton,
               {
@@ -2736,6 +2797,7 @@ window.__ModuleLoader__.load({
 
         // client-src/issue-detail.jsx
         function IssueDetail() {
+          const [checkpointNote, setCheckpointNote] = (0, import_react13.useState)("");
           const {
             issueDetail,
             setIssueDetail,
@@ -2780,14 +2842,11 @@ window.__ModuleLoader__.load({
             return detail;
           };
           const completeCheckpoint = (task, decision) => {
-            const note = prompt(
-              decision === "succeeded" ? "人工检查结论（可留空）：" : "否决原因：",
-              decision === "succeeded" ? "" : "需要修改"
-            );
-            if (note === null) return;
+            const note = checkpointNote.trim() || (decision === "failed" ? "人工否决" : "");
             act("task:" + task.id, async () => {
               await api("tasks/" + task.id + "/complete", { body: { decision, note } });
               await refreshIssue();
+              setCheckpointNote("");
               return {
                 summary: decision === "succeeded" ? "检查点已通过" : "检查点已否决"
               };
@@ -3142,6 +3201,17 @@ window.__ModuleLoader__.load({
                   marginTop: 10
                 }
               },
+              waitingTask && /* @__PURE__ */ import_react13.default.createElement(
+                "textarea",
+                {
+                  "aria-label": text("人工检查结论备注"),
+                  placeholder: text("填写检查结论，否决时说明原因"),
+                  rows: 2,
+                  value: checkpointNote,
+                  onChange: (event) => setCheckpointNote(event.target.value),
+                  style: { ...inputStyle, flex: "1 1 100%", resize: "vertical" }
+                }
+              ),
               waitingTask && /* @__PURE__ */ import_react13.default.createElement(
                 PrimButton,
                 {
@@ -5574,10 +5644,10 @@ window.__ModuleLoader__.load({
             text(roleExecutions(selectedRole.id, "laep"))
           ), /* @__PURE__ */ import_react24.default.createElement(Card, { title: lang === "zh" ? "Pipeline 执行提示词" : "Pipeline runtime prompts" }, /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
             lang === "zh" ? "这些版本化 Markdown 模板会在运行时加载。修改需要提交代码并重新发布插件。" : "These versioned Markdown templates are loaded at runtime. Changes require a code commit and plugin redeployment."
-          )), promptFiles.map((prompt2) => /* @__PURE__ */ import_react24.default.createElement(
+          )), promptFiles.map((prompt) => /* @__PURE__ */ import_react24.default.createElement(
             "details",
             {
-              key: prompt2.id,
+              key: prompt.id,
               style: {
                 borderTop: `1px solid ${T.borderSoft}`,
                 padding: PAD.rowSub
@@ -5592,17 +5662,17 @@ window.__ModuleLoader__.load({
                   fontWeight: 600
                 }
               },
-              `${prompt2.id} · ${prompt2.file}`
+              `${prompt.id} · ${prompt.file}`
             ),
             /* @__PURE__ */ import_react24.default.createElement(
               Evidence,
               {
                 label: evidenceLabel("模板源码", "Template source"),
-                value: prompt2.content,
+                value: prompt.content,
                 open: true
               }
             ),
-            text(roleExecutions(prompt2.id, "pipeline"))
+            text(roleExecutions(prompt.id, "pipeline"))
           ))));
         }
 

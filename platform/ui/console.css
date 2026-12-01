@@ -58,6 +58,11 @@ button:disabled { opacity: .6; cursor: wait; }
 .panel { min-width: 0; padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); overflow-wrap: anywhere; }
 .attention-panel .panel { border-left: 4px solid #c48620; }
 .attention-panel .panel-heading { color: var(--attention); }
+.attention-panel.is-clear .panel { padding-block: 9px; margin-bottom: 12px; border-color: var(--line); }
+.attention-panel.is-clear .panel-heading { color: var(--muted); margin-bottom: 0; }
+.attention-panel.is-clear .empty { padding: 0; }
+.waiting-record .waiting-reason { max-width: 78ch; margin: 6px 0 0; color: var(--attention); font-size: .88rem; }
+.patch-parent { margin: 0 0 8px; font-weight: 700; }
 .panel-heading, .step-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .panel-heading p, .muted, small { color: var(--muted); }
 .panel-heading p { margin-top: 3px; font-size: .88rem; }

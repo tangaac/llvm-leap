@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { T, R, mono } from './styles.js';
 import { useHost } from './host.jsx';
 import { useLanguage } from './language.jsx';
@@ -6,6 +6,7 @@ import { useWorkspace } from './workspace-state.js';
 import { Pill, PrimButton } from './components.jsx';
 
 function RunRow({ run: r }) {
+    const [checkpointNotes, setCheckpointNotes] = useState({});
     const { expanded, runTasks, toggleRun, itemTitle, busy, act } = useWorkspace();
     const { text, relTime } = useLanguage();
     const { api } = useHost();
@@ -94,9 +95,19 @@ function RunRow({ run: r }) {
                                             <span
                                                 style={{
                                                     display: 'inline-flex',
+                                                    flexWrap: 'wrap',
                                                     gap: 4,
                                                 }}
                                             >
+                                                <textarea
+                                                    aria-label={text('人工检查结论备注')}
+                                                    placeholder={text('填写检查结论，否决时说明原因')}
+                                                    rows={2}
+                                                    value={checkpointNotes[t.id] ?? ''}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    onChange={(e) => setCheckpointNotes((notes) => ({ ...notes, [t.id]: e.target.value }))}
+                                                    style={{ minWidth: 220, flex: '1 1 100%', resize: 'vertical' }}
+                                                />
                                                 <PrimButton
                                                     variant="primary"
                                                     busy={busy === 'task:' + t.id}
@@ -104,10 +115,7 @@ function RunRow({ run: r }) {
                                                     title="完成人工检查点并继续流程"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        const note = prompt(
-                                                            '人工结论备注（可留空）：',
-                                                        );
-                                                        if (note === null) return;
+                                                        const note = checkpointNotes[t.id]?.trim() ?? '';
                                                         act('task:' + t.id, () =>
                                                             api('tasks/' + t.id + '/complete', {
                                                                 body: {
@@ -130,7 +138,7 @@ function RunRow({ run: r }) {
                                                             api('tasks/' + t.id + '/complete', {
                                                                 body: {
                                                                     decision: 'failed',
-                                                                    note: '人工否决',
+                                                                    note: checkpointNotes[t.id]?.trim() || '人工否决',
                                                                 },
                                                             }),
                                                         );
