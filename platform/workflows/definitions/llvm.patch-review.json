@@ -1,0 +1,35 @@
+{
+  "id": "llvm.patch-review",
+  "version": 1,
+  "name": "LLVM Patch Review",
+  "description": "Independent correctness, regression, security and maintainability review.",
+  "input_kinds": ["review", "patch"],
+  "tasks": [
+    {
+      "id": "inspect",
+      "type": "patch_inspection",
+      "title": "Inspect patch and context",
+      "role": "independent_reviewer",
+      "tool_policy": "read-only",
+      "acceptance": ["Patch context is understood"]
+    },
+    {
+      "id": "report",
+      "type": "review_report",
+      "title": "Submit findings and verdict",
+      "role": "security_reviewer",
+      "depends_on": ["inspect"],
+      "tool_policy": "read-only",
+      "acceptance": ["Findings are line-anchored and evidence-backed"]
+    },
+    {
+      "id": "maintainer",
+      "type": "human_checkpoint",
+      "title": "Maintainer decision",
+      "role": "maintainer",
+      "depends_on": ["report"],
+      "tool_policy": "human-only",
+      "acceptance": ["Decision is recorded"]
+    }
+  ]
+}

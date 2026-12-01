@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LAEP · LLVM Engineering Platform</title>
+    <link rel="stylesheet" href="/ui/console.css" />
+    <script type="module" src="/ui/app.js"></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <header class="brand">
+          <span class="brand-mark" aria-hidden="true">L</span>
+          <div><strong>LAEP</strong><small>LLVM Engineering Platform</small></div>
+        </header>
+        <nav id="navigation" aria-label="主导航">
+          <div class="nav-group">
+            <p data-text="workspace">工作台</p>
+            <a href="#overview" data-page="overview" data-text="overview">总览</a>
+            <a href="#issues" data-page="issues" data-text="issues">工单中心</a>
+            <a href="#runs" data-page="runs" data-text="runs">工作流运行</a>
+            <a href="#patches" data-page="patches" data-text="patches">代码变更</a>
+          </div>
+          <div class="nav-group">
+            <p data-text="operations">运行与治理</p>
+            <a href="#sessions" data-page="sessions" data-text="sessions">AI 会话</a>
+            <a href="#agents" data-page="agents" data-text="agents">Agent 与提示词</a>
+            <a href="#observe" data-page="observe" data-text="observe">可观测性</a>
+            <a href="#schedules" data-page="schedules" data-text="schedules">定时任务</a>
+          </div>
+        </nav>
+      </aside>
+      <main>
+        <header class="page-header">
+          <h1 id="page-title" tabindex="-1">总览</h1>
+          <div class="header-actions">
+            <details class="access">
+              <summary class="button" data-text="auth">API 访问</summary>
+              <form id="access-form">
+                <label for="api-token" data-text="token">访问令牌</label>
+                <input id="api-token" type="password" autocomplete="off" />
+                <button type="submit" data-text="save">保存令牌</button>
+              </form>
+            </details>
+            <button id="language" type="button" aria-label="Language / 语言">EN</button>
+            <button id="refresh" type="button" data-text="refresh">刷新</button>
+          </div>
+        </header>
+        <div class="content">
+          <p id="feedback" class="feedback" role="status" hidden></p>
+          <div id="page" aria-busy="true"><p data-text="loading">加载中…</p></div>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "name": "dsh-llvm-issue-workflow",
+  "version": "0.4.0",
+  "private": true,
+  "description": "LLVM AI Engineering Platform: traceable issue workbench, workflow DAGs, Agent sessions, prompt transparency and observability",
+  "license": "MIT",
+  "bin": {
+    "laep": "./platform/cli.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "pipeline",
+    "platform",
+    "cordis.patch.yml",
+    "README.md",
+    "README-LAEP.md",
+    "docs/laep-design"
+  ],
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "scripts": {
+    "test": "node --test tests/*.spec.js",
+    "start": "node platform/cli.js start",
+    "doctor": "node platform/cli.js doctor",
+    "import:legacy": "node platform/cli.js import-legacy"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0",
+    "node": ">=24.9.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  }
+}

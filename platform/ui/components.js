@@ -1,0 +1,57 @@
+const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+export function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => entities[character]);
+}
+
+export function route(page, ...parts) {
+  return "#" + [page, ...parts.map((part) => encodeURIComponent(part))].join("/");
+}
+
+export function link(page, label, ...parts) {
+  return `<a class="button" href="${escapeHtml(route(page, ...parts))}">${escapeHtml(label)}</a>`;
+}
+
+export function badge(status, t) {
+  const tone = ["succeeded", "approved", "passed", "done"].includes(status)
+    ? "good"
+    : ["waiting_human", "blocked", "paused"].includes(status)
+      ? "attention"
+      : ["failed", "cancelled", "rejected", "dead"].includes(status)
+        ? "danger"
+        : "neutral";
+  return `<span class="badge ${tone}">${escapeHtml(t(status || "unknown"))}</span>`;
+}
+
+export function panel(title, body, { count, description, action = "" } = {}) {
+  return `<section class="panel">
+    <header class="panel-heading">
+      <div><h2>${escapeHtml(title)}${count == null ? "" : ` <span class="count">${count}</span>`}</h2>
+        ${description ? `<p>${escapeHtml(description)}</p>` : ""}
+      </div>
+      ${action}
+    </header>
+    ${body}
+  </section>`;
+}
+
+export function empty(message) {
+  return `<p class="empty">${escapeHtml(message)}</p>`;
+}
+
+export function metadata(...values) {
+  return `<ul class="metadata">${values
+    .filter((value) => value != null && value !== "")
+    .map((value) => `<li>${escapeHtml(value)}</li>`)
+    .join("")}</ul>`;
+}
+
+export function rawData(value, label) {
+  return `<details class="raw"><summary>${escapeHtml(label)}</summary><pre>${escapeHtml(
+    typeof value === "string" ? value : JSON.stringify(value, null, 2),
+  )}</pre></details>`;
+}
+
+export function duration(ms, t) {
+  return ms == null ? t("uncollected") : ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s";
+}

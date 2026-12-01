@@ -1,0 +1,7 @@
+.agents/
+.oil-ui/
+skills-lock.json
+
+.laep/
+node_modules/
+*.tgz
