@@ -88,6 +88,14 @@ const SCHEMA = {
         group: 'advanced',
         label: 'MR 审阅轮询间隔（分）',
     },
+    // worktree 生命周期（2026-12-01 设计评审）：孤儿工作树首见后到可回收的宽限
+    // 期；dirty 树永不自动回收，宽限期内只能看。P3 对账/回收的调参入口。
+    worktreeGraceDays: {
+        type: 'number',
+        default: 7,
+        group: 'advanced',
+        label: '工作树回收宽限期（天）',
+    },
     // Webhook (webhook-design.md@git-history): the URL the operator pastes into GitLab
     // Settings → Webhooks. Shown/copyable in the panel; editable because the host
     // IP/port may change.
@@ -226,6 +234,7 @@ const ENV_NAMES = {
     buildRoot: 'LLVM_PIPELINE_BUILD_ROOT',
     issuePollMinutes: 'LLVM_PIPELINE_ISSUE_POLL_MINUTES',
     reviewPollMinutes: 'LLVM_PIPELINE_REVIEW_POLL_MINUTES',
+    worktreeGraceDays: 'LLVM_PIPELINE_WORKTREE_GRACE_DAYS',
     webhookPublicUrl: 'LLVM_PIPELINE_WEBHOOK_PUBLIC_URL',
     imWebhookUrl: 'LLVM_PIPELINE_IM_WEBHOOK_URL',
     imWebhookKind: 'LLVM_PIPELINE_IM_WEBHOOK_KIND',

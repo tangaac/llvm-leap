@@ -1240,6 +1240,14 @@ window.__ModuleLoader__.load({
                 wtSidebarDiff: '侧栏 Diff',
                 workspaceNote:
                     '变更产物以 PatchSet 快照为准（refs/laep/patchsets）；工作树在每次尝试后复位基线。',
+                wtAuditTitle: '工作树对账',
+                wtStatusReferenced: '引用中',
+                wtStatusOrphan: '孤儿',
+                wtStatusOrphanDirty: '脏孤儿（需人工）',
+                wtReclaimBtn: '回收',
+                wtReclaimed: '工作树已回收',
+                wtOrphanDirtyHint: '脏树永不自动回收；请人工检查后手动清理。',
+                wtAuditEmpty: '尚未对账；点击刷新拉取。',
             },
             en: {
                 dash: 'Overview',
@@ -1310,6 +1318,15 @@ window.__ModuleLoader__.load({
                 wtSidebarDiff: 'Sidebar diff',
                 workspaceNote:
                     'Artifacts live in PatchSet snapshots (refs/laep/patchsets); the workspace resets to baseline after each attempt.',
+                wtAuditTitle: 'Worktree audit',
+                wtStatusReferenced: 'Referenced',
+                wtStatusOrphan: 'Orphan',
+                wtStatusOrphanDirty: 'Dirty orphan (needs human)',
+                wtReclaimBtn: 'Reclaim',
+                wtReclaimed: 'Worktree reclaimed',
+                wtOrphanDirtyHint:
+                    'Dirty trees are never auto-reclaimed; inspect and clean up manually.',
+                wtAuditEmpty: 'No audit yet; click refresh to pull.',
             },
         };
 
@@ -1479,6 +1496,8 @@ window.__ModuleLoader__.load({
             const [creating, setCreating] = useState(false);
             const [busy, setBusy] = useState(null);
             const [toast, setToast] = useState('');
+            // worktree 对账（P3）：可观测性页的工作树卡片数据。
+            const [worktreeAudit, setWorktreeAudit] = useState(null);
             const { data, failures, refresh, refreshing } = useWorkspaceData(view);
             const {
                 cc,
@@ -1528,6 +1547,17 @@ window.__ModuleLoader__.load({
                 clearTimeout(toastTimer.current);
                 toastTimer.current = setTimeout(() => setToast(''), 3500);
             }, []);
+
+            const reloadWorktreeAudit = useCallback(async () => {
+                try {
+                    setWorktreeAudit(await api('worktrees/audit'));
+                } catch {
+                    /* 下次刷新/进入页面再试 */
+                }
+            }, []);
+            useEffect(() => {
+                if (view === 'logs') reloadWorktreeAudit();
+            }, [view, reloadWorktreeAudit]);
 
             const act = useCallback(
                 async (label, fn) => {
@@ -5472,6 +5502,139 @@ window.__ModuleLoader__.load({
                     ),
                 );
             }
+            // worktree 对账卡（P3，可观测性页）：孤儿检测 + 宽限期 + 手动回收。
+            // 回收走服务端三重护栏（referenced/dirty/grace，platform/runtime/
+            // workspace.js），拒绝会带 reason —— 原样展示，不猜。
+            function worktreeAuditCard() {
+                const audit = worktreeAudit;
+                const stats = audit?.stats;
+                const statusView = (e) => {
+                    if (e.status === 'referenced')
+                        return [
+                            t('wtStatusReferenced'),
+                            T.ok,
+                            e.referenced_by ?? '',
+                        ];
+                    if (e.status === 'orphan_dirty')
+                        return [t('wtStatusOrphanDirty'), T.err, t('wtOrphanDirtyHint')];
+                    const left = e.grace_remaining_days;
+                    return [
+                        t('wtStatusOrphan'),
+                        T.warn,
+                        left != null && left > 0
+                            ? lang === 'zh'
+                                ? `${left} 天后可回收`
+                                : `reclaimable in ${left}d`
+                            : '',
+                    ];
+                };
+                return h(
+                    Card,
+                    {
+                        title: [
+                            t('wtAuditTitle'),
+                            stats ? ` (${stats.total})` : '',
+                        ],
+                        extra: h(
+                            PrimButton,
+                            {
+                                disabled: busy != null,
+                                onClick: () => reloadWorktreeAudit(),
+                            },
+                            '刷新',
+                        ),
+                    },
+                    stats &&
+                        h(
+                            'div',
+                            { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } },
+                            lang === 'zh'
+                                ? `共 ${stats.total} · 引用中 ${stats.referenced} · 孤儿 ${stats.orphans} · 脏孤儿 ${stats.orphan_dirty} · 可回收 ${stats.reclaimable} · 宽限期 ${stats.grace_days} 天`
+                                : `total ${stats.total} · referenced ${stats.referenced} · orphans ${stats.orphans} · dirty ${stats.orphan_dirty} · reclaimable ${stats.reclaimable} · grace ${stats.grace_days}d`,
+                        ),
+                    !audit
+                        ? h(EmptyState, null, t('wtAuditEmpty'))
+                        : audit.entries.length === 0
+                          ? h(EmptyState, null, '—')
+                          : audit.entries.map((e) => {
+                                const [label, color, note] = statusView(e);
+                                return h(
+                                    'div',
+                                    {
+                                        key: e.path,
+                                        style: {
+                                            borderTop: `1px solid ${T.borderSoft}`,
+                                            padding: PAD.rowSub,
+                                        },
+                                    },
+                                    h(
+                                        'div',
+                                        {
+                                            style: {
+                                                display: 'flex',
+                                                gap: 8,
+                                                alignItems: 'center',
+                                                flexWrap: 'wrap',
+                                            },
+                                        },
+                                        h(
+                                            'span',
+                                            {
+                                                style: {
+                                                    ...mono,
+                                                    fontSize: 10,
+                                                    color: T.fg2,
+                                                    flex: 1,
+                                                    minWidth: 0,
+                                                    overflowWrap: 'anywhere',
+                                                },
+                                            },
+                                            e.path,
+                                        ),
+                                        h(
+                                            'span',
+                                            { style: { fontSize: FS.meta, color, fontWeight: 600 } },
+                                            label,
+                                        ),
+                                        e.status === 'orphan' &&
+                                            e.reclaimable &&
+                                            h(
+                                                PrimButton,
+                                                {
+                                                    disabled: busy != null,
+                                                    onClick: () =>
+                                                        act('wt:reclaim:' + e.path, async () => {
+                                                            const out = await api(
+                                                                'worktrees/reclaim',
+                                                                { method: 'POST', body: { path: e.path } },
+                                                            );
+                                                            await reloadWorktreeAudit();
+                                                            return {
+                                                                summary: out.ok
+                                                                    ? t('wtReclaimed')
+                                                                    : `${t('wtReclaimBtn')} → ${out.reason}`,
+                                                            };
+                                                        }),
+                                                },
+                                                t('wtReclaimBtn'),
+                                            ),
+                                    ),
+                                    h(
+                                        'div',
+                                        { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } },
+                                        [
+                                            e.branch ? e.branch : null,
+                                            note || null,
+                                            e.referenced_by || null,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · '),
+                                    ),
+                                );
+                            }),
+                );
+            }
+
             function logsView() {
                 const events = eventRows.map((e) =>
                     h(
@@ -5657,6 +5820,7 @@ window.__ModuleLoader__.load({
                             { title: ['Outbox', outbox.length ? ` (${outbox.length})` : ''] },
                             outbox.length ? outbox : h(EmptyState, null, 'Outbox 队列为空。'),
                         ),
+                        worktreeAuditCard(),
                     ),
                 );
             }

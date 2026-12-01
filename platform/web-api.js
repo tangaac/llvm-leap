@@ -13,7 +13,14 @@
 // calls out. (Architecture review 2026-11-30, candidate #1.)
 import { audit } from './application/store.js';
 import { dispatch as pipelineDispatch } from '../pipeline/ui-api.js';
-import { getRuntime, listDshSchedules, scheduleAdapters, runnerFor } from './runtime.js';
+import {
+    getRuntime,
+    listDshSchedules,
+    scheduleAdapters,
+    runnerFor,
+    auditLaepWorktrees,
+    reclaimLaepWorktree,
+} from './runtime.js';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,6 +154,9 @@ export async function laepDispatch(
                     storage: getRuntime().store.file,
                     workflows: getRuntime().registry.list().length,
                 });
+            // worktree 对账（P3）：孤儿/引用分类 + 宽限期；回收另走 POST。
+            if (p[0] === 'worktrees' && p[1] === 'audit' && p.length === 2)
+                return send(200, await auditLaepWorktrees());
             if (p.length === 0) return send(200, await service.commandCenter());
             if (p[0] === 'command-center') {
                 const d = await service.commandCenter();
@@ -514,6 +524,11 @@ export async function laepDispatch(
             }
             if (p[0] === 'runs' && p.length === 3 && ['pause', 'resume', 'cancel'].includes(p[2]))
                 return send(200, await service[`${p[2]}Run`](p[1]));
+            // worktree 回收（P3）：护栏在 workspace.js（referenced/dirty/grace
+            // 三重拒绝；目标路径必须落在 worktreesRoot 下）。本地 git 运维动作，
+            // 非 agent 执行，不违反 HTTP 不执行 agent 的政策；audit_log 留痕。
+            if (p[0] === 'worktrees' && p[1] === 'reclaim' && p.length === 2)
+                return send(200, await reclaimLaepWorktree(body?.path));
             if (p[0] === 'runs' && p.length === 3 && p[2] === 'advance')
                 return send(200, await runner.advance(p[1]));
             if (p[0] === 'runner' && p[1] === 'advance')
