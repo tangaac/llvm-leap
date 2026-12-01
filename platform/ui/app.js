@@ -1,0 +1,103 @@
+import { readApi } from './api.js';
+import { createLocale } from './i18n.js';
+import { agents, observe, schedules, sessions } from './operations.js';
+import { issueDetail, issues, overview, patchDetail, patches, runs } from './workspace.js';
+
+const pages = { overview, issues, runs, patches, sessions, agents, observe, schedules };
+const main = document.querySelector('#page');
+const title = document.querySelector('#page-title');
+const feedback = document.querySelector('#feedback');
+const language = document.querySelector('#language');
+const refresh = document.querySelector('#refresh');
+const filters = { query: '', status: '' };
+let locale = createLocale(localStorage.getItem('laep-lang'));
+let request;
+
+function locationState() {
+  const [name, ...encodedParts] = location.hash.slice(1).split('/');
+  const page = Object.hasOwn(pages, name) ? name : 'overview';
+  const parts = encodedParts.map(part => {
+    try { return decodeURIComponent(part); } catch { return part; }
+  });
+  if (page === 'issues' && parts[0]) return { page, parts, heading: 'issueDetail', render: issueDetail };
+  if (page === 'patches' && parts[0]) return { page, parts, heading: 'diff', render: patchDetail };
+  return { page, parts, heading: page, render: pages[page] };
+}
+
+function translateChrome({ page, heading }) {
+  const { t, lang } = locale;
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelector('#navigation').setAttribute('aria-label', lang === 'zh' ? '主导航' : 'Main navigation');
+  for (const element of document.querySelectorAll('[data-text]')) {
+    element.textContent = t(element.dataset.text);
+  }
+  for (const element of document.querySelectorAll('[data-page]')) {
+    if (element.dataset.page === page) element.setAttribute('aria-current', 'page');
+    else element.removeAttribute('aria-current');
+  }
+  title.textContent = t(heading);
+  language.textContent = lang === 'zh' ? 'EN' : '中文';
+}
+
+function notify(message, error = false) {
+  feedback.textContent = message;
+  feedback.hidden = !message;
+  feedback.classList.toggle('error', error);
+}
+
+async function renderPage({ focus = false } = {}) {
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  const state = locationState();
+  translateChrome(state);
+  if (focus) title.focus();
+  notify('');
+  main.setAttribute('aria-busy', 'true');
+  refresh.disabled = true;
+  const loading = document.createElement('p');
+  loading.className = 'empty';
+  loading.textContent = locale.t('loading');
+  main.replaceChildren(loading);
+  try {
+    const result = await state.render({
+      api: path => readApi(path, controller.signal),
+      locale,
+      parts: state.parts,
+      filters,
+      notify,
+    });
+    if (controller.signal.aborted) return;
+    main.innerHTML = typeof result === 'string' ? result : result.html;
+    if (typeof result !== 'string') result.mount?.(main);
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    main.replaceChildren();
+    notify(`${locale.t('unavailable')} · ${error.message}`, true);
+  } finally {
+    if (request === controller) {
+      main.setAttribute('aria-busy', 'false');
+      refresh.disabled = false;
+    }
+  }
+}
+
+window.addEventListener('hashchange', () => renderPage({ focus: true }));
+refresh.addEventListener('click', () => renderPage());
+language.addEventListener('click', () => {
+  locale = createLocale(locale.lang === 'zh' ? 'en' : 'zh');
+  localStorage.setItem('laep-lang', locale.lang);
+  renderPage();
+});
+
+const access = document.querySelector('#access-form');
+access.addEventListener('submit', event => {
+  event.preventDefault();
+  const token = access.querySelector('#api-token');
+  localStorage.setItem('laep-api-token', token.value.trim());
+  token.value = '';
+  access.closest('details').open = false;
+  renderPage();
+});
+
+renderPage();

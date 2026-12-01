@@ -38,12 +38,12 @@ Do not run multiple LAEP processes against one `LAEP_HOME`. Use PostgreSQL befor
 
 1. Create or synchronize a WorkItem.
 2. Start a versioned WorkflowRun. The definition version is immutable.
-3. Tasks are claimed atomically with a lease. Concurrent workers cannot claim the same live task.
-4. Expired leases are requeued within the task's `retry_policy.max_attempts` budget.
+3. Tasks are claimed atomically with a unique attempt lease. Task completion and its PatchSet, verification or review record commit together.
+4. Expired leases are requeued within `retry_policy.max_attempts`. Legacy implementation attempts that shared a worktree stop for manual intervention on expiry.
 5. Failed task outputs are retried within the same attempt budget.
 6. Human checkpoints move the Run to `waiting_human`.
-7. Implementation output is snapshotted into a content-addressed PatchSet; verification and independent review bind to that exact diff hash.
-8. Maintainer approval is required for the final quality gate.
+7. Implementation runs in an attempt-specific checkout. Verification and independent review each check out the resulting PatchSet's exact commit.
+8. The `llvm.issue-fix` maintainer checkpoint completes only when its pinned PatchSet has a passing recorded verification, an accepted review, no unresolved critical or high findings, and an approval from the operator channel.
 
 Pause is cooperative: an already-running subagent can finish, but the Run remains paused and no next task is claimed. Cancel prevents future task claims and ignores late results; it cannot forcibly kill a DSH subagent already executing in another host context.
 
@@ -60,7 +60,7 @@ Supported target types:
 
 The scheduler records execution history, leases, idempotency keys, retry backoff and misfire behavior. `fire_once` (default) runs once after downtime; `skip` discards an occurrence that is more than one cadence window late. Overlap is intentionally serialized per schedule.
 
-A Workflow schedule creates a queued Run; it does not create a DSH agent execution context. Agent execution must happen inside `laep_run_next_task` in a DSH Harness tool context. For unattended processing, bind a DSH Schedule Task to a prompt that invokes the LAEP run tool, or use the DSH Task compatibility target.
+A Workflow schedule creates a queued Run. For unattended processing, schedule a DSH task whose prompt calls `laep_run_next_scheduled_task`. The tool claims one Outbox-ready step from a Workflow schedule, with a single live scheduled claim and the Automatic AI Fix switch applied at claim time. Pass `work_item_template.workspace_path` when creating an issue-fix schedule with an implementation workspace. For manual runs, use `laep_run_next_task` with the Run ID.
 
 ## Outbox
 
@@ -71,6 +71,7 @@ A Workflow schedule creates a queued Run; it does not create a DSH agent executi
 - `laep_create_work_item`
 - `laep_start_workflow`
 - `laep_run_next_task`
+- `laep_run_next_scheduled_task`
 - `laep_command_center`
 - `laep_create_patchset`
 - `laep_submit_review`
@@ -79,7 +80,7 @@ A Workflow schedule creates a queued Run; it does not create a DSH agent executi
 - `laep_search_knowledge`
 - `laep_submit_knowledge`
 
-The HTTP API never executes Agents. This is deliberate: the DSH subagent seam and per-profile tool permissions are only available in a DSH tool context.
+HTTP advance returns `requires_dsh` without claiming a task. The `laep_record_approval` tool is available for manually managed PatchSets. For `llvm.issue-fix`, use the maintainer channel in the embedded panel or authenticate to the standalone API using its bearer token.
 
 ## API
 
@@ -117,7 +118,8 @@ Embedded DSH prefix: `/laep/api/*`. Standalone alias: `/api/*`.
 - GitLab PAT and Webhook Secret use existing 0600 files; API responses expose masked values.
 - Webhook registration uses the configured GitLab URL and project; callback URL must be HTTP(S).
 - Session timeline is redacted; raw reasoning/tool payloads are not shown by default.
-- Agent implementation requires `LAEP_ENABLE_AGENT_WRITES=1` and a dedicated linked worktree validated against the main checkout. Keep disabled until DSH and OS-level sandboxing enforce tool allowlists.
+- Agent implementation requires `LAEP_ENABLE_AGENT_WRITES=1` and a clean source worktree validated against the main checkout. DSH and OS-level sandboxing enforce tool allowlists.
+- `LAEP_ENABLE_LOCAL_VERIFICATION=1` enables the CMake/Ninja verifier. Run it in an isolated deployment with no credentials accessible to build processes. The verifier stores commands, exit codes, environment fingerprints and output digests. Use a configured `LLVM_PIPELINE_LIT_TARGET` to select the LLVM test target.
 - No automatic push, MR merge, upstream PR or protected branch mutation is implemented.
 - No fine-grained application RBAC/SSO is implemented. The embedded API relies on DSH host access controls. Standalone server binds to loopback by default and requires bearer authentication on non-loopback binds.
 
@@ -129,7 +131,7 @@ npm run doctor
 node --check index.js
 ```
 
-The final implementation test run covers 212 tests. A real DSH profile, GitLab project, webhook network path, LLVM build farm and isolated worktree still require deployment acceptance testing.
+The test suite uses isolated state and simulated integrations. A real DSH profile, GitLab project, webhook network path and LLVM build farm still require deployment acceptance testing.
 
 
 ## Operator UI 0.4.0

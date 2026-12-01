@@ -17,6 +17,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { issueDir } from './config.js'
+import { redactSessionText, validSessionId, validSessionKey } from './session-evidence.js'
 
 // Session ids we mint for role agents: llvm-issue-<number>-<role>-r<round>-<salt>
 export const SESSION_PREFIX = 'llvm-issue-'
@@ -44,8 +45,8 @@ export function sessionIdFor(number, role, round, salt) {
 const lastSeq = new Map()
 
 function writeEvent(sessionId, record) {
-  const number = issueNumberOf(sessionId)
-  if (number == null) return
+  const key = /^llvm-issue-(\d+|wi_[a-f0-9]{32})-/.exec(sessionId)?.[1]
+  if (!key || !validSessionId(sessionId)) return
   const seq = record?.seq
   if (typeof seq === 'number') {
     const prev = lastSeq.get(sessionId)
@@ -53,9 +54,12 @@ function writeEvent(sessionId, record) {
     lastSeq.set(sessionId, seq)
   }
   try {
-    const dir = path.join(issueDir(number), 'sessions')
+    const dir = path.join(issueDir(key), 'sessions')
     mkdirSync(dir, { recursive: true })
-    appendFileSync(path.join(dir, `${sessionId}.jsonl`), JSON.stringify(record) + '\n')
+    appendFileSync(path.join(dir, `${sessionId}.jsonl`), JSON.stringify(record, (key, value) => {
+      if (/^(?:access_?token|api_?key|authorization|password|secret|token)$/i.test(key)) return '[redacted]'
+      return typeof value === 'string' ? redactSessionText(value) : value
+    }) + '\n', { mode: 0o600 })
   } catch { /* capture must never break a run */ }
 }
 
@@ -110,8 +114,8 @@ export function installTranscriptCapture(ctx) {
 
 // The role and round encoded in a session id, or nulls for ids we do not own.
 export function roleOf(sessionId) {
-  const m = new RegExp(`^${SESSION_PREFIX}(\\d+)-(gate|worker|checker)-r(\\d+)-`).exec(String(sessionId ?? ''))
-  return m ? { number: Number(m[1]), role: m[2], round: Number(m[3]) } : null
+  const m = /^llvm-issue-(\d+|wi_[a-f0-9]{32})-([A-Za-z0-9_.-]+)-r(\d+)-[A-Za-z0-9_-]+$/.exec(String(sessionId ?? ''))
+  return m ? { number: /^\d+$/.test(m[1]) ? Number(m[1]) : null, role: m[2], round: Number(m[3]) } : null
 }
 
 // The metadata the client needs to deep-link into a role session: who the
@@ -120,8 +124,7 @@ export function roleOf(sessionId) {
 //
 // Everything is read from the captured header events — no extra state, and it
 // keeps working for sessions captured before this function existed.
-export function readSessionMeta(number, sessionId) {
-  const events = readTranscript(number, sessionId)
+export function readSessionMeta(number, sessionId, events = readTranscript(number, sessionId)) {
   const owned = roleOf(sessionId)
   const meta = {
     id: String(sessionId),
@@ -139,13 +142,14 @@ export function readSessionMeta(number, sessionId) {
     const d = ev?.data ?? {}
     if (ev?.type === 'session/created') {
       meta.parent = d.parent ?? meta.parent
-      meta.cwd = d.cwd ?? meta.cwd
-      meta.started_at = ev.time ? new Date(ev.time).toISOString() : meta.started_at
+      if (d.cwd) meta.cwd = redactSessionText(d.cwd)
+      const stamp = new Date(ev.time ?? NaN)
+      if (Number.isFinite(stamp.getTime())) meta.started_at = stamp.toISOString()
     } else if (ev?.type === 'subagent/descriptor') {
-      meta.label = d.label ?? meta.label
+      if (d.label) meta.label = redactSessionText(d.label)
       meta.mode = d.mode ?? meta.mode
     } else if (ev?.type === 'session/title') {
-      meta.title = d.title ?? meta.title
+      if (d.title) meta.title = redactSessionText(d.title)
     }
   }
   return meta
@@ -167,6 +171,7 @@ export function deepLinkTarget(meta) {
 // The captured events of one role session (may be empty when the provider
 // ignored our session id — e.g. an external backend that mints its own).
 export function readTranscript(number, sessionId) {
+  if (!validSessionKey(number) || !validSessionId(sessionId)) return []
   const p = path.join(issueDir(number), 'sessions', `${sessionId}.jsonl`)
   try {
     if (!existsSync(p)) return []

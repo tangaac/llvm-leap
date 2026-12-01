@@ -1,16 +1,15 @@
 // pipeline/plan.js (design-v3 §6): the serial-queue decision table as a PURE function.
 // One caller advances — tick.js executes exactly the returned step; the
-// llvm_pipeline_next_action tool and the panel overview only PREVIEW it
-// (opts.preview: true → zero state mutation. The old planner parked fix-failed
-// tickets as a side effect of being *viewed*; that side effect lives in tick now).
+// llvm_pipeline_next_action tool and the panel overview only PREVIEW it.
+// The planner returns proposed transitions. The old planner parked fix-failed
+// tickets as a side effect of being *viewed*; that transition lives in tick now.
 //
 // Injection seams (tests/planner.spec.js): state / config / gitlabConfigured /
-// effectsQueue / locked / save. `locked` must be false for a caller that already
+// effectsQueue / locked. `locked` must be false for a caller that already
 // holds the pipeline lock (tick).
 import { config, branchName } from './config.js'
-import { loadState, saveState, findActiveTicket } from './state.js'
+import { loadState, findActiveTicket } from './state.js'
 import { stageOf } from './stage.js'
-import { applyCommand } from './engine.js'
 import { isLocked } from './lock.js'
 import { pendingCount, scheduledCount, deadEffects } from './effects.js'
 import { gitlabConfigured } from './gitlab.js'
@@ -69,7 +68,6 @@ export function planNext(state = loadState(), opts = {}) {
   // check let one backoff row eat 2–3 consecutive ticks doing nothing).
   const queue = opts.effectsQueue ?? { pending: pendingCount, scheduled: scheduledCount, dead: deadEffects }
   const dueEffects = queue.pending() - (queue.scheduled?.() ?? 0)
-  const persist = opts.save ?? saveState
   // L4 (superagent pause processing): a paused pipeline records but never dispatches.
   // Manual polls still run; resuming is one UI click (ui-config.json `paused` key).
   if (cfg.paused) {
@@ -131,15 +129,9 @@ export function planNext(state = loadState(), opts = {}) {
     if ((failed.fix_rounds ?? 1) < cfg.maxAutoFixRounds) {
       return { action: 'fix_issue', issue_number: failed.number, instructions: `Retry llvm_pipeline_fix_issue for #${failed.number} (round ${(failed.fix_rounds ?? 1) + 1}/${cfg.maxAutoFixRounds}).` }
     }
-    // Rounds exhausted → park for the human (Q11). The transition is an engine
-    // command over the caller-supplied state; `preview` (panel/next_action
-    // diagnostics) must not mutate, so it only reports.
+    // Rounds exhausted → plan an engine command for tick to apply.
     const reason = failed.last_error ?? `exhausted ${cfg.maxAutoFixRounds} auto-fix rounds`
-    if (!opts.preview) {
-      applyCommand(state, 'autoFixExhausted', failed.number, reason) // marks notified + queues mail
-      persist(state)
-    }
-    return { action: 'needs_human', issue_number: failed.number, reason, parked: !opts.preview, instructions: `Notify the user: issue #${failed.number} exhausted ${cfg.maxAutoFixRounds} auto-fix rounds. Branch preserved at ${branchName(failed.number)}.` }
+    return { action: 'needs_human', issue_number: failed.number, reason, parked: false, park_command: 'autoFixExhausted', instructions: `Notify the user: issue #${failed.number} exhausted ${cfg.maxAutoFixRounds} auto-fix rounds. Branch preserved at ${branchName(failed.number)}.` }
   }
   // Gate errors (triage_error): one bounded auto-retry, same serial-queue
   // fairness as fix_failed (retry before admitting anything new). The budget is
@@ -154,11 +146,7 @@ export function planNext(state = loadState(), opts = {}) {
       return { action: 'triage_issue', issue_number: gateErr.number, instructions: `Retry llvm_pipeline_triage_issue for #${gateErr.number} (gate errored: ${String(gateErr.last_error ?? 'unknown').slice(0, 120)}).` }
     }
     const reason = gateErr.last_error ?? 'triage gate kept failing'
-    if (!opts.preview) {
-      applyCommand(state, 'triageExhausted', gateErr.number, reason) // marks notified + queues mail
-      persist(state)
-    }
-    return { action: 'needs_human', issue_number: gateErr.number, reason, parked: !opts.preview, instructions: `Notify the user: issue #${gateErr.number} triage failed twice (${reason}). Decide manually: retry triage or skip.` }
+    return { action: 'needs_human', issue_number: gateErr.number, reason, parked: false, park_command: 'triageExhausted', instructions: `Notify the user: issue #${gateErr.number} triage failed twice (${reason}). Decide manually: retry triage or skip.` }
   }
   // Review polling for open MRs (cheap API check, interleaves with fixing; agreed Q16).
   // Webhook path (webhook-design.md@git-history): a fresh review_nudge (newer than the

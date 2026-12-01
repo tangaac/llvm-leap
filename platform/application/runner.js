@@ -1,40 +1,111 @@
-// Application-layer runner (candidate #2, architecture review 2026-11-30):
-// this module no longer imports pipeline/config.js (module-load side effect:
-// reads ui-config) or runtime/git-snapshot.js. Snapshot wiring is injected —
-// {snapshotter, mainCheckout} — by the composition root (platform/runtime.js).
-// Unconfigured snapshotting degrades safely: an implementation task that
-// "succeeded" becomes waiting_human with patch_capture_error instead of
-// writing a PatchSet or touching any worktree.
-export class WorkflowRunner{
- constructor(service,harness,{snapshotter=null,mainCheckout=null}={}){this.service=service;this.harness=harness;this.snapshotter=snapshotter;this.mainCheckout=mainCheckout}
- async advance(runId){
-  const before=await this.service.getRun(runId)
-  if(['paused','cancelled','succeeded','failed'].includes(before.status))return{run:before,status:'not-runnable'}
-  const task=await this.service.claimNextTask(runId)
-  if(!task){const current=await this.service.getRun(runId);return{run:current,status:current.status}}
-  const run=before
-  const item=await this.service.getWorkItem(run.work_item_id);let output,state,patchset=null
-  try{output=await this.harness.runTask({role:task.owner_role,task,workItem:item,context:{run}});state=output?.status==='waiting_human'?'waiting_human':output?.status==='failed'?'failed':'succeeded'}
-  catch(e){output={error:String(e.message??e)};state='failed'}
-  // Snapshot the implementation's complete working tree (including untracked
-  // files) into a content-addressed PatchSet before any later check/review task.
-  // A temporary Git index and dangling commit object are used; branch, real index,
-  // worktree and remotes are not mutated, and no push is possible here.
-  if(task.task_type==='implementation'&&state==='succeeded'){
-   if(!item.workspace_path){state='waiting_human';output={...output,patch_capture_error:'No isolated workspace_path configured'}}
-   else if(!this.snapshotter||!this.mainCheckout){state='waiting_human';output={...output,patch_capture_error:'snapshotter/mainCheckout not wired at the composition root; implementation output cannot become a PatchSet'}}
-   else try{const snap=this.snapshotter(item.workspace_path,this.mainCheckout(),runId);if(!snap){state='waiting_human';output={...output,patch_capture_error:'Implementation produced no diff'}}else patchset=await this.service.createPatchSet({work_item_id:item.id,run_id:runId,...snap})}catch(e){state='waiting_human';output={...output,patch_capture_error:String(e.message??e)}}
-  }
-  const retryMax=Number(task.retry_policy?.max_attempts??2)
-  if(state==='failed'&&task.attempt_count<retryMax){const retry=await this.service.transitionTask(task.id,'pending',{output:output??null,session_id:output?.session_id,error:output?.error??output?.summary??'task failed',retry_scheduled:true});return{status:'retry_scheduled',task:retry.task,output,attempt:task.attempt_count,max_attempts:retryMax}}
-  const result=await this.service.transitionTask(task.id,state,{output:output??null,session_id:output?.session_id,error:output?.error})
-  if(result.ignored)return{status:'cancelled',task:result.task,output}
-  let quality_check=null,review=null
-  const itemPatchsets=(await this.service.getWorkItem(run.work_item_id)).patchsets.sort((a,b)=>b.sequence-a.sequence)
-  const latestPatch=itemPatchsets[0]
-  if(latestPatch&&task.task_type==='verification')quality_check=await this.service.recordQualityCheck(latestPatch.id,{check_type:'llvm-test',status:state==='succeeded'?'passed':'failed',command:(output?.tests??[]).join(' && '),summary:output?.summary??'',evidence:output?.tests??[]})
-  if(latestPatch&&task.task_type==='independent_review'){const findings=output?.findings??[];const blocking=findings.some(f=>['critical','high'].includes(f.severity));review=await this.service.review(latestPatch.id,{kind:'ai',reviewer_id:task.owner_role,status:state==='succeeded'&&!blocking?'accepted':'changes_requested',summary:output?.summary??'',findings})}
-  return{status:result.run.status,task:result.task,output,patchset,quality_check,review}
+const taskStates = new Set(['succeeded', 'failed', 'waiting_human'])
+const stoppedRuns = new Set(['waiting_human', 'succeeded', 'failed', 'paused', 'cancelled', 'not-runnable'])
+
+export class WorkflowRunner {
+ constructor(service, harness, { withWorkspace = null, verifier = null } = {}) {
+  this.service = service
+  this.harness = harness
+  this.withWorkspace = withWorkspace
+  this.verifier = verifier
  }
- async drain(runId,{maxSteps=20}={}){const results=[];for(let i=0;i<maxSteps;i++){const r=await this.advance(runId);results.push(r);if(['waiting_human','succeeded','failed','paused','cancelled','not-runnable'].includes(r.status))break}return results}
+
+ async advance(runId) {
+  const run = await this.service.getRun(runId)
+  if (['paused', 'cancelled', 'succeeded', 'failed'].includes(run.status)) return { run, status: 'not-runnable' }
+  const task = await this.service.claimNextTask(runId, { isolatedAttempt: this.withWorkspace !== null })
+  if (!task) {
+   const current = await this.service.getRun(runId)
+   return { run: current, status: current.status }
+  }
+
+  return this.#runClaim(task)
+ }
+
+ async advanceNextScheduled() {
+  const task = await this.service.claimNextTask(null, { scheduled: true, isolatedAttempt: this.withWorkspace !== null })
+  if (!task) return { status: 'idle' }
+  return { run_id: task.run_id, ...await this.#runClaim(task) }
+ }
+
+ async #runClaim(task) {
+  let outcome
+  try {
+   const run = await this.service.getRun(task.run_id)
+   const workItem = await this.service.getWorkItem(run.work_item_id)
+   outcome = await this.execute({ task, run, workItem })
+  } catch (error) {
+   outcome = { output: { status: 'failed', error: String(error.message ?? error), session_id: error.sessionId } }
+  }
+  const { output, snapshot, check, review } = outcome
+  const state = output.status
+  const retryMax = Number(task.retry_policy?.max_attempts ?? 2)
+  const retry = state === 'failed' && task.attempt_count < retryMax
+  const error = output.error ?? (state === 'failed' ? output.summary ?? 'Task failed' : undefined)
+  const result = await this.service.finishTask(task.id, task.lease_id, retry ? 'pending' : state, {
+   output, session_id: output.session_id, error, ...(retry ? { retry_scheduled: true } : {}),
+  }, { snapshot, check, review })
+  if (result.ignored) return { status: result.run.status === 'cancelled' ? 'cancelled' : 'stale_result', task: result.task }
+  if (retry) return { status: 'retry_scheduled', task: result.task, output, attempt: task.attempt_count, max_attempts: retryMax }
+  return { status: result.run.status, task: result.task, output, patchset: result.patchset, quality_check: result.quality_check, review: result.review }
+ }
+
+ async execute({ task, run, workItem }) {
+  const patch = task.patchset
+  const waiting = summary => ({ output: { status: 'waiting_human', summary } })
+  if (task.task_type === 'human_checkpoint') return waiting('等待维护者确认当前工作流。')
+  if (run.workflow_id === 'llvm.issue-fix' && ['verification', 'independent_review'].includes(task.task_type) && !patch) {
+   return waiting('当前运行缺少可唯一定位的 PatchSet，请重新执行实施步骤。')
+  }
+  const use = async ({ path, capture } = {}) => {
+   if (patch && task.task_type === 'verification') {
+    if (!this.verifier) return waiting('当前执行环境未配置 LLVM 验证器。')
+    const check = await this.verifier({ path, patch, task })
+    if (!check) return waiting('当前执行环境未启用 LLVM 验证。')
+    if (!['passed', 'failed'].includes(check.status) || check.head_commit_sha !== patch.head_commit_sha ||
+      !Array.isArray(check.evidence) ||
+      (check.status === 'passed' && (check.exit_code !== 0 || !check.command || !check.environment_fingerprint || !check.evidence?.length))) {
+     return { output: { status: 'failed', error: 'LLVM verification returned invalid evidence for the claimed PatchSet' } }
+    }
+    const status = check.status === 'passed' ? 'succeeded' : 'failed'
+    return { output: { status, summary: check.summary, error: status === 'failed' ? check.summary : undefined }, check }
+   }
+
+   let output = await this.harness.runTask({
+    role: task.owner_role, task, workItem, context: { run, workspacePath: path, patch },
+   })
+   if (!taskStates.has(output?.status)) {
+    return { output: { ...output, status: 'failed', error: output?.summary ?? 'Agent did not report a valid task outcome' } }
+   }
+   if (task.task_type === 'implementation' && output.status === 'succeeded') {
+    try {
+     const snapshot = capture?.()
+     if (snapshot) return { output, snapshot }
+     output = { ...output, status: 'waiting_human', patch_capture_error: 'Implementation produced no diff or snapshot capture is unavailable' }
+    } catch (error) {
+     output = { ...output, status: 'waiting_human', patch_capture_error: String(error.message ?? error) }
+    }
+   }
+   if (patch && task.task_type === 'independent_review' && output.status === 'succeeded') {
+    const findings = output.findings ?? []
+    const blocking = findings.some(f => ['critical', 'high'].includes(f.severity))
+    return { output, review: { kind: 'ai', reviewer_id: task.owner_role, status: blocking ? 'changes_requested' : 'accepted', summary: output.summary ?? '', findings } }
+   }
+   return { output }
+  }
+  if (this.withWorkspace && (task.task_type === 'implementation' || patch && ['verification', 'independent_review'].includes(task.task_type))) {
+   return this.withWorkspace(workItem, task, patch, use)
+  }
+  if (patch && task.task_type === 'independent_review') return waiting('当前执行环境无法检出待评审的 PatchSet。')
+  return use()
+ }
+
+ async drain(runId, { maxSteps = 20 } = {}) {
+  const results = []
+  for (let i = 0; i < maxSteps; i++) {
+   const result = await this.advance(runId)
+   results.push(result)
+   if (!result.task || stoppedRuns.has(result.status) || result.status === 'stale_result') break
+  }
+  return results
+ }
 }

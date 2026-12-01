@@ -19,7 +19,22 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listProjectWebhooks, ensureProjectWebhook, deleteProjectWebhook, testProjectWebhook, listMergeRequests, listAccessibleProjects } from '../pipeline/gitlab-integration.js'
 import { webhookStats, webhookRecentEvents } from '../pipeline/webhook.js'
+import { laepPromptTemplate } from './runtime/dsh-executor.js'
 import { ROLES as PIPELINE_PROMPT_ROLES, readPromptSource } from '../pipeline/prompts.js'
+
+function pageSession(detail, url) {
+	const query = new URL(url, 'http://dsh.internal').searchParams
+	const integer = (name, fallback, minimum, maximum) => {
+		const value = Number(query.get(name) ?? fallback)
+		return Number.isSafeInteger(value) ? Math.min(maximum, Math.max(minimum, value)) : fallback
+	}
+	const offset = integer('offset', 0, 0, Number.MAX_SAFE_INTEGER)
+	const limit = integer('limit', 100, 1, 500)
+	const timeline = detail.timeline ?? []
+	return { ...detail, total: timeline.length, offset, limit,
+		next_offset: offset + limit < timeline.length ? offset + limit : null,
+		timeline: timeline.slice(offset, offset + limit) }
+}
 
 function roles() {
 	const here = path.dirname(fileURLToPath(import.meta.url))
@@ -41,7 +56,7 @@ async function readBody(req) {
 	return raw ? JSON.parse(raw) : {}
 }
 
-export async function laepDispatch(req, res) {
+export async function laepDispatch(req, res, { operator = null } = {}) {
 	const { service, runner, scheduler, knowledge } = getRuntime()
 	const send = (status, payload) => {
 		res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -62,12 +77,13 @@ export async function laepDispatch(req, res) {
 			if (p[0] === 'pipeline' && p.length === 1) return send(200, await pipelineDispatch('status'))
 			if (p[0] === 'pipeline' && p[1] === 'issues' && p.length === 3) return send(200, await pipelineDispatch('issue', { number: Number(p[2]) }))
 			if (p[0] === 'sessions' && p.length === 1) return send(200, await service.listSessions())
-			if (p[0] === 'sessions' && p[1] === 'by-id' && p.length === 3) { const detail=await service.sessionDetail(p[2]); if(!detail) return send(404,{error:'session not found'}); return send(200,detail) }
-			if (p[0] === 'sessions' && p.length === 3) { const detail=await pipelineDispatch('session_detail', { number: p[1], session_id: p[2] }); const q=new URL(req.url,'http://dsh.internal').searchParams; const offset=Math.max(0,Number(q.get('offset')??0)),limit=Math.min(500,Math.max(1,Number(q.get('limit')??100))); const timeline=detail.timeline??[]; return send(200,{...detail,total:timeline.length,offset,limit,next_offset:offset+limit<timeline.length?offset+limit:null,timeline:timeline.slice(offset,offset+limit)}) }
+			if (p[0] === 'sessions' && p[1] === 'by-id' && p.length === 3) { const detail=await service.sessionDetail(p[2]); if(!detail) return send(404,{error:'session not found'}); return send(200,pageSession(detail,req.url)) }
+			if (p[0] === 'sessions' && p.length === 3) { const detail=await pipelineDispatch('session_detail', { number: p[1], session_id: p[2] }); return send(200,pageSession(detail,req.url)) }
 			if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 2) return send(200, await pipelineDispatch('config.get'))
 			if (p[0] === 'integrations' && p[1] === 'dsh-schedules' && p.length === 2) return send(200, await listDshSchedules())
 			if (p[0] === 'workflows') return send(200, getRuntime().registry.list())
 			if (p[0] === 'roles') return send(200, roles())
+			if (p[0] === 'prompts' && p[1] === 'laep' && p.length === 2) return send(200, laepPromptTemplate())
 			if (p[0] === 'prompts') return send(200, PIPELINE_PROMPT_ROLES.map(role => ({ id: role, file: `${role}.md`, content: readPromptSource(role) ?? '' })))
 			if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list())
 			if (p[0] === 'work-items' && p.length === 2) return send(200, await service.getWorkItem(p[1]))
@@ -132,13 +148,13 @@ export async function laepDispatch(req, res) {
 			if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'reviews') return send(200, await service.review(p[1], body))
 			if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'checks') return send(200, await service.recordQualityCheck(p[1], body))
 			if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'findings') return send(200, await service.resolveFinding(body.review_id, body.finding_id, body.resolution ?? 'resolved'))
-			if (p[0] === 'approvals' && p.length === 1) return send(200, await service.approval(body))
+			if (p[0] === 'approvals' && p.length === 1) return send(200, await service.approval(body, operator))
 			return send(404, { error: 'route not found' })
 		}
 		return send(405, { error: 'GET/POST only' })
 	} catch (err) {
 		const code = err?.code
-		const status = code === 'NOT_FOUND' ? 404 : code === 'STALE_VERSION' || code === 'INVALID_TRANSITION' || code === 'CONFLICT' ? 409 : 400
+		const status = code === 'FORBIDDEN' ? 403 : code === 'NOT_FOUND' ? 404 : code === 'STALE_VERSION' || code === 'INVALID_TRANSITION' || code === 'CONFLICT' ? 409 : 400
 		send(status, { error: String(err?.message ?? err).slice(0, 500), code: code ?? 'ERROR' })
 	}
 }

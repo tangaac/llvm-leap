@@ -36,7 +36,6 @@ test('draining only notifications is housekeeping: the business step still runs'
       config: { ...cfg, gitlabConfigured: true, issuePollMinutes: 360, reviewPollMinutes: 15, maxAutoFixRounds: 2 },
       // the planner's own queue view: nothing pending, so it plans a real step
       effectsQueue: { pending: () => 0, dead: () => 0 },
-      save: () => {},
     },
   })
   assert.ok(ran, 'the business step ran (the drain did not consume it)')
@@ -59,7 +58,6 @@ test('notify + notify_im together are STILL housekeeping (2026-11-27 live find)'
     plan: {
       config: { ...cfg, gitlabConfigured: true, issuePollMinutes: 360, reviewPollMinutes: 15, maxAutoFixRounds: 2 },
       effectsQueue: { pending: () => 0, dead: () => 0 },
-      save: () => {},
     },
   })
   assert.ok(ran, 'the business step must run after an all-notification drain')
@@ -95,11 +93,33 @@ test('rows only in BACKOFF do not eat the business step (2026-11-27)', async () 
     plan: {
       config: { ...cfg, gitlabConfigured: true, issuePollMinutes: 360, reviewPollMinutes: 15, maxAutoFixRounds: 2 },
       effectsQueue: { pending: () => 1, scheduled: () => 1, dead: () => 0 },
-      save: () => {},
     },
   })
   assert.equal(drained, false, 'no due rows → the drain does not run at all')
   assert.ok(ran, 'the business step still runs (a backoff row must not starve the pipeline)')
   assert.notEqual(out.action, 'drained_effects')
   assert.equal(out.drained_effects, undefined)
+})
+
+test('a tick parks an exhausted ticket through the engine exactly once', async () => {
+  const { withTx } = await import('../pipeline/engine.js')
+  const { loadState } = await import('../pipeline/state.js')
+  const { stageOf } = await import('../pipeline/stage.js')
+  withTx(tx => {
+    tx.discovered({ source: 'github-issue', key: 47, work_type: 'fix_issue' }, { title: 'Exhausted' })
+    tx.step(47, { fix_rounds: 2, event: { type: 'fix_finished' } })
+  })
+  const options = {
+    config: cfg,
+    plan: { config: { ...cfg, maxAutoFixRounds: 2 }, gitlabConfigured: true },
+    drain: async () => ({ kinds: ['notify', 'notify_im'] }),
+  }
+  const result = await tick({}, options)
+  assert.equal(result.parked, true)
+  const ticket = loadState().tickets['github-issue:47']
+  assert.equal(stageOf(ticket), 'needs_human')
+  assert.ok(ticket.notified.includes('needs_human'))
+  await tick({}, options)
+  const after = loadState().tickets['github-issue:47']
+  assert.equal(after.events.filter(e => e.type === 'auto_fix_exhausted').length, 1)
 })

@@ -115,7 +115,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: '/laep/api',
-    handler: (req, res) => laepDispatch(req, res),
+    // DSH owns the access policy of the embedded panel; its WebServer seam
+    // does not supply a per-user principal for this plugin route.
+    handler: (req, res) => laepDispatch(req, res, { operator: { id: 'dsh-operator', role: 'maintainer' } }),
   }), 'laep: control-plane api routes')
 }
 

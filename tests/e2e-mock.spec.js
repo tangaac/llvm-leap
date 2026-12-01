@@ -16,6 +16,7 @@ const { triageIssue } = await import('../pipeline/tools.js')
 const { withTx } = await import('../pipeline/engine.js')
 const { stageOf } = await import('../pipeline/stage.js')
 const { readIssueFile, writeIssueFile } = await import('../pipeline/state.js')
+const { readSessionEvidence } = await import('../pipeline/session-evidence.js')
 
 // --- the mock runtime (a scripted stand-in for the subagents service) ----------
 
@@ -26,7 +27,7 @@ function fakeRuntime(scriptFor) {
     list: () => ['spawn'],
     getProvider: () => ({}),
     async startActivation({ label, request, childId }) {
-      seen.push({ label, prompt: request.prompt?.[0]?.text ?? '' })
+      seen.push({ label, childId, prompt: request.prompt?.[0]?.text ?? '' })
       return {
         childId: childId ?? `sess-${seen.length}`,
         result: Promise.resolve({ stopReason: 'completed', structured: scriptFor(label) }),
@@ -121,6 +122,10 @@ test('E2E recovery context: the recovery note rides the prompt (L10)', async () 
   await triageIssue(fakeExec(runtime), 900004, { recovery: '上次运行在分诊中途被杀，检查 digest 后继续。' })
   assert.match(runtime.seen[0].prompt, /RECOVERY NOTE/)
   assert.match(runtime.seen[0].prompt, /断电重来|检查 digest/)
+  const { prompt } = readSessionEvidence(900004, runtime.seen[0].childId)
+  assert.equal(prompt.text, runtime.seen[0].prompt)
+  assert.equal(prompt.path, 'pipeline/prompts/gate.md')
+  assert.match(prompt.version, /^[a-f0-9]{64}$/)
 })
 
 test('cleanup temp home', () => { rmSync(HOME, { recursive: true, force: true }) })

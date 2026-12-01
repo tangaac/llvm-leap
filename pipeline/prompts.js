@@ -8,6 +8,7 @@
 // rescue). renderPrompt(role, { mode, ... }) returns the shared head + the requested
 // section. A file without markers renders whole (gate.md). All HTML comments are
 // stripped before the text reaches the model.
+import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -74,7 +75,12 @@ export function loadPromptTemplate(role) {
 // Render: shared head + the requested mode section (whole file if no sections),
 // comments stripped, then {{placeholder}} replaced with vars[name].
 export function renderPrompt(role, vars = {}) {
-  const { head, modes } = splitModes(loadPromptTemplate(role))
+  return renderPromptWithSource(role, vars).prompt
+}
+
+export function renderPromptWithSource(role, vars = {}) {
+  const template = loadPromptTemplate(role)
+  const { head, modes } = splitModes(template)
   let body
   if (!Object.keys(modes).length) {
     body = head // no sections — render whole (gate.md)
@@ -85,10 +91,18 @@ export function renderPrompt(role, vars = {}) {
     }
     body = head + '\n\n' + section
   }
-  return stripComments(body).replace(/\{\{(\w+)\}\}/g, (m0, name) => {
+  const prompt = stripComments(body).replace(/\{\{(\w+)\}\}/g, (m0, name) => {
     const v = vars[name]
     return v === undefined || v === null ? '' : String(v)
   })
+  return {
+    prompt,
+    promptSource: {
+      path: `pipeline/prompts/${role}.md`,
+      version: createHash('sha256').update(template).digest('hex'),
+      mode: vars.mode ?? null,
+    },
+  }
 }
 
 // Which roles have files (for the UI workshop page / status).

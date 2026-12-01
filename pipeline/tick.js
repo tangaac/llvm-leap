@@ -5,9 +5,10 @@
 // The scheduled tick prompt degrades to one mechanical instruction — "call
 // llvm_pipeline_tick" — the hosting session provides the subagents seam, nothing
 // else. llvm_pipeline_next_action stays as a read-only preview of this function's
-// decision (planNext with preview: true).
+// decision (planNext).
 import { config } from './config.js'
 import { loadState } from './state.js'
+import { withTx } from './engine.js'
 import { planNext } from './plan.js'
 import { withLock } from './lock.js'
 import { pendingCount, scheduledCount } from './effects.js'
@@ -33,22 +34,21 @@ export async function tick(exec, { config: cfg = config, plan: planOpts = {}, dr
     //       (2026-11-27). The gate below counts only DUE rows.
     //    Real work (push_branch / create_mr / close_mr) still ends the tick,
     //    because that work IS the step.
+    let housekeeping
     if (pendingCount() - scheduledCount() > 0) {
       const drained = await drain()
-      // Both notification kinds are housekeeping ('notify' mail + 'notify_im' IM,
-      // notify.js enqueues one of each) — a set like ['notify','notify_im'] must
-      // still count as pure housekeeping, or one IM row eats the business step
-      // (observed live 2026-11-27 18:02 tick).
+      // Mail and IM report work already done, so the business step still runs.
       const onlyHousekeeping = drained.kinds.length > 0 && drained.kinds.every(k => k === 'notify' || k === 'notify_im')
       if (!onlyHousekeeping) return { action: 'drained_effects', ...drained }
-      // fall through: the business step still happens in this tick
-      const next = planNext(loadState(), { locked: false, ...planOpts })
-      const step = await run(exec, next)
-      return { ...step, drained_effects: drained }
+      housekeeping = drained
     }
-    // 2. Plan + execute exactly one step. locked: false — WE hold the lock.
-    const next = planNext(loadState(), { locked: false, ...planOpts })
-    return run(exec, next)
+    const { park_command, ...next } = planNext(loadState(), { locked: false, ...planOpts })
+    if (park_command) {
+      withTx(tx => tx[park_command](next.issue_number, next.reason))
+      next.parked = true
+    }
+    const step = await run(exec, next)
+    return housekeeping ? { ...step, drained_effects: housekeeping } : step
   })
 }
 

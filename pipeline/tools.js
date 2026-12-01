@@ -797,7 +797,7 @@ export function definePipelineTools(defineToolRaw) {  // dsh-tools' defineTool r
     async execute(_args, _exec) {
       // Same output contract as every other pipeline tool: a JSON string. A raw
       // object fails the default string output schema ("value" must be a string).
-      return textOut(planNext(loadState(), { preview: true }))
+      return textOut(planNext(loadState()))
     },
   }),
 

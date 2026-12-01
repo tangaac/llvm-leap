@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 // laepDispatch 的纯逻辑测试：不监听端口，用假 req/res 模拟 DSH webServer 调用。
-process.env.LAEP_HOME = mkdtempSync(path.join(os.tmpdir(), 'laep-webapi-'))
+const testHome = mkdtempSync(path.join(os.tmpdir(), 'laep-webapi-'))
+process.env.LAEP_HOME = path.join(testHome, 'laep')
+process.env.LLVM_PIPELINE_HOME = path.join(testHome, 'pipeline')
 const { laepDispatch } = await import('../platform/web-api.js')
+const { getRuntime, runnerFor } = await import('../platform/runtime.js')
 
 function fakeReq(method, url, body) {
 	const chunks = body === undefined ? [] : [Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))]
@@ -40,20 +43,20 @@ test('web-api: create work item + start run + expand run detail', async () => {
 	assert.equal(res.payload.runs.length, 1)
 })
 
-test('web-api: pause/resume/cancel and human checkpoint completion', async () => {
+test('web-api: advance requires DSH and preserves the queued task', async () => {
 	const cc = fakeRes(); await laepDispatch(fakeReq('GET', '/laep/api/command-center'), cc)
 	const run = cc.payload.runs[0]
 	let res = fakeRes(); await laepDispatch(fakeReq('POST', `/laep/api/runs/${run.id}/pause`, {}), res)
 	assert.equal(res.payload.status, 'paused')
 	res = fakeRes(); await laepDispatch(fakeReq('POST', `/laep/api/runs/${run.id}/resume`, {}), res)
 	assert.equal(res.payload.status, 'queued')
-	// HTTP advance 不执行 Agent：安全停在 waiting_human
 	res = fakeRes(); await laepDispatch(fakeReq('POST', `/laep/api/runs/${run.id}/advance`, {}), res)
-	assert.equal(res.payload.status, 'waiting_human')
-	const detail = fakeRes(); await laepDispatch(fakeReq('GET', `/laep/api/runs/${run.id}`), detail)
-	const human = detail.payload.tasks.find(t => t.status === 'waiting_human')
-	res = fakeRes(); await laepDispatch(fakeReq('POST', `/laep/api/tasks/${human.id}/complete`, { decision: 'succeeded', note: '面板通过' }), res)
-	assert.equal(res.payload.task.status, 'succeeded')
+	assert.equal(res.payload.status, 'requires_dsh')
+	const detail = await getRuntime().service.getRun(run.id)
+	assert.equal(detail.status, 'queued')
+	assert.ok(detail.tasks.every(t => t.status === 'pending' && t.attempt_count === 0))
+	res = fakeRes(); await laepDispatch(fakeReq('POST', `/laep/api/tasks/${detail.tasks[0].id}/complete`, {}), res)
+	assert.equal(res.status, 409)
 })
 
 test('web-api: patchset review / check / approval gate over HTTP', async () => {
@@ -94,9 +97,8 @@ test('web-api: issue detail includes workflow tasks, event history, sessions and
 
 test('web-api: task session without a captured transcript still returns task evidence', async () => {
   let res=fakeRes(); await laepDispatch(fakeReq('POST','/laep/api/work-items',{title:'Session fallback issue',kind:'bug',source_ref:{system:'github',id:'9876'},start_workflow:'llvm.issue-fix'}),res)
-  const workItem=res.payload.work_item, task=res.payload.tasks[0], run=res.payload.run
-  res=fakeRes(); await laepDispatch(fakeReq('POST',`/laep/api/runs/${run.id}/advance`,{}),res)
-  res=fakeRes(); await laepDispatch(fakeReq('POST',`/laep/api/tasks/${task.id}/complete`,{decision:'succeeded',session_id:'dsh-session-9876',output:{summary:'structured result'}}),res)
+  const task = res.payload.tasks[0], run = res.payload.run
+  await runnerFor(async () => ({ status: 'succeeded', session_id: 'dsh-session-9876', summary: 'structured result' })).advance(run.id)
   res=fakeRes(); await laepDispatch(fakeReq('GET','/laep/api/sessions/by-id/dsh-session-9876'),res)
   assert.equal(res.status,200); assert.equal(res.payload.task.id,task.id); assert.match(res.payload.message,/未提供该会话的原始消息流/)
 })
@@ -165,13 +167,13 @@ test('web-api: knowledge base lifecycle and GitLab project routes are registered
 
 test('web-api: workflow schedule creates a unified WorkItem and Run through persistent dispatch', async () => {
   let res = fakeRes()
-  await laepDispatch(fakeReq('POST', '/laep/api/schedules', { name: 'Scheduled issue fix', target_type: 'workflow', workflow_id: 'llvm.issue-fix', workflow_version: 1, kind: 'interval', interval_minutes: 30, timezone: 'Asia/Shanghai', work_item_template: { title: 'Scheduled LLVM triage', kind: 'bug', priority: 'P2', description: 'scheduled' } }), res)
+  await laepDispatch(fakeReq('POST', '/laep/api/schedules', { name: 'Scheduled issue fix', target_type: 'workflow', workflow_id: 'llvm.issue-fix', workflow_version: 1, kind: 'interval', interval_minutes: 30, timezone: 'Asia/Shanghai', work_item_template: { title: 'Scheduled LLVM triage', kind: 'bug', priority: 'P2', description: 'scheduled', workspace_path: '/fake/llvm/worktree' } }), res)
   assert.equal(res.status, 201)
   const schedule = res.payload
   res = fakeRes(); await laepDispatch(fakeReq('POST', `/laep/api/schedules/${schedule.id}/run`, {}), res)
   assert.equal(res.status, 200); assert.equal(res.payload.ok, true); assert.equal(res.payload.result.status, 'queued')
   res = fakeRes(); await laepDispatch(fakeReq('GET', '/laep/api/command-center'), res)
-  assert.ok(res.payload.work_items.some(x => x.title === 'Scheduled LLVM triage'))
+  assert.equal(res.payload.work_items.find(x => x.title === 'Scheduled LLVM triage')?.workspace_path, '/fake/llvm/worktree')
   assert.ok(res.payload.runs.some(x => x.id === res.payload.work_items.find(w => w.title === 'Scheduled LLVM triage')?.id) === false)
   res = fakeRes(); await laepDispatch(fakeReq('POST', '/laep/api/outbox/drain', { limit: 20 }), res)
   assert.equal(res.status, 200)
@@ -179,4 +181,109 @@ test('web-api: workflow schedule creates a unified WorkItem and Run through pers
   assert.ok(res.payload.some(x => x.kind === 'workflow.run_requested'))
 })
 
-test('cleanup', () => rmSync(process.env.LAEP_HOME, { recursive: true, force: true }))
+test('DSH scheduled claim tracks Outbox readiness, auto-fix and a single execution slot', async () => {
+ const { scheduler, service, outbox } = getRuntime()
+ const schedule = (await scheduler.list()).find(row => row.name === 'Scheduled issue fix')
+ const added = await scheduler.runNow(schedule.id)
+ const newRun = added.result.run_id
+ await service.updateAutomationSettings({ auto_fix_enabled: false })
+ let release, started
+ const held = new Promise(resolve => { release = resolve })
+ const startedRun = new Promise(resolve => { started = resolve })
+ const runner = runnerFor(async ({ context }) => {
+  started(context.run.id)
+  await held
+  return { status: 'succeeded' }
+ })
+ assert.equal((await runner.advanceNextScheduled()).status, 'idle')
+ await service.updateAutomationSettings({ auto_fix_enabled: true })
+ const inFlight = runner.advanceNextScheduled()
+ let oldRun
+ try {
+  oldRun = await Promise.race([startedRun, inFlight])
+  assert.equal(typeof oldRun, 'string')
+  assert.notEqual(oldRun, newRun)
+  await outbox.drain()
+  assert.equal((await runner.advanceNextScheduled()).status, 'idle')
+  assert.equal((await service.getRun(newRun)).tasks[0].attempt_count, 0)
+ } finally {
+  release()
+  await inFlight
+ }
+ await service.pauseRun(oldRun)
+ assert.equal((await runner.advanceNextScheduled()).run_id, newRun)
+ assert.equal((await service.getRun(newRun)).tasks[0].status, 'succeeded')
+})
+
+test('web-api: retry attempts retain their own prompt, verdict and matching transcript', async () => {
+  const { dshExecutor } = await import('../platform/runtime/dsh-executor.js')
+  const { service } = getRuntime()
+  const fakeSecret = 'fixture-prompt-secret-that-must-be-redacted'
+  const roleContext = new Map()
+  let calls = 0
+  const runtime = {
+    list: () => ['spawn'],
+    getProvider: () => ({}),
+    async startActivation({ childId, request }) {
+      const number = ++calls
+      assert.ok(request.prompt[0].text.includes(fakeSecret))
+      const child = { id: childId, header: {} }
+      const emit = (type, seq, time, data) => roleContext.get('session/event')(child, { type, seq, time, data })
+      roleContext.get('session/created')(child)
+      const started = Date.now()
+      emit('assistant/message', 1, started, { usage: { inputTokens: 12, cacheReadTokens: 3, outputTokens: 4 }, message: { content: [{ type: 'text', text: 'Inspect the LLVM regression' }] } })
+      emit('tool/call', 2, started + 1, { callId: 'c1', name: 'rg' })
+      emit('tool/result', 3, started + 7, { message: { toolCallId: 'c1', isError: number === 1 } })
+      return { childId, result: Promise.resolve(number === 1
+        ? { stopReason: 'error', diagnostic: 'temporary failure' }
+        : { stopReason: 'completed', structured: { status: 'completed', summary: 'Recovered', findings: [] } }) }
+    },
+  }
+  const exec = { agent: { ctx: {
+    get: () => runtime,
+    on: (name, listener) => { roleContext.set(name, listener); return () => roleContext.delete(name) },
+  } } }
+  const item = await service.createWorkItem({ title: 'Native retry case', description: 'api_key=' + fakeSecret })
+  const { run, tasks: [task] } = await service.startRun(item.id, 'llvm.issue-fix')
+  const runner = runnerFor(dshExecutor(exec))
+  assert.equal((await runner.advance(run.id)).status, 'retry_scheduled')
+  await runner.advance(run.id)
+  const result = fakeRes()
+  await laepDispatch(fakeReq('GET', `/laep/api/work-items/${item.id}`), result)
+  assert.equal(result.status, 200)
+  const attempts = result.payload.tasks.find(row => row.id === task.id).attempts
+  assert.deepEqual(attempts.map(row => [row.number, row.status, row.retry_scheduled]), [[1, 'failed', true], [2, 'succeeded', false]])
+  assert.ok(attempts.every(row => row.duration_ms >= 0 && Array.isArray(row.input_summary.acceptance_criteria)))
+  assert.notEqual(attempts[0].session_id, attempts[1].session_id)
+  const index = fakeRes()
+  await laepDispatch(fakeReq('GET', '/laep/api/sessions'), index)
+  assert.ok(attempts.every(row => index.payload.some(session => session.id === row.session_id && session.run_id === run.id)))
+  for (const attempt of attempts) {
+    const detail = fakeRes()
+    await laepDispatch(fakeReq('GET', `/laep/api/sessions/by-id/${attempt.session_id}?limit=2`), detail)
+    assert.equal(detail.status, 200)
+    assert.equal(detail.payload.attempt.number, attempt.number)
+    assert.equal(detail.payload.attempt.output.summary, attempt.number === 1 ? 'temporary failure' : 'Recovered')
+    assert.match(detail.payload.prompt.text, /api_key=\[redacted\]/)
+    assert.doesNotMatch(detail.payload.prompt.text, new RegExp(fakeSecret))
+    assert.equal(detail.payload.prompt.path, 'platform/runtime/dsh-executor.js')
+    assert.equal(detail.payload.next_offset, 2)
+    assert.deepEqual(detail.payload.metrics.usage, { input_tokens: 15, output_tokens: 4 })
+    assert.equal(detail.payload.tool_calls[0].duration_ms, 6)
+  }
+})
+
+test('web-api: legacy sessions stay separate from newer runs on the same issue', async () => {
+  const { service } = getRuntime()
+  const item = await service.createWorkItem({ title: 'Imported item', source_ref: { system: 'github', id: '112233' } })
+  await service.store.transaction(state => { state.work_items[item.id].pipeline_ticket_id = 'github-issue:112233' })
+  await service.startRun(item.id, 'llvm.issue-fix')
+  const sessionId = 'llvm-issue-112233-gate-r1-fixture'
+  const sessionsDir = path.join(process.env.LLVM_PIPELINE_HOME, 'issues', '112233', 'sessions')
+  mkdirSync(sessionsDir, { recursive: true })
+  writeFileSync(path.join(sessionsDir, sessionId + '.jsonl'), JSON.stringify({ type: 'session/created', time: Date.now() }))
+  const rows = await service.listSessions()
+  assert.deepEqual(rows.filter(row => row.id === sessionId).map(row => [row.work_item_id, row.run_id, row.source]), [[item.id, null, 'pipeline']])
+})
+
+test('cleanup', () => rmSync(testHome, { recursive: true, force: true }))

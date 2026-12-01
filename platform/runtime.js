@@ -33,9 +33,10 @@ import { PersistentScheduler } from './application/scheduler.js'
 import { OutboxWorker } from './application/outbox.js'
 import { KnowledgeService } from './application/knowledge.js'
 import { loadState as loadPipelineState } from '../pipeline/state.js'
-import { dispatch as pipelineDispatch } from '../pipeline/ui-api.js'
+import { dispatch as pipelineDispatch, capturedSessionDetail } from '../pipeline/ui-api.js'
 import path from 'node:path'
-import { captureWorktreePatch } from './runtime/git-snapshot.js'
+import { withTaskWorkspace } from './runtime/git-snapshot.js'
+import { verifyLlvmPatch } from './runtime/llvm-verifier.js'
 import { loadConfig } from '../pipeline/config.js'
 
 let RUNTIME = null
@@ -52,17 +53,25 @@ export function configureLaepScheduleDispatch(dispatch, list, pipelineAdvance) {
 export function scheduleAdapters() { return { dispatch: SCHEDULE_DISPATCH, list: SCHEDULE_LIST, pipelineAdvance: PIPELINE_ADVANCE } }
 export async function listDshSchedules() { try { return await SCHEDULE_LIST() } catch (e) { return { available: false, items: [], error: String(e?.message ?? e).slice(0, 200) } } }
 
-// The runner is executor-bound (DSH tools pass the per-call exec context), so
-// runnerFor() cheaply wraps the shared service per call instead of caching it.
-// Candidate #2: the application layer no longer defaults these — patch
-// snapshot wiring is injected here, the only place that knows the pipeline
-// config layout. WorkflowRunner degrades to waiting_human when unwired.
-const GIT_PATCH_CAPTURE = { snapshotter: captureWorktreePatch, mainCheckout: () => loadConfig().mainCheckout }
-export function runnerFor(executor) { return new WorkflowRunner(getRuntime().service, { runTask: executor }, GIT_PATCH_CAPTURE) }
+export function runnerFor(executor) {
+ return new WorkflowRunner(getRuntime().service, { runTask: executor }, {
+  withWorkspace: async (item, task, patch, use) => {
+   const implementationDisabled = task.task_type === 'implementation' && process.env.LAEP_ENABLE_AGENT_WRITES !== '1'
+   const verificationDisabled = task.task_type === 'verification' && process.env.LAEP_ENABLE_LOCAL_VERIFICATION !== '1'
+   if (implementationDisabled || verificationDisabled) return use()
+   if (!item.workspace_path) return { output: { status: 'waiting_human', summary: '当前工单缺少 LLVM 工作区配置。' } }
+   return withTaskWorkspace(loadConfig().mainCheckout, item, task, patch, use)
+  },
+  verifier: input => process.env.LAEP_ENABLE_LOCAL_VERIFICATION === '1' ? verifyLlvmPatch(input, { target: loadConfig().litTarget }) : null,
+ })
+}
 
-// HTTP path: advancing a run stops at human checkpoints instead of pretending
-// to run agents. Agent execution has no HTTP entry by design.
-const httpRunner = service => new WorkflowRunner(service, { runTask: async () => ({ status: 'waiting_human', summary: 'HTTP 通道不执行 Agent 任务；请在 DSH 会话中调用 laep_run_next_task。' }) }, GIT_PATCH_CAPTURE)
+// HTTP can inspect work and record decisions. Only a DSH tool context can
+// claim a step, including entering the final maintainer checkpoint.
+const httpRunner = service => {
+ const advance = async runId => ({ run: await service.getRun(runId), status: 'requires_dsh', summary: '在 DSH 会话中调用 laep_run_next_task 推进工作流。' })
+ return { advance, drain: async runId => [await advance(runId)] }
+}
 
 // Automation gate: one implementation, exercised by every dispatch path
 // (previously inlined in the HTTP adapter only — dsh-side schedule dispatch
@@ -84,8 +93,12 @@ async function dispatchScheduled(payload, service) {
 	if (schedule.target_type === 'workflow') {
 		const template = schedule.work_item_template ?? {}
 		const key = payload.idempotency_key ?? `schedule:${schedule.id}:${payload.schedule_run_id}`
-		const item = await service.createWorkItem({ title: template.title || schedule.name, kind: template.kind || 'bug', priority: template.priority || 'P2', description: template.description || schedule.description || '', source_ref: { system: 'laep-schedule', id: schedule.id }, dedupe_key: key, created_by: 'scheduler' })
-		const started = await service.startRun(item.id, schedule.workflow_id, schedule.workflow_version ?? 1, { idempotency_key: key, schedule_id: schedule.id, schedule_run_id: payload.schedule_run_id })
+		const item = await service.createWorkItem({
+			title: template.title || schedule.name, kind: template.kind || 'bug', priority: template.priority || 'P2',
+			description: template.description || schedule.description || '', workspace_path: template.workspace_path,
+			source_ref: { system: 'laep-schedule', id: schedule.id }, dedupe_key: key, created_by: 'scheduler',
+		})
+		const started = await service.startRun(item.id, schedule.workflow_id, schedule.workflow_version ?? 1, { idempotency_key: key, schedule_id: schedule.id, schedule_run_id: payload.schedule_run_id }, { scheduled: true })
 		return { status: 'queued', work_item_id: item.id, run_id: started.run.id, summary: `已创建 Workflow Run ${started.run.id}` }
 	}
 	if (schedule.target_type === 'pipeline_poll') return pipelineDispatch('poll')
@@ -100,7 +113,7 @@ export function getRuntime() {
 		for (const d of Object.values(store.read().workflow_definitions ?? {})) { try { registry.register(d) } catch (e) { console.warn('LAEP stored workflow ignored:', e.message) } }
 		const service = new PlatformService(store, registry, () => loadPipelineState(), {
 			sessions: () => pipelineDispatch('sessions'),
-			sessionDetail: (number, session_id) => pipelineDispatch('session_detail', { number, session_id }),
+			sessionDetail: capturedSessionDetail,
 		})
 		const knowledge = new KnowledgeService(store)
 		const scheduler = new PersistentScheduler(store, { dispatch: payload => dispatchScheduled(payload, service) })

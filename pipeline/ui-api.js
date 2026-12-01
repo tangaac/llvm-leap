@@ -27,7 +27,93 @@ import { listPromptRoles, readPromptSource } from './prompts.js'
 import { summarize as effectsSummary, resetDead } from './effects.js'
 import { withLock, lockInfo } from './lock.js'
 import { problems as healthProblems, snapshot as healthSnapshot } from './health.js'
-import { readSessionMeta, deepLinkTarget, readTranscript, renderTimeline } from './transcript.js'
+import { readSessionMeta, deepLinkTarget, readTranscript } from './transcript.js'
+import { readSessionEvidence, redactSessionText, validSessionKey, validSessionId, sessionUsage } from './session-evidence.js'
+
+function sessionArchiveIds(files) {
+  return [...new Set(files.flatMap(file => {
+    const match = /^(.*)\.(?:jsonl|evidence\.json)$/.exec(file)
+    return match && validSessionId(match[1]) ? [match[1]] : []
+  }))]
+}
+
+function listedSession(key, id) {
+  const meta = readSessionMeta(key, id)
+  if (meta.events) return meta
+  const evidence = readSessionEvidence(key, id)
+  return evidence
+    ? { ...meta, role: evidence.role, round: evidence.round, started_at: evidence.started_at }
+    : meta
+}
+
+export function capturedSessionDetail(key, id) {
+  if (!validSessionKey(key) || !validSessionId(id)) throw new Error('invalid session id')
+  const events = readTranscript(key, id)
+  const evidence = readSessionEvidence(key, id)
+  const meta = readSessionMeta(key, id, events)
+  meta.role ??= evidence?.role ?? null
+  meta.round ??= evidence?.round ?? null
+  meta.started_at ??= evidence?.started_at ?? null
+  const tool_calls = []
+  const activeCalls = new Map()
+  const counters = new Map()
+  let modelCalls = 0
+  const timeline = events.map(event => {
+    const data = event.data ?? {}
+    const stamp = new Date(event.time ?? NaN)
+    const time = Number.isFinite(stamp.getTime()) ? stamp.toISOString() : null
+    const callId = data.toolCallId ?? data.callId ?? data.tool_call_id ?? data.message?.toolCallId ?? data.message?.tool_call_id
+    let summary = event.type
+    if (event.type === 'tool/call') {
+      const name = redactSessionText(data.name ?? 'unknown')
+      summary = `调用工具：${name}`
+      const call = { name, started_at: time, finished_at: null, duration_ms: null, status: null }
+      tool_calls.push(call)
+      if (callId != null) activeCalls.set(callId, call)
+    } else if (event.type === 'tool/result') {
+      summary = '工具执行完成（详细参数与原始输出未在控制台展开）'
+      const call = activeCalls.get(callId)
+      if (call) {
+        call.finished_at = time
+        if (time && call.started_at) call.duration_ms = Math.max(0, Date.parse(time) - Date.parse(call.started_at))
+        call.status = data.error || data.message?.isError ? 'failed' : 'succeeded'
+        activeCalls.delete(callId)
+      }
+    } else if (event.type === 'assistant/message') {
+      modelCalls++
+      for (const [key, value] of Object.entries(sessionUsage(data.usage) ?? {})) {
+        const current = counters.get(key) ?? { count: 0, total: 0 }
+        counters.set(key, { count: current.count + 1, total: current.total + value })
+      }
+      summary = redactSessionText((data.message?.content ?? []).filter(c => c?.type === 'text' && c.text).map(c => String(c.text)).join(' ')).slice(0, 600) || 'Agent 消息（无可展示文本）'
+    } else if (event.type === 'session/created') {
+      summary = '会话创建'
+    } else if (event.type === 'subagent/descriptor') {
+      summary = `Agent：${redactSessionText(data.label ?? '未命名')}`
+    } else if (event.type === 'session/title') {
+      summary = `标题：${redactSessionText(data.title ?? '').slice(0, 180)}`
+    }
+    return { type: event.type, time, summary }
+  })
+  const usage = { ...evidence?.usage }
+  let partial = false
+  for (const [key, field] of counters) {
+    if (usage[key] != null) continue
+    // A partial sum of cost is misleading. Token subtotals are marked explicitly.
+    if (key === 'cost_usd' && field.count < modelCalls) continue
+    usage[key] = field.total
+    partial ||= field.count < modelCalls
+  }
+  if (partial) usage.partial = true
+  return {
+    meta, target: events.length ? deepLinkTarget(meta) : null, timeline, tool_calls,
+    prompt: evidence?.prompt ?? null,
+    metrics: evidence || Object.keys(usage).length ? {
+      duration_ms: evidence?.duration_ms ?? null, model_route: evidence?.model_route ?? null,
+      usage: Object.keys(usage).length ? usage : null,
+    } : null,
+  }
+}
 
 const STAGE_ORDER = [
   'needs_human', 'ready_observe', 'triaging', 'fixing', 'fix_failed', 'revising', 'publishing',
@@ -159,7 +245,7 @@ function overview() {
     stages,
     issues: sorted.map(issueSummary),
     active: (issues.find(i => ['triaging', 'fixing', 'revising', 'publishing'].includes(stageOf(i))) ?? null),
-    next_action: planNext(loadState(), { preview: true }), // read-only: the panel view never advances/parks
+    next_action: planNext(loadState()), // read-only: the panel view never advances/parks
     history: (state.history ?? []).slice(-10).reverse(),
     auth: { gitlab: gitlabConfigured() ? 'token-present' : 'token-missing' },
     paused: Boolean(cfg.paused),
@@ -231,11 +317,10 @@ function issueDetail(number) {
   // design-v4 C3: the role sessions with everything the client needs to open
   // one in the DSH workspace (deep link). Metadata comes from the captured
   // header events, so old transcripts work too.
-  const roleSessions = transcripts.map(f => {
-    const id = f.replace(/\.jsonl$/, '')
-    const meta = readSessionMeta(number, id)
+  const roleSessions = sessionArchiveIds(sessionFiles).map(id => {
+    const meta = listedSession(number, id)
     let bytes = 0
-    try { bytes = statSync(path.join(sessionsDir, f)).size } catch { /* gone */ }
+    try { bytes = statSync(path.join(sessionsDir, `${id}.jsonl`)).size } catch { /* gone */ }
     return { ...meta, bytes, target: deepLinkTarget(meta) }
   }).sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))
   return { ...rec, stage: stageOf(rec), status: latestStatus(rec), events: (rec.events ?? []).slice().reverse(), log, worktree, issue_files: files, sessions, transcripts, role_sessions: roleSessions }
@@ -478,12 +563,11 @@ export async function dispatch(method, body = {}, services = {}) {
       for (const number of dirs) {
         const dir = path.join(cfg.pipelineHome, 'issues', String(number), 'sessions')
         let files = []
-        try { files = readdirSync(dir).filter(f => f.endsWith('.jsonl')) } catch { continue }
+        try { files = readdirSync(dir) } catch { continue }
         const rec = Object.values(state.tickets).find(x => Number(x.number) === number)
-        for (const file of files) {
-          const id = file.replace(/\.jsonl$/, '')
-          const meta = readSessionMeta(number, id)
-          out.push({ ...meta, number, issue_title: rec?.title ?? `LLVM Issue #${number}`, target: deepLinkTarget(meta), file })
+        for (const id of sessionArchiveIds(files)) {
+          const meta = listedSession(number, id)
+          out.push({ ...meta, number, issue_title: rec?.title ?? `LLVM Issue #${number}`, target: deepLinkTarget(meta), file: meta.events ? `${id}.jsonl` : null })
         }
       }
       return out.sort((a,b) => String(b.started_at ?? '').localeCompare(String(a.started_at ?? '')))
@@ -491,21 +575,11 @@ export async function dispatch(method, body = {}, services = {}) {
     case 'session_detail': {
       const number = Number(body.number)
       const sessionId = String(body.session_id ?? '')
-      if (!/^llvm-issue-\d+-(gate|worker|checker)-r\d+-[A-Za-z0-9_-]+$/.test(sessionId) || !sessionId.startsWith(`llvm-issue-${number}-`)) throw new Error('invalid session id')
-      const events = readTranscript(number, sessionId)
-      const meta = readSessionMeta(number, sessionId)
-      const timeline = events.map(ev => {
-        const d = ev?.data ?? {}
-        let summary = ev.type
-        if (ev.type === 'tool/call') summary = `调用工具：${String(d.name ?? 'unknown')}`
-        else if (ev.type === 'tool/result') summary = '工具执行完成（详细参数与原始输出未在控制台展开）'
-        else if (ev.type === 'assistant/message') summary = (d.message?.content ?? []).filter(c => c?.type === 'text' && c.text).map(c => String(c.text).slice(0, 600)).join(' ').slice(0, 600) || 'Agent 消息（无可展示文本）'
-        else if (ev.type === 'session/created') summary = `会话创建 · 工作目录 ${String(d.cwd ?? '未知').slice(0, 180)}`
-        else if (ev.type === 'subagent/descriptor') summary = `Agent：${String(d.label ?? '未命名')} · ${String(d.mode ?? '')}`
-        else if (ev.type === 'session/title') summary = `标题：${String(d.title ?? '').slice(0, 180)}`
-        return { type: ev.type, time: ev.time ? new Date(ev.time).toISOString() : null, summary }
-      })
-      return { meta, target: deepLinkTarget(meta), timeline }
+      if (!Number.isSafeInteger(number) || number < 0 || !validSessionId(sessionId)) throw new Error('invalid session id')
+      const detail = capturedSessionDetail(number, sessionId)
+      if (!['gate', 'worker', 'checker'].includes(detail.meta.role) ||
+          (!detail.timeline.length && !detail.prompt && !sessionId.startsWith(`llvm-issue-${number}-`))) throw new Error('invalid session id')
+      return detail
     }
     case 'session': {
       // Read-only replay of one archived agent session (Q31).

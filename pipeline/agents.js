@@ -17,8 +17,9 @@ import { mkdirSync, appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { config, issueDir } from './config.js'
-import { renderPrompt } from './prompts.js'
+import { renderPromptWithSource } from './prompts.js'
 import { sessionIdFor, readTranscript, renderTimeline, attachSessionCapture } from './transcript.js'
+import { archiveSessionEvidence, redactSessionText, validSessionKey } from './session-evidence.js'
 
 function resolveRuntime(exec) {
   const parent = exec?.agent;
@@ -58,6 +59,7 @@ export function parseModelRoute(route) {
 }
 
 function archiveSession({ issueNumber, role, round, modelRoute, providerName, ok, prompt, result, durationMs, note, sessionId, transcript }) {
+  if (!validSessionKey(issueNumber)) return
   try {
     const dir = path.join(issueDir(issueNumber), 'sessions')
     mkdirSync(dir, { recursive: true })
@@ -98,7 +100,7 @@ function archiveSession({ issueNumber, role, round, modelRoute, providerName, ok
       '```',
       '',
     ].join('\n')
-    appendFileSync(file, body)
+    appendFileSync(file, redactSessionText(body), { mode: 0o600 })
   } catch { /* archiving must never break the pipeline */ }
 }
 
@@ -120,7 +122,7 @@ async function collectTranscript(issueNumber, sessionId) {
  * Run one role agent with a structured output schema (one-shot session; archived).
  * @returns structured result, or null when the child failed / produced no valid capture.
  */
-export async function runAgent({ exec, label, role, issueNumber, round, prompt, schema, cwd, modelRoute, recovery }) {
+export async function runAgent({ exec, label, role, issueNumber, round, prompt, schema, cwd, modelRoute, recovery, promptSource }) {
   const { runtime, name, parent } = resolveRuntime(exec);
   // L10 (design-v3 step 3): the pipeline's recovery note reaches the agent prompt
   // itself (before tick.js it only reached the tick session's narration).
@@ -174,15 +176,21 @@ export async function runAgent({ exec, label, role, issueNumber, round, prompt, 
         delivery: 'caller',
       });
     }
-    const actualId = String(activation?.childId ?? sessionId)
+    actualSessionId = String(activation?.childId ?? sessionId)
     result = await activation.result;
     ok = result.stopReason === 'completed' && result.structured !== undefined
-    const transcript = await collectTranscript(issueNumber, actualId)
-    archiveSession({ issueNumber, role, round, modelRoute, providerName: name, ok, prompt, result, durationMs: Date.now() - started, note, sessionId: actualId, transcript })
+    const transcript = await collectTranscript(issueNumber, actualSessionId)
+    archiveSession({ issueNumber, role, round, modelRoute, providerName: name, ok, prompt: redactSessionText(fullPrompt), result, durationMs: Date.now() - started, note, sessionId: actualSessionId, transcript })
   } catch (err) {
-    archiveSession({ issueNumber, role, round, modelRoute, providerName: name, ok: false, prompt, result: { stopReason: 'error', diagnostic: String(err.message) }, durationMs: Date.now() - started, note, sessionId })
-    throw err
+    archiveSession({ issueNumber, role, round, modelRoute, providerName: name, ok: false, prompt: redactSessionText(fullPrompt), result: { stopReason: 'error', diagnostic: String(err.message) }, durationMs: Date.now() - started, note, sessionId: actualSessionId })
+    throw Object.assign(new Error(String(err?.message ?? err), { cause: err }), { sessionId: actualSessionId })
   } finally {
+    archiveSessionEvidence(issueNumber, actualSessionId, {
+      role, round, provider: name, model_route: modelRoute || null,
+      started_at: new Date(started).toISOString(), duration_ms: Date.now() - started,
+      prompt: { ...promptSource, text: fullPrompt },
+      usage: result?.usage,
+    })
     detachCapture()
   }
   if (!ok) {
@@ -335,7 +343,7 @@ export const rescueSchema = {
 // gate: should this ticket be accepted? (deterministic pre-gate already ran — the
 // model judges only the three criteria; the duplicate-PR criterion is gate-owned).
 export async function runGate(exec, args) {
-  const prompt = renderPrompt('gate', {
+  const { prompt, promptSource } = renderPromptWithSource('gate', {
     // v4: the digest snapshot (issues/N/digest.md) is the primary evidence —
     // the model reads it BEFORE judging (dsbot-lessons §1.1).
     digest_md: args.digest_md ?? '(digest unavailable — judge from the JSON below)',
@@ -347,7 +355,7 @@ export async function runGate(exec, args) {
   })
   const r = await runAgent({
     exec, label: 'Gate 接单判断', role: 'gate', issueNumber: args.number, round: 1,
-    prompt, schema: gateSchema, modelRoute: roleModelRoute('gate'), cwd: config.mainCheckout,
+    prompt, promptSource, schema: gateSchema, modelRoute: roleModelRoute('gate'), cwd: config.mainCheckout,
     recovery: args.recovery,
   })
   return r.ok ? r.structured : null
@@ -357,7 +365,7 @@ export async function runGate(exec, args) {
 // (address MR comments). Owns the worktree; the tool layer handles publishing.
 export async function runWorker(exec, { issueNumber, round, mode = 'fix', issue, worktree, buildDir, litTarget, branch, comments, context, recovery, memory_md }) {
   if (mode === 'fix') {
-    const prompt = renderPrompt('worker', {
+    const { prompt, promptSource } = renderPromptWithSource('worker', {
       mode: 'fix',
       issue_json: JSON.stringify(issue),
       worktree, build_dir: buildDir, lit_target: litTarget,
@@ -365,13 +373,13 @@ export async function runWorker(exec, { issueNumber, round, mode = 'fix', issue,
     })
     const r = await runAgent({
       exec, label: `Worker 修理工 (fix r${round})`, role: 'worker', issueNumber, round,
-      prompt, schema: workerFixSchema, modelRoute: roleModelRoute('worker'), cwd: worktree,
+      prompt, promptSource, schema: workerFixSchema, modelRoute: roleModelRoute('worker'), cwd: worktree,
       recovery,
     })
     return r.ok ? r.structured : null
   }
   // mode = revise
-  const prompt = renderPrompt('worker', {
+  const { prompt, promptSource } = renderPromptWithSource('worker', {
     mode: 'revise',
     comments_json: JSON.stringify(comments ?? []),
     context_json: JSON.stringify(context ?? {}),
@@ -380,7 +388,7 @@ export async function runWorker(exec, { issueNumber, round, mode = 'fix', issue,
   })
   const r = await runAgent({
     exec, label: `Worker 修理工 (revise r${round})`, role: 'worker', issueNumber, round,
-    prompt, schema: revisionSchema, modelRoute: roleModelRoute('worker'), cwd: worktree,
+    prompt, promptSource, schema: revisionSchema, modelRoute: roleModelRoute('worker'), cwd: worktree,
     recovery,
   })
   return r.ok ? r.structured : null
@@ -391,7 +399,7 @@ export async function runWorker(exec, { issueNumber, round, mode = 'fix', issue,
 // worktree end to end (same gate, Q20-A).
 export async function runChecker(exec, { issueNumber, round, mode = 'fix', issue, worktree, buildDir, litTarget, conclusion, rescueNote, recovery, memory_md }) {
   if (mode === 'fix') {
-    const prompt = renderPrompt('checker', {
+    const { prompt, promptSource } = renderPromptWithSource('checker', {
       mode: 'fix',
       issue_json: JSON.stringify(issue),
       worktree,
@@ -400,13 +408,13 @@ export async function runChecker(exec, { issueNumber, round, mode = 'fix', issue
     })
     const r = await runAgent({
       exec, label: 'Checker 质量门 (fix)', role: 'checker', issueNumber, round,
-      prompt, schema: reviewSchema, modelRoute: roleModelRoute('checker'), cwd: worktree,
+      prompt, promptSource, schema: reviewSchema, modelRoute: roleModelRoute('checker'), cwd: worktree,
       recovery,
     })
     return r.ok ? r.structured : null
   }
   // mode = rescue
-  const prompt = renderPrompt('checker', {
+  const { prompt, promptSource } = renderPromptWithSource('checker', {
     mode: 'rescue',
     issue_json: JSON.stringify(issue),
     worktree, build_dir: buildDir, lit_target: litTarget,
@@ -415,7 +423,7 @@ export async function runChecker(exec, { issueNumber, round, mode = 'fix', issue
   })
   const r = await runAgent({
     exec, label: 'Checker 质量门 (rescue)', role: 'checker', issueNumber, round,
-    prompt, schema: rescueSchema, modelRoute: roleModelRoute('checker'), cwd: worktree,
+    prompt, promptSource, schema: rescueSchema, modelRoute: roleModelRoute('checker'), cwd: worktree,
     recovery,
   })
   return r.ok ? r.structured : null

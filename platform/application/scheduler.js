@@ -50,6 +50,12 @@ function nextAt(schedule, from = new Date()) {
   return nextCronAt(schedule.cron, schedule.timezone, from)
 }
 
+function workspacePath(value) {
+  if (value == null) return null
+  if (typeof value !== 'string') throw new Error('scheduled workspace_path must be a string')
+  return value.trim() || null
+}
+
 export class PersistentScheduler {
   constructor(store, { dispatch = async () => { throw new Error('Scheduler dispatch adapter unavailable') }, leaseMs = 60_000 } = {}) {
     this.store = store
@@ -77,7 +83,7 @@ export class PersistentScheduler {
     const interval = Number(input.interval_minutes ?? 30)
     if (kind === 'interval' && (!Number.isInteger(interval) || interval < 1 || interval > 525600)) throw new Error('间隔分钟必须是 1 到 525600 的整数')
     if (kind === 'cron') nextCronAt(String(input.cron ?? '').trim(), timezone)
-    const schedule = { id: id(), name: String(input.name).trim(), description: String(input.description ?? ''), kind, interval_minutes: kind === 'interval' ? interval : null, cron: kind === 'cron' ? String(input.cron ?? '').trim() : null, timezone, target_type: targetType, dsh_task_id: targetType === 'dsh_task' ? String(input.dsh_task_id).trim() : null, workflow_id: targetType === 'workflow' ? String(input.workflow_id).trim() : null, workflow_version: workflowVersion, work_item_template: { title:String(template.title??input.name).slice(0,200), kind:itemKind, priority:itemPriority, description:String(template.description??input.description??'').slice(0,20000) }, overlap_policy: 'skip', misfire_policy: ['skip','fire_once'].includes(input.misfire_policy) ? input.misfire_policy : 'fire_once', max_retries: retryLimit, retry_attempts:0, retry_at:null, retry_execution_key:null, enabled: input.enabled !== false, created_at: iso(), updated_at: iso(), next_run_at: null, last_run_at: null, last_status: 'never', last_error: null, lease: null, run_count: 0, run_ids: [] }
+    const schedule = { id: id(), name: String(input.name).trim(), description: String(input.description ?? ''), kind, interval_minutes: kind === 'interval' ? interval : null, cron: kind === 'cron' ? String(input.cron ?? '').trim() : null, timezone, target_type: targetType, dsh_task_id: targetType === 'dsh_task' ? String(input.dsh_task_id).trim() : null, workflow_id: targetType === 'workflow' ? String(input.workflow_id).trim() : null, workflow_version: workflowVersion, work_item_template: { title:String(template.title??input.name).slice(0,200), kind:itemKind, priority:itemPriority, description:String(template.description??input.description??'').slice(0,20000), workspace_path: workspacePath(template.workspace_path) }, overlap_policy: 'skip', misfire_policy: ['skip','fire_once'].includes(input.misfire_policy) ? input.misfire_policy : 'fire_once', max_retries: retryLimit, retry_attempts:0, retry_at:null, retry_execution_key:null, enabled: input.enabled !== false, created_at: iso(), updated_at: iso(), next_run_at: null, last_run_at: null, last_status: 'never', last_error: null, lease: null, run_count: 0, run_ids: [] }
     if (!['interval','cron'].includes(kind)) throw new Error('仅支持 interval / cron 调度')
     schedule.next_run_at = nextAt(schedule)
     return this.store.transaction(s => { s.schedules ??= {}; s.schedules[schedule.id] = schedule; emit(s, 'ScheduleCreated', schedule.id, { name: schedule.name, kind }); return schedule })
@@ -91,7 +97,7 @@ export class PersistentScheduler {
       if (patch.target_type !== undefined) { if(!['dsh_task','workflow','pipeline_poll','pipeline_advance'].includes(patch.target_type)) throw new Error('不支持的调度目标类型'); x.target_type=patch.target_type }
       if (patch.workflow_id !== undefined) x.workflow_id=String(patch.workflow_id).trim()
       if (patch.workflow_version !== undefined) { const n=Number(patch.workflow_version); if(!Number.isInteger(n)||n<1)throw new Error('workflow_version 必须是正整数'); x.workflow_version=n }
-      if (patch.work_item_template !== undefined) { const t=patch.work_item_template??{}; const kind=t.kind??'bug',priority=t.priority??'P2'; if(!['bug','feature','review','performance','research','ci_failure','docs','tech_debt'].includes(kind))throw new Error('invalid scheduled WorkItem kind'); if(!['P0','P1','P2','P3'].includes(priority))throw new Error('invalid scheduled WorkItem priority'); x.work_item_template={title:String(t.title??x.name).slice(0,200),kind,priority,description:String(t.description??'').slice(0,20000)} }
+      if (patch.work_item_template !== undefined) { const t=patch.work_item_template??{}; const kind=t.kind??'bug',priority=t.priority??'P2'; if(!['bug','feature','review','performance','research','ci_failure','docs','tech_debt'].includes(kind))throw new Error('invalid scheduled WorkItem kind'); if(!['P0','P1','P2','P3'].includes(priority))throw new Error('invalid scheduled WorkItem priority'); x.work_item_template={title:String(t.title??x.name).slice(0,200),kind,priority,description:String(t.description??'').slice(0,20000),workspace_path:t.workspace_path===undefined?x.work_item_template?.workspace_path??null:workspacePath(t.workspace_path)} }
       if (patch.overlap_policy !== undefined) x.overlap_policy='skip'
       if (patch.misfire_policy !== undefined) { if(!['skip','fire_once'].includes(patch.misfire_policy)) throw new Error('invalid misfire policy'); x.misfire_policy=patch.misfire_policy }
       if (patch.max_retries !== undefined) { const n=Number(patch.max_retries); if(!Number.isInteger(n)||n<0||n>10)throw new Error('max_retries 必须是 0 到 10 的整数'); x.max_retries=n }

@@ -21,7 +21,6 @@ const opts = (over = {}) => ({
   gitlabConfigured: over.gitlabConfigured ?? true,
   effectsQueue: over.effectsQueue ?? { pending: () => 0, dead: () => 0 },
   locked: over.locked ?? false,
-  save: over.save ?? (() => {}),
 })
 // The fact vocabulary each stage label translates to (mirrors pipeline/stage.js).
 const STAGE_EVENTS = {
@@ -140,16 +139,13 @@ test('fix_failed retries under the round cap, then parks (Q11)', () => {
   const retry = planNext(stateOf(rec('fix_failed', { fix_rounds: 1 })), opts())
   assert.equal(retry.action, 'fix_issue')
 
-  let saved = null
-  const park = planNext(
-    stateOf(rec('fix_failed', { number: 3, fix_rounds: 2, notified: ['needs_human'] })),
-    opts({ save: s => { saved = s } }),
-  )
+  const state = stateOf(rec('fix_failed', { number: 3, fix_rounds: 2 }))
+  const park = planNext(state, opts())
   assert.equal(park.action, 'needs_human')
   assert.equal(park.issue_number, 3)
-  assert.equal(stageOf(saved.tickets['github-issue:3']), 'needs_human') // derived from the parked fact
-  assert.equal(saved.tickets['github-issue:3'].stage, undefined) // no stored stage since v4
-  assert.ok(saved.tickets['github-issue:3'].notified.includes('needs_human')) // one-shot mail marker rides the same save
+  assert.equal(park.park_command, 'autoFixExhausted')
+  assert.equal(park.parked, false)
+  assert.equal(stageOf(state.tickets['github-issue:3']), 'fix_failed')
 })
 
 test('review poll fires only when due', () => {
@@ -182,23 +178,13 @@ test('empty state idles', () => {
 
 // --- design-v3 step 3: preview + recovery_note ------------------------------------
 
-test('preview: true never parks (panel / next_action stay read-only)', () => {
-  let saved = null
-  const exhausted = rec('fix_failed', { number: 5, fix_rounds: 2 })
-  const a = planNext(stateOf(exhausted), { ...opts(), preview: true, save: s => { saved = s } })
-  assert.equal(a.action, 'needs_human')
-  assert.equal(a.parked, false) // reported, not performed
-  assert.equal(saved, null)     // zero mutation
-  assert.equal(stageOf(stateOf(exhausted).tickets['github-issue:5']), 'fix_failed') // ticket untouched
-})
-
-test('non-preview park persists through the injected save (tick behavior)', () => {
-  let saved = null
-  const exhausted = rec('fix_failed', { number: 5, fix_rounds: 2 })
-  const a = planNext(stateOf(exhausted), { ...opts(), save: s => { saved = s } })
-  assert.equal(a.action, 'needs_human')
-  assert.equal(a.parked, true)
-  assert.equal(stageOf(saved.tickets['github-issue:5']), 'needs_human')
+test('exhausted triage returns an engine action without mutating its input', () => {
+  const state = stateOf(rec('triage_error', { triage_retries: 1, events: [{ type: 'triage_error' }] }))
+  const before = structuredClone(state)
+  const action = planNext(state, opts())
+  assert.equal(action.action, 'needs_human')
+  assert.equal(action.park_command, 'triageExhausted')
+  assert.deepEqual(state, before)
 })
 
 test('stale fixing returns a structured recovery_note (L10, reaches the agent now)', () => {
