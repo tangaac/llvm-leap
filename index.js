@@ -9,6 +9,7 @@ import {
     tickLaepScheduler,
     tickLaepOutbox,
     tickLaepPipelineSync,
+    tickLaepWorktreeAudit,
 } from './platform/runtime.js';
 
 export const name = 'llvm-issue-workflow';
@@ -185,9 +186,19 @@ export function apply(ctx) {
                 ),
             30000,
         );
+        // worktree 对账（P3）：孤儿首见时间戳落账，宽限期从首见起算。30min 节流，
+        // 只在有新增/翻转时写盘（workspace.js 内部判定）。
+        const auditTimer = setInterval(
+            () =>
+                tickLaepWorktreeAudit().catch((err) =>
+                    console.warn('LAEP worktree audit failed:', err),
+                ),
+            30 * 60 * 1000,
+        );
         return () => {
             clearInterval(timer);
             clearInterval(syncTimer);
+            clearInterval(auditTimer);
         };
     }, 'laep: persistent scheduler worker');
 

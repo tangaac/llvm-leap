@@ -697,6 +697,37 @@ export class PlatformService {
             .sort((a, b) => b.started_at.localeCompare(a.started_at))
             .slice(0, limit);
     }
+    // P2（2026-12-01 设计评审）：provision 结果落账。幂等：已一致则 no-op；
+    // 已绑定不同 workspace 则显式拒绝（不静默改绑 —— worktree 与工单的绑定是
+    // 建立在一次一次 attempt 之上的，换绑必须走人）。
+    async setWorkItemWorkspace(id, ws) {
+        return this.store.transaction((s) => {
+            const w = s.work_items[id];
+            assert(w, 'work item not found', 'NOT_FOUND');
+            // workspace 已被其他工单绑定 → 拒（换绑必须走人，不静默改绑）
+            const holder = Object.values(s.work_items).find(
+                (x) => x.id !== id && x.workspace_path === ws.path,
+            );
+            if (holder)
+                throw new Error(`workspace ${ws.path} is already bound to ${holder.id}`);
+            if (w.workspace_path && w.workspace_path !== ws.path)
+                throw new Error(`work item ${id} already binds workspace ${w.workspace_path}`);
+            if (w.workspace_path === ws.path) return w;
+            w.workspace_path = ws.path;
+            w.workspace_branch = ws.branch;
+            w.workspace_provisioned_at = new Date().toISOString();
+            w.updated_at = w.workspace_provisioned_at;
+            audit(s, 'laep-runner', 'work_item.workspace_provision', 'work_item', id, {
+                path: ws.path,
+                branch: ws.branch,
+                created: !!ws.created,
+                adopted: !!ws.adopted,
+            });
+            emit(s, 'WorkItemWorkspaceProvisioned', id, { path: ws.path, branch: ws.branch });
+            return w;
+        });
+    }
+
     async getWorkItem(id) {
         const s = this.store.read(),
             w = s.work_items[id];

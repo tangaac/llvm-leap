@@ -38,6 +38,13 @@ import path from 'node:path';
 import { withTaskWorkspace } from './runtime/git-snapshot.js';
 import { verifyLlvmPatch } from './runtime/llvm-verifier.js';
 import { loadConfig } from '../pipeline/config.js';
+import { ensureUpstreamSynced } from '../pipeline/git.js';
+import {
+    workspaceSlug,
+    ensureWorkspace,
+    auditWorktrees,
+    reclaimWorktree,
+} from './runtime/workspace.js';
 
 let RUNTIME = null;
 let RUNTIME_HOME = null;
@@ -89,13 +96,22 @@ export function runnerFor(executor) {
                     task.task_type === 'verification' &&
                     process.env.LAEP_ENABLE_LOCAL_VERIFICATION !== '1';
                 if (implementationDisabled || verificationDisabled) return use();
-                if (!item.workspace_path)
-                    return {
-                        output: {
-                            status: 'waiting_human',
-                            summary: '当前工单缺少 LLVM 工作区配置。',
-                        },
-                    };
+                if (!item.workspace_path) {
+                    // P2（2026-12-01 设计评审）：无 workspace 不再直接等人工 ——
+                    // 自动 provision（基线同步 30min 节流；同名冲突/他人引用显式
+                    // 报错不静默复用）。provision 失败才落 waiting_human，消息带原因。
+                    try {
+                        const provisioned = await provisionLaepWorkspace(item);
+                        item = { ...item, ...provisioned };
+                    } catch (error) {
+                        return {
+                            output: {
+                                status: 'waiting_human',
+                                summary: `工作区自动创建失败：${String(error.message ?? error).slice(0, 300)}`,
+                            },
+                        };
+                    }
+                }
                 return withTaskWorkspace(loadConfig().mainCheckout, item, task, patch, use);
             },
             verifier: (input) =>
@@ -104,6 +120,32 @@ export function runnerFor(executor) {
                     : null,
         },
     );
+}
+
+// P2：工单工作区自动 provision。slug 确定性（workspaceSlug）保证幂等；新建与
+// adopt（provision 崩溃后的落账断档恢复）都经 setWorkItemWorkspace 落账。
+// 基线：refs/pipeline/upstream-main（与 legacy fix 同一纪律），缺失时报错。
+export async function provisionLaepWorkspace(item) {
+    if (item.workspace_path)
+        return {
+            workspace_path: item.workspace_path,
+            workspace_branch: item.workspace_branch ?? null,
+        };
+    const cfg = loadConfig();
+    ensureUpstreamSynced();
+    const rt = getRuntime();
+    const referenced = [];
+    for (const w of Object.values(rt.store.read().work_items ?? {})) {
+        if (w.workspace_path && w.id !== item.id) referenced.push(w.workspace_path);
+    }
+    const ws = ensureWorkspace({
+        mainCheckout: cfg.mainCheckout,
+        worktreesRoot: path.join(cfg.pipelineHome, 'worktrees'),
+        slug: workspaceSlug(item.id),
+        referencedPaths: referenced,
+    });
+    await rt.service.setWorkItemWorkspace(item.id, ws);
+    return { workspace_path: ws.path, workspace_branch: ws.branch };
 }
 
 // HTTP can inspect work and record decisions. Only a DSH tool context can
@@ -236,4 +278,54 @@ export async function tickLaepPipelineSync() {
     } finally {
         PIPELINE_SYNC_BUSY = false;
     }
+}
+
+// ---- worktree 生命周期（P2 provision 见上；P3 对账/回收见下）----------------
+
+// referenced 集 = LAEP work_items.workspace_path ∪ legacy pipeline tickets 的
+// rec.worktree。composition root 是唯一同时可见两侧 store 的地方（application
+// 层不 import pipeline 模块）。
+function referencedWorkspaceMap(rt) {
+    const map = {};
+    for (const w of Object.values(rt.store.read().work_items ?? {})) {
+        if (w.workspace_path) map[path.resolve(w.workspace_path)] = `work_item:${w.id}`;
+    }
+    try {
+        const tickets = rt.service.pipelineLoader?.()?.tickets ?? {};
+        for (const t of Object.values(tickets)) {
+            if (t.worktree) map[path.resolve(t.worktree)] = `ticket:${t.number ?? t.id}`;
+        }
+    } catch {
+        /* legacy state 不可用时 LAEP 侧照常对账 */
+    }
+    return map;
+}
+
+function worktreeAuditArgs() {
+    const cfg = loadConfig();
+    return {
+        mainCheckout: cfg.mainCheckout,
+        worktreesRoot: path.join(cfg.pipelineHome, 'worktrees'),
+        graceDays: Number(cfg.worktreeGraceDays ?? 7),
+        referencedMap: referencedWorkspaceMap(getRuntime()),
+    };
+}
+
+export async function auditLaepWorktrees() {
+    return auditWorktrees({ store: getRuntime().store, ...worktreeAuditArgs() });
+}
+
+export async function reclaimLaepWorktree(target) {
+    return reclaimWorktree({ store: getRuntime().store, ...worktreeAuditArgs(), target });
+}
+
+// tick 入口（index.js 挂 30min 定时器）：孤儿首见时间戳落账，供宽限期计算。
+// 只在有新增/翻转时写盘（workspace.js auditWorktrees 内部判定）。
+export async function tickLaepWorktreeAudit() {
+    const r = await auditLaepWorktrees();
+    return {
+        stats: r.stats,
+        orphans: r.stats.orphans + r.stats.orphan_dirty,
+        checked_at: r.checked_at,
+    };
 }

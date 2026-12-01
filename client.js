@@ -1238,6 +1238,22 @@ window.__ModuleLoader__.load({
                 copyTarget: '复制 DSH 会话入口',
                 conversationUnavailable:
                     '当前 DSH 适配器未暴露完整原始消息流；下方展示任务状态、输入输出与事件。',
+                wtNoChanges: '工作树暂无未提交变更。',
+                wtOpenHint:
+                    'Diff / 文件在 better-sidebar 侧栏打开；要求当前会话工作区位于本仓库检出（主检出或其任一 worktree）内。',
+                wtDiffBtn: 'Diff',
+                wtFileBtn: '文件',
+                wtSidebarDiff: '侧栏 Diff',
+                workspaceNote:
+                    '变更产物以 PatchSet 快照为准（refs/laep/patchsets）；工作树在每次尝试后复位基线。',
+                wtAuditTitle: '工作树对账',
+                wtStatusReferenced: '引用中',
+                wtStatusOrphan: '孤儿',
+                wtStatusOrphanDirty: '脏孤儿（需人工）',
+                wtReclaimBtn: '回收',
+                wtReclaimed: '工作树已回收',
+                wtOrphanDirtyHint: '脏树永不自动回收；请人工检查后手动清理。',
+                wtAuditEmpty: '尚未对账；点击刷新拉取。',
             },
             en: {
                 dash: 'Overview',
@@ -1300,6 +1316,23 @@ window.__ModuleLoader__.load({
                 copyTarget: 'Copy DSH session entry',
                 conversationUnavailable:
                     'The current DSH adapter does not expose the full raw message stream. Task state, input/output and available events are shown below.',
+                wtNoChanges: 'No uncommitted changes in the worktree.',
+                wtOpenHint:
+                    'Diff / File open in the better-sidebar sidebar; the active session workspace must be inside this repository checkout (main checkout or any of its worktrees).',
+                wtDiffBtn: 'Diff',
+                wtFileBtn: 'File',
+                wtSidebarDiff: 'Sidebar diff',
+                workspaceNote:
+                    'Artifacts live in PatchSet snapshots (refs/laep/patchsets); the workspace resets to baseline after each attempt.',
+                wtAuditTitle: 'Worktree audit',
+                wtStatusReferenced: 'Referenced',
+                wtStatusOrphan: 'Orphan',
+                wtStatusOrphanDirty: 'Dirty orphan (needs human)',
+                wtReclaimBtn: 'Reclaim',
+                wtReclaimed: 'Worktree reclaimed',
+                wtOrphanDirtyHint:
+                    'Dirty trees are never auto-reclaimed; inspect and clean up manually.',
+                wtAuditEmpty: 'No audit yet; click refresh to pull.',
             },
         };
 
@@ -1474,6 +1507,8 @@ window.__ModuleLoader__.load({
             const [creating, setCreating] = useState(false);
             const [busy, setBusy] = useState(null);
             const [toast, setToast] = useState('');
+            // worktree 对账（P3）：可观测性页的工作树卡片数据。
+            const [worktreeAudit, setWorktreeAudit] = useState(null);
             const { data, failures, refresh, refreshing } = useWorkspaceData(view);
             const {
                 cc,
@@ -1523,6 +1558,17 @@ window.__ModuleLoader__.load({
                 clearTimeout(toastTimer.current);
                 toastTimer.current = setTimeout(() => setToast(''), 3500);
             }, []);
+
+            const reloadWorktreeAudit = useCallback(async () => {
+                try {
+                    setWorktreeAudit(await api('worktrees/audit'));
+                } catch {
+                    /* 下次刷新/进入页面再试 */
+                }
+            }, []);
+            useEffect(() => {
+                if (view === 'logs') reloadWorktreeAudit();
+            }, [view, reloadWorktreeAudit]);
 
             const act = useCallback(
                 async (label, fn) => {
@@ -1638,6 +1684,197 @@ window.__ModuleLoader__.load({
             }
 
             // ---------------------------------------------------------------- views
+
+            // Issue worktree block（工单详情概览页）。学自 dsh-better-sidebar
+            // §changes / SidebarDiffRef：行 = porcelain 状态字母（着色）+ numstat；
+            // Diff/文件按钮经可选的 ctx.betterSidebar 服务深链进它内置的 diff tab
+            // 与编辑器 —— 服务缺失时按钮不渲染、只列清单，绝不 throw（插件是可选
+            // 依赖，符合“只用缝不打补丁”硬规则）。
+            const WT_STATUS_COLOR = {
+                M: T.warn, // modified
+                T: T.warn, // typechange
+                A: T.ok, // added
+                D: T.err, // deleted
+                R: T.violet, // renamed
+                C: T.violet, // copied
+                U: T.err, // unmerged/conflict
+                '?': T.accent, // untracked
+            };
+            const betterSidebarService = () => {
+                try {
+                    return HOST_CTX?.get?.('betterSidebar') ?? null;
+                } catch {
+                    return null; // 服务未注册（未装插件）
+                }
+            };
+            function worktreeBlock(wt) {
+                if (!wt?.dir) return null;
+                const changes = wt.changes ?? [];
+                const svc = betterSidebarService();
+                const baseName = (p) => p.slice(p.lastIndexOf('/') + 1);
+                const dirName = (p) =>
+                    p.lastIndexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+                const openDiff = (ch) =>
+                    svc?.openTab({
+                        type: 'diff',
+                        title: baseName(ch.path),
+                        diff: {
+                            kind: 'worktree',
+                            path: ch.path,
+                            staged: !!ch.staged,
+                            untracked: !!ch.untracked,
+                            worktree: wt.dir,
+                            repoRoot: wt.repo_root ?? wt.dir,
+                        },
+                    });
+                const openFile = (ch) =>
+                    svc?.openFile(undefined, wt.dir + '/' + ch.path, baseName(ch.path));
+                const miniBtn = {
+                    fontSize: FS.hint,
+                    color: T.link,
+                    background: 'none',
+                    border: `1px solid ${T.borderSoft}`,
+                    borderRadius: R.chip,
+                    padding: '1px 7px',
+                    cursor: 'pointer',
+                };
+                return h(
+                    'div',
+                    {
+                        style: {
+                            borderTop: `1px solid ${T.borderSoft}`,
+                            marginTop: 9,
+                            paddingTop: 8,
+                        },
+                    },
+                    h('div', { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, wt.dir),
+                    changes.length === 0
+                        ? h(
+                              'div',
+                              { style: { fontSize: FS.meta, color: T.fg3, marginTop: 6 } },
+                              t('wtNoChanges'),
+                          )
+                        : h(
+                              'div',
+                              { style: { marginTop: 4 } },
+                              changes.map((ch, i) => {
+                                  const cnt = [];
+                                  if (ch.additions != null)
+                                      cnt.push(
+                                          h('span', { key: 'a', style: { color: T.ok } }, `+${ch.additions}`),
+                                      );
+                                  if (ch.deletions != null)
+                                      cnt.push(
+                                          h(
+                                              'span',
+                                              { key: 'd', style: { color: T.err, marginLeft: 4 } },
+                                              `-${ch.deletions}`,
+                                          ),
+                                      );
+                                  return h(
+                                      'div',
+                                      {
+                                          key: `${ch.staged ? 's' : 'u'}:${i}:${ch.path}`,
+                                          style: {
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              gap: 8,
+                                              padding: '2px 0',
+                                              fontSize: FS.title,
+                                          },
+                                      },
+                                      h(
+                                          'span',
+                                          {
+                                              style: {
+                                                  color: WT_STATUS_COLOR[ch.status] ?? T.fg3,
+                                                  fontSize: FS.meta,
+                                                  width: 10,
+                                                  textAlign: 'center',
+                                                  flexShrink: 0,
+                                              },
+                                              title: ch.staged ? 'staged' : 'unstaged',
+                                          },
+                                          ch.status,
+                                      ),
+                                      h(
+                                          'span',
+                                          {
+                                              style: {
+                                                  flex: 1,
+                                                  overflowWrap: 'anywhere',
+                                                  minWidth: 0,
+                                              },
+                                          },
+                                          h('span', { style: { color: T.fg3 } }, dirName(ch.path)),
+                                          h('span', null, baseName(ch.path)),
+                                      ),
+                                      cnt.length > 0 &&
+                                          h(
+                                              'span',
+                                              { style: { ...mono, fontSize: FS.hint, flexShrink: 0 } },
+                                              cnt,
+                                          ),
+                                      svc &&
+                                          h(
+                                              'span',
+                                              { style: { display: 'flex', gap: 4, flexShrink: 0 } },
+                                              h(
+                                                  'button',
+                                                  { style: miniBtn, onClick: () => openDiff(ch) },
+                                                  t('wtDiffBtn'),
+                                              ),
+                                              h(
+                                                  'button',
+                                                  { style: miniBtn, onClick: () => openFile(ch) },
+                                                  t('wtFileBtn'),
+                                              ),
+                                          ),
+                                  );
+                              }),
+                          ),
+                    svc &&
+                        h(
+                            'div',
+                            { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } },
+                            t('wtOpenHint'),
+                        ),
+                );
+            }
+
+            // LAEP 工作区块（work item 详情页）：workspace_path 是 work item 的
+            // 执行工作树标记（无它不启动执行，platform/runtime.js:92）；产物以
+            // PatchSet 快照为准、工作树每次 attempt 后复位基线（git-snapshot.js），
+            // 所以这里只展示路径与分支，不变现变更清单（那是 PatchSet 的事）。
+            function workspaceBlock(wsPath, branch) {
+                if (!wsPath) return null;
+                return h(
+                    'div',
+                    {
+                        style: {
+                            borderTop: `1px solid ${T.borderSoft}`,
+                            marginTop: 9,
+                            paddingTop: 8,
+                        },
+                    },
+                    h(
+                        'div',
+                        { style: { ...mono, fontSize: FS.hint, color: T.fg3 } },
+                        wsPath,
+                    ),
+                    branch &&
+                        h(
+                            'div',
+                            { style: { ...mono, fontSize: FS.hint, color: T.fg2, marginTop: 3 } },
+                            branch,
+                        ),
+                    h(
+                        'div',
+                        { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } },
+                        t('workspaceNote'),
+                    ),
+                );
+            }
 
             function overviewView() {
                 // Waiting runs are already shown with their review controls above.
@@ -2747,9 +2984,10 @@ window.__ModuleLoader__.load({
                                         'div',
                                         { style: { ...small, marginTop: 6 } },
                                         pipelineIssueDetail.worktree?.branch
-                                            ? `分支 ${pipelineIssueDetail.worktree.branch} · ${pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`
+                                            ? `分支 ${pipelineIssueDetail.worktree.branch} · ${pipelineIssueDetail.worktree.changes?.length ?? pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`
                                             : 'Pipeline 工单阶段与产物已同步到此详情。',
                                     ),
+                                    worktreeBlock(pipelineIssueDetail.worktree),
                                 )
                               : h(
                                     Card,
@@ -2926,8 +3164,15 @@ window.__ModuleLoader__.load({
                             title: '代码变更与质量证据',
                             extra: h('span', { style: small }, `${patches.length} 个 PatchSet`),
                         },
+                        // 工作区块（P1）：work item 的执行工作树标记。legacy 路径
+                        // 的变更清单在 worktreeBlock（Pipeline 卡），LAEP 路径产物
+                        // 在 PatchSet —— 这里只标 workspace + 分支。
+                        w.workspace_path && workspaceBlock(w.workspace_path, patches.at(-1)?.branch),
                         patches.length
-                            ? patches.slice().reverse().map(patchCard)
+                            ? patches
+                                  .slice()
+                                  .reverse()
+                                  .map((p) => patchCard(p, w.workspace_path))
                             : h(EmptyState, null, t('noChanges')),
                     ),
                     history: h(
@@ -3236,7 +3481,7 @@ window.__ModuleLoader__.load({
                 popup.focus();
             }
 
-            function patchCard(p) {
+            function patchCard(p, ws) {
                 const small = { fontSize: 11, color: T.fg3 };
                 const open = !!expanded[p.id];
                 const d = patchDetails[p.id];
@@ -3244,6 +3489,8 @@ window.__ModuleLoader__.load({
                 const reviews = d?.reviews ?? [];
                 const checks = d?.quality_checks ?? [];
                 const approvals = d?.approvals ?? [];
+                const headSha = p.head_commit_sha ?? d?.head_commit_sha ?? null;
+                const changedFiles = d?.changed_files ?? p.changed_files ?? [];
                 const findings = reviews.flatMap((r) =>
                     (r.findings ?? []).map((f) => ({
                         ...f,
@@ -3324,8 +3571,13 @@ window.__ModuleLoader__.load({
                                         },
                                     },
                                     h('b', { style: { fontSize: FS.meta } }, '变更文件'),
-                                    (p.changed_files ?? []).map((file, i) =>
-                                        h(
+                                    (changedFiles).map((file, i) => {
+                                        const fp =
+                                            typeof file === 'string'
+                                                ? file
+                                                : (file.path ?? file.new_path ?? file.old_path ?? '');
+                                        const cut = fp.lastIndexOf('/');
+                                        return h(
                                             'div',
                                             {
                                                 key: i,
@@ -3337,11 +3589,23 @@ window.__ModuleLoader__.load({
                                                     color: T.fg2,
                                                 },
                                             },
-                                            typeof file === 'string'
-                                                ? file
-                                                : `${file.status ?? 'M'}  ${file.old_path ?? file.path ?? file.new_path ?? JSON.stringify(file)}`,
-                                        ),
-                                    ),
+                                            typeof file === 'string' || fp
+                                                ? [
+                                                      cut >= 0 &&
+                                                          h(
+                                                              'span',
+                                                              { key: 'd', style: { color: T.fg3 } },
+                                                              fp.slice(0, cut + 1),
+                                                          ),
+                                                      h(
+                                                          'span',
+                                                          { key: 'b', style: { color: T.fg } },
+                                                          cut >= 0 ? fp.slice(cut + 1) : fp,
+                                                      ),
+                                                  ]
+                                                : `${file.status ?? 'M'}  ${file.old_path ?? JSON.stringify(file)}`,
+                                        );
+                                    }),
                                 ),
                             gate
                                 ? h(
@@ -3752,6 +4016,36 @@ window.__ModuleLoader__.load({
                                     },
                                     '查看 Diff',
                                 ),
+                                ws &&
+                                    headSha &&
+                                    betterSidebarService() &&
+                                    h(
+                                        PrimButton,
+                                        {
+                                            disabled: busy != null,
+                                            title: t('wtOpenHint'),
+                                            onClick: (e) => {
+                                                e.stopPropagation();
+                                                // 快照提交是主检出仓库里的真 commit
+                                                // （commit-tree 产物，parent = patchset base），
+                                                // better-sidebar 的 commit diff 正好渲染
+                                                // 「该提交相对父提交的完整 patch」= PatchSet diff。
+                                                betterSidebarService()?.openTab({
+                                                    type: 'diff',
+                                                    title: `PatchSet #${p.sequence}`,
+                                                    diff: {
+                                                        kind: 'commit',
+                                                        hash: headSha.slice(0, 8),
+                                                        hashFull: headSha,
+                                                        subject: `PatchSet #${p.sequence}`,
+                                                        worktree: ws,
+                                                        repoRoot: ws,
+                                                    },
+                                                });
+                                            },
+                                        },
+                                        t('wtSidebarDiff'),
+                                    ),
                             ),
                             findings.length > 0 &&
                                 h(
@@ -5379,6 +5673,139 @@ window.__ModuleLoader__.load({
                     ),
                 );
             }
+            // worktree 对账卡（P3，可观测性页）：孤儿检测 + 宽限期 + 手动回收。
+            // 回收走服务端三重护栏（referenced/dirty/grace，platform/runtime/
+            // workspace.js），拒绝会带 reason —— 原样展示，不猜。
+            function worktreeAuditCard() {
+                const audit = worktreeAudit;
+                const stats = audit?.stats;
+                const statusView = (e) => {
+                    if (e.status === 'referenced')
+                        return [
+                            t('wtStatusReferenced'),
+                            T.ok,
+                            e.referenced_by ?? '',
+                        ];
+                    if (e.status === 'orphan_dirty')
+                        return [t('wtStatusOrphanDirty'), T.err, t('wtOrphanDirtyHint')];
+                    const left = e.grace_remaining_days;
+                    return [
+                        t('wtStatusOrphan'),
+                        T.warn,
+                        left != null && left > 0
+                            ? lang === 'zh'
+                                ? `${left} 天后可回收`
+                                : `reclaimable in ${left}d`
+                            : '',
+                    ];
+                };
+                return h(
+                    Card,
+                    {
+                        title: [
+                            t('wtAuditTitle'),
+                            stats ? ` (${stats.total})` : '',
+                        ],
+                        extra: h(
+                            PrimButton,
+                            {
+                                disabled: busy != null,
+                                onClick: () => reloadWorktreeAudit(),
+                            },
+                            '刷新',
+                        ),
+                    },
+                    stats &&
+                        h(
+                            'div',
+                            { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } },
+                            lang === 'zh'
+                                ? `共 ${stats.total} · 引用中 ${stats.referenced} · 孤儿 ${stats.orphans} · 脏孤儿 ${stats.orphan_dirty} · 可回收 ${stats.reclaimable} · 宽限期 ${stats.grace_days} 天`
+                                : `total ${stats.total} · referenced ${stats.referenced} · orphans ${stats.orphans} · dirty ${stats.orphan_dirty} · reclaimable ${stats.reclaimable} · grace ${stats.grace_days}d`,
+                        ),
+                    !audit
+                        ? h(EmptyState, null, t('wtAuditEmpty'))
+                        : audit.entries.length === 0
+                          ? h(EmptyState, null, '—')
+                          : audit.entries.map((e) => {
+                                const [label, color, note] = statusView(e);
+                                return h(
+                                    'div',
+                                    {
+                                        key: e.path,
+                                        style: {
+                                            borderTop: `1px solid ${T.borderSoft}`,
+                                            padding: PAD.rowSub,
+                                        },
+                                    },
+                                    h(
+                                        'div',
+                                        {
+                                            style: {
+                                                display: 'flex',
+                                                gap: 8,
+                                                alignItems: 'center',
+                                                flexWrap: 'wrap',
+                                            },
+                                        },
+                                        h(
+                                            'span',
+                                            {
+                                                style: {
+                                                    ...mono,
+                                                    fontSize: 10,
+                                                    color: T.fg2,
+                                                    flex: 1,
+                                                    minWidth: 0,
+                                                    overflowWrap: 'anywhere',
+                                                },
+                                            },
+                                            e.path,
+                                        ),
+                                        h(
+                                            'span',
+                                            { style: { fontSize: FS.meta, color, fontWeight: 600 } },
+                                            label,
+                                        ),
+                                        e.status === 'orphan' &&
+                                            e.reclaimable &&
+                                            h(
+                                                PrimButton,
+                                                {
+                                                    disabled: busy != null,
+                                                    onClick: () =>
+                                                        act('wt:reclaim:' + e.path, async () => {
+                                                            const out = await api(
+                                                                'worktrees/reclaim',
+                                                                { method: 'POST', body: { path: e.path } },
+                                                            );
+                                                            await reloadWorktreeAudit();
+                                                            return {
+                                                                summary: out.ok
+                                                                    ? t('wtReclaimed')
+                                                                    : `${t('wtReclaimBtn')} → ${out.reason}`,
+                                                            };
+                                                        }),
+                                                },
+                                                t('wtReclaimBtn'),
+                                            ),
+                                    ),
+                                    h(
+                                        'div',
+                                        { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } },
+                                        [
+                                            e.branch ? e.branch : null,
+                                            note || null,
+                                            e.referenced_by || null,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · '),
+                                    ),
+                                );
+                            }),
+                );
+            }
+
             function logsView() {
                 const events = eventRows.map((e) =>
                     h(
@@ -5564,6 +5991,7 @@ window.__ModuleLoader__.load({
                             { title: ['Outbox', outbox.length ? ` (${outbox.length})` : ''] },
                             outbox.length ? outbox : h(EmptyState, null, 'Outbox 队列为空。'),
                         ),
+                        worktreeAuditCard(),
                     ),
                 );
             }

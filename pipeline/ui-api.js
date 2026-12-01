@@ -28,7 +28,7 @@ import {
     generateSecret,
     maskSecret,
 } from './webhook.js';
-import { diffStat } from './git.js';
+import { diffStat, changeList } from './git.js';
 import { pollUpstreamIssues } from './tools.js';
 import { planNext } from './plan.js';
 import { listPromptRoles, readPromptSource } from './prompts.js';
@@ -409,13 +409,21 @@ function issueDetail(number) {
         dir: rec.worktree ?? null,
         branch: rec.branch ?? null,
         diff_stat: null,
-        changed_files: [],
+        changed_files: 0,
+        // Structured rows for the detail-page worktree block (path × side, with
+        // porcelain status + numstat) — the diff deep-link seeds per row.
+        changes: [],
+        // repo_root: better-sidebar 的 SidebarDiffRef 用它把仓库相对路径落到
+        // 磁盘；linked worktree 本身就是 repo root，指向 worktree 自身最准确。
+        repo_root: null,
     };
     if (rec.worktree && existsSync(rec.worktree)) {
         try {
             const stat = diffStat(rec.worktree);
             worktree.diff_stat = stat || null;
             worktree.changed_files = stat ? stat.trimEnd().split('\n').length : 0;
+            worktree.changes = changeList(rec.worktree);
+            worktree.repo_root = rec.worktree;
         } catch {
             /* worktree broken; keep nulls */
         }
