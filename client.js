@@ -1237,6 +1237,9 @@ window.__ModuleLoader__.load({
                     'Diff / 文件在 better-sidebar 侧栏打开；要求当前会话工作区位于本仓库检出（主检出或其任一 worktree）内。',
                 wtDiffBtn: 'Diff',
                 wtFileBtn: '文件',
+                wtSidebarDiff: '侧栏 Diff',
+                workspaceNote:
+                    '变更产物以 PatchSet 快照为准（refs/laep/patchsets）；工作树在每次尝试后复位基线。',
             },
             en: {
                 dash: 'Overview',
@@ -1304,6 +1307,9 @@ window.__ModuleLoader__.load({
                     'Diff / File open in the better-sidebar sidebar; the active session workspace must be inside this repository checkout (main checkout or any of its worktrees).',
                 wtDiffBtn: 'Diff',
                 wtFileBtn: 'File',
+                wtSidebarDiff: 'Sidebar diff',
+                workspaceNote:
+                    'Artifacts live in PatchSet snapshots (refs/laep/patchsets); the workspace resets to baseline after each attempt.',
             },
         };
 
@@ -1792,6 +1798,40 @@ window.__ModuleLoader__.load({
                             { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } },
                             t('wtOpenHint'),
                         ),
+                );
+            }
+
+            // LAEP 工作区块（work item 详情页）：workspace_path 是 work item 的
+            // 执行工作树标记（无它不启动执行，platform/runtime.js:92）；产物以
+            // PatchSet 快照为准、工作树每次 attempt 后复位基线（git-snapshot.js），
+            // 所以这里只展示路径与分支，不变现变更清单（那是 PatchSet 的事）。
+            function workspaceBlock(wsPath, branch) {
+                if (!wsPath) return null;
+                return h(
+                    'div',
+                    {
+                        style: {
+                            borderTop: `1px solid ${T.borderSoft}`,
+                            marginTop: 9,
+                            paddingTop: 8,
+                        },
+                    },
+                    h(
+                        'div',
+                        { style: { ...mono, fontSize: FS.hint, color: T.fg3 } },
+                        wsPath,
+                    ),
+                    branch &&
+                        h(
+                            'div',
+                            { style: { ...mono, fontSize: FS.hint, color: T.fg2, marginTop: 3 } },
+                            branch,
+                        ),
+                    h(
+                        'div',
+                        { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } },
+                        t('workspaceNote'),
+                    ),
                 );
             }
 
@@ -2960,8 +3000,15 @@ window.__ModuleLoader__.load({
                             title: '代码变更与质量证据',
                             extra: h('span', { style: small }, `${patches.length} 个 PatchSet`),
                         },
+                        // 工作区块（P1）：work item 的执行工作树标记。legacy 路径
+                        // 的变更清单在 worktreeBlock（Pipeline 卡），LAEP 路径产物
+                        // 在 PatchSet —— 这里只标 workspace + 分支。
+                        w.workspace_path && workspaceBlock(w.workspace_path, patches.at(-1)?.branch),
                         patches.length
-                            ? patches.slice().reverse().map(patchCard)
+                            ? patches
+                                  .slice()
+                                  .reverse()
+                                  .map((p) => patchCard(p, w.workspace_path))
                             : h(EmptyState, null, t('noChanges')),
                     ),
                     history: h(
@@ -3262,7 +3309,7 @@ window.__ModuleLoader__.load({
                 popup.focus();
             }
 
-            function patchCard(p) {
+            function patchCard(p, ws) {
                 const small = { fontSize: 11, color: T.fg3 };
                 const open = !!expanded[p.id];
                 const d = patchDetails[p.id];
@@ -3270,6 +3317,8 @@ window.__ModuleLoader__.load({
                 const reviews = d?.reviews ?? [];
                 const checks = d?.quality_checks ?? [];
                 const approvals = d?.approvals ?? [];
+                const headSha = p.head_commit_sha ?? d?.head_commit_sha ?? null;
+                const changedFiles = d?.changed_files ?? p.changed_files ?? [];
                 const findings = reviews.flatMap((r) =>
                     (r.findings ?? []).map((f) => ({
                         ...f,
@@ -3350,8 +3399,13 @@ window.__ModuleLoader__.load({
                                         },
                                     },
                                     h('b', { style: { fontSize: FS.meta } }, '变更文件'),
-                                    (p.changed_files ?? []).map((file, i) =>
-                                        h(
+                                    (changedFiles).map((file, i) => {
+                                        const fp =
+                                            typeof file === 'string'
+                                                ? file
+                                                : (file.path ?? file.new_path ?? file.old_path ?? '');
+                                        const cut = fp.lastIndexOf('/');
+                                        return h(
                                             'div',
                                             {
                                                 key: i,
@@ -3363,11 +3417,23 @@ window.__ModuleLoader__.load({
                                                     color: T.fg2,
                                                 },
                                             },
-                                            typeof file === 'string'
-                                                ? file
-                                                : `${file.status ?? 'M'}  ${file.old_path ?? file.path ?? file.new_path ?? JSON.stringify(file)}`,
-                                        ),
-                                    ),
+                                            typeof file === 'string' || fp
+                                                ? [
+                                                      cut >= 0 &&
+                                                          h(
+                                                              'span',
+                                                              { key: 'd', style: { color: T.fg3 } },
+                                                              fp.slice(0, cut + 1),
+                                                          ),
+                                                      h(
+                                                          'span',
+                                                          { key: 'b', style: { color: T.fg } },
+                                                          cut >= 0 ? fp.slice(cut + 1) : fp,
+                                                      ),
+                                                  ]
+                                                : `${file.status ?? 'M'}  ${file.old_path ?? JSON.stringify(file)}`,
+                                        );
+                                    }),
                                 ),
                             gate
                                 ? h(
@@ -3778,6 +3844,36 @@ window.__ModuleLoader__.load({
                                     },
                                     '查看 Diff',
                                 ),
+                                ws &&
+                                    headSha &&
+                                    betterSidebarService() &&
+                                    h(
+                                        PrimButton,
+                                        {
+                                            disabled: busy != null,
+                                            title: t('wtOpenHint'),
+                                            onClick: (e) => {
+                                                e.stopPropagation();
+                                                // 快照提交是主检出仓库里的真 commit
+                                                // （commit-tree 产物，parent = patchset base），
+                                                // better-sidebar 的 commit diff 正好渲染
+                                                // 「该提交相对父提交的完整 patch」= PatchSet diff。
+                                                betterSidebarService()?.openTab({
+                                                    type: 'diff',
+                                                    title: `PatchSet #${p.sequence}`,
+                                                    diff: {
+                                                        kind: 'commit',
+                                                        hash: headSha.slice(0, 8),
+                                                        hashFull: headSha,
+                                                        subject: `PatchSet #${p.sequence}`,
+                                                        worktree: ws,
+                                                        repoRoot: ws,
+                                                    },
+                                                });
+                                            },
+                                        },
+                                        t('wtSidebarDiff'),
+                                    ),
                             ),
                             findings.length > 0 &&
                                 h(
