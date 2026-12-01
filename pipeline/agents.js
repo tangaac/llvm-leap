@@ -24,9 +24,9 @@ import {
     renderTimeline,
     attachSessionCapture,
 } from './transcript.js';
-import { archiveSessionEvidence, redactSessionText, validSessionKey } from './session-evidence.js';
+import { archiveSessionEvidence, redactSessionText, sessionUsage, validSessionKey } from './session-evidence.js';
 
-function resolveRuntime(exec) {
+function resolveRuntime(exec, requiredProvider) {
     const parent = exec?.agent;
     const runtime = parent?.ctx?.get?.('subagents');
     if (!runtime || typeof runtime.startActivation !== 'function') {
@@ -35,7 +35,7 @@ function resolveRuntime(exec) {
         );
     }
     const names = typeof runtime.list === 'function' ? runtime.list() : [];
-    const name = ['spawn', 'fork'].find((n) => names.includes(n)) ?? names[0];
+    const name = requiredProvider ?? (['spawn', 'fork'].find((n) => names.includes(n)) ?? names[0]);
     if (!name || !runtime.getProvider(name)) {
         throw new Error(`no subagent provider registered (registered: ${names.join(', ')})`);
     }
@@ -168,8 +168,9 @@ export async function runAgent({
     modelRoute,
     recovery,
     promptSource,
+    roleSession,
 }) {
-    const { runtime, name, parent } = resolveRuntime(exec);
+    const { runtime, name, parent } = resolveRuntime(exec, roleSession && 'spawn');
     // L10 (design-v3 step 3): the pipeline's recovery note reaches the agent prompt
     // itself (before tick.js it only reached the tick session's narration).
     const fullPrompt = recovery
@@ -180,6 +181,7 @@ export async function runAgent({
         parent,
         ...(cwd ? { cwd } : {}),
         ...(schema ? { outputSchema: schema } : {}),
+        ...(roleSession ? { agentPreset: roleSession.preset } : {}),
     };
     let note;
     const route = parseModelRoute(modelRoute);
@@ -198,19 +200,26 @@ export async function runAgent({
     // (scope filtering), so attach to the parent agent's scope as well. The
     // sequence-number dedupe in transcript.js makes the overlap harmless.
     const detachCapture = attachSessionCapture(parent?.ctx);
+    const binding = roleSession?.bind(sessionId);
+    const signal = roleSession
+        ? AbortSignal.any([exec.signal, AbortSignal.timeout(55 * 60 * 1000)])
+        : exec.signal;
     let activation;
     let actualSessionId = sessionId;
+    let observedModel = null;
+    let usage;
     try {
         try {
             activation = await runtime.startActivation({
                 provider: name,
                 label,
-                request,
-                signal: exec.signal,
+                ...(binding ? request : { request }),
+                signal,
                 delivery: 'caller',
                 childId: sessionId,
             });
         } catch (err) {
+            if (binding) throw err;
             // A backend that rejects our reserved id must not break the pipeline:
             // retry once without it (the transcript is then unavailable for this run).
             note = `自定义会话 id 被拒绝（${String(err.message ?? err).slice(0, 120)}）；本次不采集对话轨迹`;
@@ -218,14 +227,34 @@ export async function runAgent({
                 provider: name,
                 label,
                 request,
-                signal: exec.signal,
+                signal,
                 delivery: 'caller',
             });
         }
         actualSessionId = String(activation?.childId ?? sessionId);
+        if (binding && (actualSessionId !== sessionId || !binding.configured())) {
+            await activation.dispose();
+            throw new Error('DSH did not bind the requested LAEP role session.');
+        }
         result = await activation.result;
         ok = result.stopReason === 'completed' && result.structured !== undefined;
         const transcript = await collectTranscript(issueNumber, actualSessionId);
+        if (binding) {
+            const events = readTranscript(issueNumber, actualSessionId);
+            const messages = events.filter((event) => event.type === 'assistant/message');
+            const response = messages.at(-1)?.data;
+            const model = response?.stream?.findLast(({ chunk }) => chunk?.type === 'finish')
+                ?.chunk.replayState?.response?.model;
+            if (typeof model === 'string') {
+                const request = events.findLast((event) => event.type === 'request/context'
+                    && event.seq < messages.at(-1).seq)?.data;
+                observedModel = { model, provider: request?.provider ?? null, source: 'dsh_provider_response' };
+            }
+            const rows = messages.map(({ data }) => sessionUsage(data?.usage));
+            usage = Object.fromEntries(['input_tokens', 'output_tokens', 'cost_usd']
+                .filter((key) => rows.length && rows.every((row) => Number.isFinite(row?.[key])))
+                .map((key) => [key, rows.reduce((sum, row) => sum + row[key], 0)]));
+        }
         archiveSession({
             issueNumber,
             role,
@@ -263,11 +292,13 @@ export async function runAgent({
             round,
             provider: name,
             model_route: modelRoute || null,
+            ...(binding ? { observed_model: observedModel } : {}),
             started_at: new Date(started).toISOString(),
             duration_ms: Date.now() - started,
             prompt: { ...promptSource, text: fullPrompt },
-            usage: result?.usage,
+            usage: binding ? usage : result?.usage,
         });
+        binding?.release();
         detachCapture();
     }
     if (!ok) {
@@ -276,10 +307,18 @@ export async function runAgent({
             stopReason: result.stopReason,
             diagnostic: result.diagnostic,
             output: result.output,
+            observedModel,
+            usage: sessionUsage(usage),
             sessionId: actualSessionId,
         };
     }
-    return { ok: true, structured: result.structured, sessionId: actualSessionId };
+    return {
+        ok: true,
+        structured: result.structured,
+        sessionId: actualSessionId,
+        observedModel,
+        usage: sessionUsage(usage),
+    };
 }
 
 // --- Role model routes from config (empty value = inherit parent) ------------

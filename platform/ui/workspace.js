@@ -355,6 +355,7 @@ function runSteps(run, locale) {
     const titles = new Map(tasks.map((task) => [task.id, task.title]));
     return `<section class="run-steps">
     <header class="record"><div><strong>${esc(run.workflow_id)}@v${esc(run.workflow_version)}</strong>${metadata(run.id)}</div>${badge(run.status, t)}</header>
+    ${run.execution_contract ? rawData(run.execution_contract, t('publishedContract')) : ''}
     ${dependencyGraph(tasks, t)}
     <ol class="steps" aria-label="${esc(t('taskTimeline'))}">${tasks
         .map(

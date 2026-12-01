@@ -204,6 +204,12 @@ export class PlatformService {
             return w;
         });
     }
+    executionRelease(run) {
+        const release = this.registry.release(run.workflow_id, run.workflow_version);
+        assert((release?.digest ?? null) === (run.execution_contract?.digest ?? null),
+            'the pinned execution contract is unavailable; restore its Git release', 'CONFLICT');
+        return release;
+    }
     async startRun(workItemId, workflowId, version = 1, opts = {}, { scheduled = false } = {}) {
         return this.store.transaction((s) => {
             if (opts.idempotency_key && s.idempotency[opts.idempotency_key]) {
@@ -223,6 +229,15 @@ export class PlatformService {
             );
             const d = this.registry.get(workflowId, version);
             const r = makeRun(w, d, opts);
+            const release = this.registry.release(d.id, d.version);
+            if (release) r.execution_contract = { digest: release.digest, manifest: release.manifest };
+            if (opts.parent_run_id) {
+                const parent = s.workflow_runs[opts.parent_run_id];
+                assert(parent && parent.workflow_id === d.id && parent.workflow_version === d.version
+                    && parent.work_item_id === w.id
+                    && parent.execution_contract?.digest === r.execution_contract?.digest,
+                    'retry must reuse the original execution contract', 'CONFLICT');
+            }
             if (scheduled) r.scheduled_dispatch = true;
             s.workflow_runs[r.id] = r;
             if (opts.idempotency_key) s.idempotency[opts.idempotency_key] = r.id;
@@ -303,6 +318,7 @@ export class PlatformService {
                 ['paused', 'cancelled', 'succeeded', 'failed', 'waiting_human'].includes(run.status)
             )
                 return null;
+            const release = this.executionRelease(run);
             const tasks = allTasks.filter((t) => t.run_id === runId);
             const active = tasks.find((t) => t.status === 'running');
             if (active) {
@@ -354,7 +370,23 @@ export class PlatformService {
                     patchset_id: patch?.id ?? null,
                 },
             });
-            return { ...task, patchset: patch };
+            const artifacts = {};
+            for (const key of release?.roles[task.task_type]?.inputs ?? []) {
+                if (key === 'implementation_plan') {
+                    artifacts[key] = dependencies.find((dep) => dep.task_type === 'triage'
+                        && dep.status === 'succeeded')?.output?.implementation_plan;
+                } else if (key === 'patchset' && patch) {
+                    const { id, base_commit_sha, head_commit_sha, diff_sha256, diff } = patch;
+                    artifacts[key] = { id, base_commit_sha, head_commit_sha, diff_sha256, diff };
+                } else if (key === 'verification' && patch) {
+                    const verify = dependencies.find((dep) => dep.task_type === 'verification');
+                    artifacts[key] = Object.values(state.quality_checks ?? {}).find((check) =>
+                        check.patchset_id === patch.id && check.patch_sha256 === patch.diff_sha256
+                        && check.head_commit_sha === patch.head_commit_sha && check.status === 'passed'
+                        && verify?.status === 'succeeded' && check.task_id === verify.id);
+                }
+            }
+            return { ...task, patchset: patch, artifacts, execution_contract_sha256: release?.digest };
         });
     }
     async transitionTask(taskId, to, result = {}) {
@@ -414,6 +446,11 @@ export class PlatformService {
                     'unexpected review result',
                 );
             if (to === 'succeeded' && run.workflow_id === 'llvm.issue-fix') {
+                const release = this.executionRelease(run);
+                if (release && task.task_type === 'triage') {
+                    assert(release.contract.validPlan(release.schemas.triage.properties.implementation_plan,
+                        result.output?.implementation_plan), 'triage requires a valid implementation plan');
+                }
                 if (task.task_type === 'implementation')
                     assert(snapshot, 'implementation requires a PatchSet');
                 if (task.task_type === 'verification')
@@ -777,6 +814,7 @@ export class PlatformService {
         assert(r, 'run not found', 'NOT_FOUND');
         const tasks = Object.values(s.tasks).filter((t) => t.run_id === id);
         const definition = this.registry.get(r.workflow_id, r.workflow_version);
+        this.executionRelease(r);
         const events = (s.events ?? [])
             .filter((e) => e.aggregate_id === id || tasks.some((t) => t.id === e.aggregate_id))
             .sort((a, b) => String(a.occurred_at).localeCompare(String(b.occurred_at)));

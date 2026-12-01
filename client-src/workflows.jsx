@@ -2,7 +2,7 @@ import React from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { T, PAD, R, FS, mono, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { PrimButton, Card, EmptyState } from './components.jsx';
+import { PrimButton, Card, EmptyState, Evidence } from './components.jsx';
 import { useHost } from './host.jsx';
 
 import { AgentCatalog } from './agent-catalog.jsx';
@@ -66,19 +66,25 @@ function Workflows() {
                     {text(w.id + '@v' + w.version)}
                 </span>
                 <span style={{ flex: 1 }} />
-                <PrimButton
+                {!w.published_contract && <PrimButton
                     onClick={() => {
                         setWorkflowJson(JSON.stringify({ ...w, version: w.version + 1 }, null, 2));
                         setWorkflowEditorOpen(true);
                     }}
                 >
                     创建下一版本
-                </PrimButton>
+                </PrimButton>}
             </div>
             <div style={{ fontSize: 11, color: T.fg2, marginTop: 4 }}>{text(w.description)}</div>
             <div style={{ fontSize: 10, color: T.fg3, marginTop: 4 }}>
                 {text((w.tasks ?? []).map((t) => t.title || t.id).join(' → '))}
             </div>
+            {w.published_contract && (
+                <Evidence
+                    label={lang === 'zh' ? 'Git 发布的执行契约' : 'Git-published execution contract'}
+                    value={w.published_contract}
+                />
+            )}
         </div>
     ));
     const definitions = (

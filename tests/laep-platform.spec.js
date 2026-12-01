@@ -22,7 +22,10 @@ before(() => {
 test('workflow registry loads versioned issue-fix and review DAGs', () => {
     assert.ok(registry.get('llvm.issue-fix', 1));
     assert.ok(registry.get('llvm.patch-review', 1));
-    assert.equal(registry.list().length, 2);
+    const pilot = registry.get('llvm.issue-fix', 2);
+    assert.equal(pilot.tasks.length, 5);
+    assert.throws(() => registry.register({ ...pilot, name: 'overwrite' }), { code: 'CONFLICT' });
+    assert.throws(() => registry.register({ ...pilot, version: 3 }), /through Git/);
 });
 test('workflow definition rejects cycles and missing dependencies', () => {
     assert.throws(

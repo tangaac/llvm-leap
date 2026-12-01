@@ -2,6 +2,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import { definePipelineTools, pollUpstreamIssues } from './pipeline/tools.js';
 import { dispatch as uiDispatch } from './pipeline/ui-api.js';
 import { installTranscriptCapture } from './pipeline/transcript.js';
+import { installRolePolicies } from './platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
+import { WorkflowRegistry } from './platform/workflows/registry.js';
 import { defineLaepTools } from './platform/dsh-tools.js';
 import { laepDispatch } from './platform/web-api.js';
 import {
@@ -24,6 +26,7 @@ export function apply(ctx) {
     // tool calls, tool results) while they run — the child session is disposed
     // when the activation settles, so a later read would find nothing.
     installTranscriptCapture(ctx);
+    installRolePolicies(ctx, new WorkflowRegistry().release('llvm.issue-fix', 2).roles);
     // Single-issue tool of the previous generation: it drove the broken workflow
     // engine. Keep the name
     // registered so old prompts fail loudly instead of mysteriously.

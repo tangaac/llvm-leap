@@ -46,7 +46,9 @@ test('web-api: GET command-center / workflows / roles', async () => {
     assert.equal(res.payload.counts.work_items, 0);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/workflows'), res);
-    assert.equal(res.payload.length, 2);
+    assert.ok(res.payload.some((row) => row.id === 'llvm.issue-fix' && row.version === 1));
+    const pilot = res.payload.find((row) => row.id === 'llvm.issue-fix' && row.version === 2);
+    assert.match(pilot.published_contract.digest, /^[a-f0-9]{64}$/);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/roles'), res);
     assert.ok(Array.isArray(res.payload) && res.payload.length >= 10);

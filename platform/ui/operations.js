@@ -32,7 +32,12 @@ function sessionDetail(detail, { t, date }, selectedId) {
         : task?.session_id === id
           ? (task.output ?? task.error)
           : null;
+    const evidence = output?.execution_evidence;
+    const observed = evidence?.observed_model;
     const body =
+        (evidence ? metadata(t('observedModel'), observed
+            ? [observed.provider, observed.model].filter(Boolean).join('/')
+            : t('uncollected'), evidence.preset) : '') +
         metadata(t('duration'), duration(metrics?.duration_ms ?? attempt?.duration_ms, t), attempt?.status ? `${t('outcome')}: ${t(attempt.status)}` : '') +
         `<details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('sessionId')}: ${id}`, `${t('task')}: ${task?.id ?? '—'}`, `${t('run')}: ${detail.meta?.run_id ?? '—'}`)}</details>` +
         metadata(
@@ -254,6 +259,7 @@ export async function agents({ api, locale }) {
       <div><strong>${esc(workflow.name)}</strong>
         ${metadata(workflow.id + '@v' + workflow.version)}
         <p>${esc(workflow.description)}</p>
+        ${workflow.published_contract ? rawData(workflow.published_contract, t('publishedContract')) : ''}
         <ol class="task-summary">${(workflow.tasks ?? [])
             .map(
                 (task) =>

@@ -1,0 +1,26 @@
+{
+    "triage": {
+        "role": "llvm_tech_lead",
+        "preset": "laep-issue-fix-v2-triage",
+        "policy": "read-only",
+        "tools": ["laep_list_source", "laep_read_source"],
+        "prompt": ["triage-role.md", "triage-task.md"],
+        "inputs": []
+    },
+    "implementation": {
+        "role": "loongarch_backend_engineer",
+        "preset": "laep-issue-fix-v2-implementation",
+        "policy": "workspace-write-no-push",
+        "tools": ["laep_list_source", "laep_read_source", "laep_write_source"],
+        "prompt": ["implement-role.md", "implement-task.md"],
+        "inputs": ["implementation_plan"]
+    },
+    "independent_review": {
+        "role": "independent_reviewer",
+        "preset": "laep-issue-fix-v2-review",
+        "policy": "read-only",
+        "tools": ["laep_list_source", "laep_read_source"],
+        "prompt": ["review-role.md", "review-task.md"],
+        "inputs": ["patchset", "verification"]
+    }
+}

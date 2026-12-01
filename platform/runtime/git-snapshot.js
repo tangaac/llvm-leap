@@ -113,6 +113,8 @@ export async function withTaskWorkspace(mainCheckout, workItem, task, patch, use
     const { workspace, branch } = validateWorktree(workItem.workspace_path, mainCheckout);
     const implementation = task.task_type === 'implementation';
     if (implementation && git(['status', '--porcelain'], workspace)) {
+        if (task.execution_contract_sha256)
+            throw new Error('The source worktree must be clean before creating an implementation attempt.');
         // AI-dedicated worktree (ai/ branch, owned by the pipeline): a crashed
         // attempt or a read-only role regression may leave residue. Reset to the
         // committed baseline instead of failing the attempt — every landed attempt

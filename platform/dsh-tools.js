@@ -28,7 +28,7 @@ export function defineLaepTools() {
                 },
                 dedupe_key: { type: 'string' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 const input = { ...args };
@@ -52,7 +52,7 @@ export function defineLaepTools() {
                 workflow_id: { type: 'string', required: true },
                 workflow_version: { type: 'number' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 return out(
@@ -69,7 +69,7 @@ export function defineLaepTools() {
             description:
                 'Advance one ready task in an LAEP workflow using DeepSeek Harness subagents. Human checkpoints and implementation without an isolated workspace stop safely.',
             parameters: { run_id: { type: 'string', required: true } },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args, exec) {
                 const runner = runnerFor(dshExecutor(exec));
                 return out(await runner.advance(args.run_id));
@@ -80,7 +80,7 @@ export function defineLaepTools() {
             description:
                 'Advance one queued Workflow schedule task inside DSH. Respects automatic AI fix and runs in a single scheduled execution slot. Does not open merge requests.',
             parameters: {},
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(_args, exec) {
                 return out(await runnerFor(dshExecutor(exec)).advanceNextScheduled());
             },
@@ -90,7 +90,7 @@ export function defineLaepTools() {
             description:
                 'Read LAEP engineering command center: work items, workflow runs, task state, events and outbox.',
             parameters: {},
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute() {
                 const { service } = getRuntime();
                 return out(await service.commandCenter());
@@ -109,7 +109,7 @@ export function defineLaepTools() {
                 branch: { type: 'string' },
                 changed_files_json: { type: 'string', description: 'JSON array of changed paths' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 const input = { ...args };
@@ -140,7 +140,7 @@ export function defineLaepTools() {
                     description: 'JSON array of review findings',
                 },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 const { patchset_id, findings_json, ...input } = args;
@@ -165,7 +165,7 @@ export function defineLaepTools() {
                 summary: { type: 'string' },
                 evidence_json: { type: 'string' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 const { patchset_id, evidence_json, ...input } = args;
@@ -188,7 +188,7 @@ export function defineLaepTools() {
                 category: { type: 'string' },
                 limit: { type: 'number' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { knowledge } = getRuntime();
                 return out(
@@ -211,7 +211,7 @@ export function defineLaepTools() {
                 category: { type: 'string' },
                 tags_json: { type: 'string' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 const tags = args.tags_json ? JSON.parse(args.tags_json) : [];
@@ -237,7 +237,7 @@ export function defineLaepTools() {
                 actor_role: { type: 'string' },
                 reason: { type: 'string' },
             },
-            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
                 const { service } = getRuntime();
                 return out(await service.approval({ ...args, subject_type: 'patchset' }));

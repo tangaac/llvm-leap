@@ -98,6 +98,7 @@ export class WorkflowRunner {
 
     async execute({ task, run, workItem }) {
         const patch = task.patchset;
+        const release = this.service.executionRelease(run);
         const waiting = (summary) => ({ output: { status: 'waiting_human', summary } });
         if (task.task_type === 'human_checkpoint') return waiting('等待维护者确认当前工作流。');
         if (
@@ -140,12 +141,21 @@ export class WorkflowRunner {
                 };
             }
 
+            const artifacts = task.artifacts ?? {};
+            if (release?.roles[task.task_type]?.inputs.some((key) => !artifacts[key]))
+                return waiting('缺少当前工作流步骤所需的已验证输入。');
+            const { artifacts: _handoff, ...claimedTask } = task;
             let output = await this.harness.runTask({
                 role: task.owner_role,
-                task,
+                task: claimedTask,
                 workItem: item ?? workItem,
-                context: { run, workspacePath: path, patch },
+                context: { run, workspacePath: path, patch, release, artifacts },
             });
+            if (release && task.task_type === 'triage' && output?.status === 'succeeded'
+                && !release.contract.validPlan(release.schemas.triage.properties.implementation_plan,
+                    output.implementation_plan)) {
+                output = { ...output, status: 'failed', error: 'Triage did not return a valid implementation plan' };
+            }
             if (!taskStates.has(output?.status)) {
                 return {
                     output: {
@@ -197,6 +207,7 @@ export class WorkflowRunner {
         // from ever pointing back at the source worktree (the historical bug mode).
         if (this.withWorkspace && task.task_type === 'triage') {
             if (!workItem.workspace_path) return use();
+            if (release) return this.withWorkspace(workItem, task, patch, use);
             try {
                 return await this.withWorkspace(workItem, task, patch, use);
             } catch (error) {

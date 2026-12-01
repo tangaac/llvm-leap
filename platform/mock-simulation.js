@@ -8,6 +8,8 @@ import { WorkflowRegistry } from './workflows/registry.js';
 import { PlatformService } from './application/service.js';
 import { WorkflowRunner } from './application/runner.js';
 import { OutboxWorker } from './application/outbox.js';
+import { dshExecutor } from './runtime/dsh-executor.js';
+import assert from 'node:assert/strict';
 
 export async function runMockSimulation({ home, keep = false } = {}) {
     const isolatedHome = home ? path.resolve(home) : mkdtempSync(path.join(tmpdir(), 'laep-mock-'));
@@ -16,44 +18,41 @@ export async function runMockSimulation({ home, keep = false } = {}) {
     const registry = new WorkflowRegistry();
     const service = new PlatformService(store, registry);
     const harnessCalls = [];
-    const harness = {
-        async runTask({ role, task, workItem, context }) {
-            harnessCalls.push({ role, task_type: task.task_type, work_item_id: workItem.id });
-            const scripted = {
-                triage: {
-                    status: 'succeeded',
-                    summary: '确认 LoongArch LSX fperm codegen 回归，计划增加边界用例并修正选择逻辑。',
-                    session_id: 'mock-session-triage-001',
-                },
-                implementation: {
-                    status: 'succeeded',
-                    summary: '已在隔离尝试中修正 fperm 选择逻辑并补充回归测试。',
-                    session_id: 'mock-session-implementation-001',
-                },
-                independent_review: {
-                    status: 'succeeded',
-                    summary: '补丁范围符合计划；未发现阻断问题。',
-                    findings: [],
-                    session_id: 'mock-session-review-001',
-                },
-            }[task.task_type];
-            if (!scripted) throw new Error(`unexpected mock task: ${task.task_type}`);
-            if (task.task_type === 'implementation') {
-                context.mock_snapshot = {
-                    base_commit_sha: '1'.repeat(40),
-                    head_commit_sha: '2'.repeat(40),
-                    diff: 'diff --git a/llvm/test/CodeGen/LoongArch/lsx-fperm.ll b/llvm/test/CodeGen/LoongArch/lsx-fperm.ll\n+; mock regression fixture\n',
-                    files: [{ path: 'llvm/test/CodeGen/LoongArch/lsx-fperm.ll', status: 'added' }],
-                    additions: 8,
-                    deletions: 0,
-                    branch: 'ai/mock-lsx-fperm',
-                    created_by: 'mock-agent',
+    const runTask = dshExecutor({}, {
+        writesEnabled: () => true,
+        policiesAvailable: () => true,
+        runAgent: async ({ role, prompt, schema, roleSession, issueNumber }) => {
+            const output = { status: 'completed', blockers: [] };
+            const data = JSON.parse(prompt.split('\n\nInput data (JSON):\n\n').at(-1));
+            const type = data.task.type;
+            harnessCalls.push({ role, task_type: type, work_item_id: issueNumber, preset: roleSession.preset });
+            if (type === 'triage') {
+                assert.deepEqual(data.artifacts, {});
+                output.summary = '确认 LoongArch LSX fperm codegen 回归。';
+                output.implementation_plan = {
+                    reproduction: 'Compile the supplied LSX fperm regression fixture with llc.',
+                    suspected_cause: 'Wrong operand selection in the LoongArch LSX fperm path.',
+                    steps: ['Correct operand selection and add the regression case.'],
+                    proposed_checks: ['Run LoongArch CodeGen checks.'],
                 };
-            }
-            return scripted;
+            } else if (type === 'implementation') {
+                assert.deepEqual(Object.keys(data.artifacts), ['implementation_plan']);
+                assert.equal(data.artifacts.implementation_plan.proposed_checks[0], 'Run LoongArch CodeGen checks.');
+                output.summary = '已修正 fperm 选择逻辑并补充回归测试。';
+                output.changed_files = ['llvm/test/CodeGen/LoongArch/lsx-fperm.ll'];
+                output.tests = [];
+            } else if (type === 'independent_review') {
+                assert.deepEqual(Object.keys(data.artifacts), ['patchset', 'verification']);
+                assert.equal(data.artifacts.patchset.head_commit_sha, data.artifacts.verification.head_commit_sha);
+                assert.equal(data.artifacts.patchset.diff_sha256, data.artifacts.verification.patch_sha256);
+                output.summary = '补丁范围符合计划。';
+                output.findings = [];
+            } else throw new Error(`unexpected mock task: ${type}`);
+            assert.equal(schema.type, 'object');
+            return { ok: true, structured: output, sessionId: `mock-session-${type}-001`, observedModel: null };
         },
-    };
-    const runner = new WorkflowRunner(service, harness, {
+    });
+    const runner = new WorkflowRunner(service, { runTask }, {
         withWorkspace: async (_item, task, _patch, use) =>
             use({ path: isolatedHome, capture: () => ({ ...harnessSnapshot(task) }) }),
         verifier: async ({ patch }) => ({
@@ -105,7 +104,7 @@ export async function runMockSimulation({ home, keep = false } = {}) {
             dedupe_key: 'mock:llvm-issue-900001',
             created_by: 'mock-fixture',
         });
-        const started = await service.startRun(item.id, 'llvm.issue-fix', 1, {
+        const started = await service.startRun(item.id, 'llvm.issue-fix', 2, {
             created_by: 'mock-fixture',
             idempotency_key: 'mock-run:llvm-issue-900001',
         });
@@ -147,6 +146,8 @@ export async function runMockSimulation({ home, keep = false } = {}) {
             work_item_id: item.id,
             run_id: started.run.id,
             run_status: finalRun.status,
+            workflow_version: finalRun.workflow_version,
+            execution_contract_sha256: finalRun.execution_contract.digest,
             patchset_id: patch.id,
             patchset_gate_before_approval: gateBeforeApproval,
             patchset_gate_after_approval: finalPatch.gate,

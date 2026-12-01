@@ -1773,6 +1773,8 @@ window.__ModuleLoader__.load({
         function AttemptEvidence({ attempt, task, openSession, open }) {
           const { text, evidenceLabel, duration, fmtTime: fmtTime2 } = useLanguage();
           const meta = { fontSize: FS.meta, color: T.fg3 };
+          const evidence = attempt.output?.execution_evidence;
+          const observed = evidence?.observed_model;
           return /* @__PURE__ */ import_react9.default.createElement("details", { open, style: { borderTop: `1px solid ${T.borderSoft}`, padding: "9px 0" } }, /* @__PURE__ */ import_react9.default.createElement("summary", { style: { cursor: "pointer", color: T.fg } }, /* @__PURE__ */ import_react9.default.createElement("b", { style: { fontSize: FS.title } }, text(evidenceLabel("尝试", "Attempt") + " " + attempt.number)), /* @__PURE__ */ import_react9.default.createElement("span", { style: { margin: "0 7px" } }, /* @__PURE__ */ import_react9.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react9.default.createElement("span", { style: meta }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react9.default.createElement("span", { style: { ...meta, marginLeft: 7 } }, evidenceLabel("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react9.default.createElement("div", { style: { ...meta, marginTop: 7 } }, text(
             [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")
           )), /* @__PURE__ */ import_react9.default.createElement(
@@ -1781,7 +1783,7 @@ window.__ModuleLoader__.load({
               label: evidenceLabel("输入摘要", "Input summary"),
               value: attempt.input_summary
             }
-          ), /* @__PURE__ */ import_react9.default.createElement(
+          ), evidence && /* @__PURE__ */ import_react9.default.createElement("div", { style: meta }, evidenceLabel("实际模型", "Observed model"), " ", text(observed ? [observed.provider, observed.model].filter(Boolean).join("/") : evidenceLabel("未采集", "Unavailable")), " · ", text(evidence.preset)), /* @__PURE__ */ import_react9.default.createElement(
             Evidence,
             {
               label: evidenceLabel("执行结论", "Outcome"),
@@ -5662,7 +5664,7 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react25.default.createElement("b", { style: { fontSize: FS.title } }, text(w.name)),
               /* @__PURE__ */ import_react25.default.createElement("span", { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, text(w.id + "@v" + w.version)),
               /* @__PURE__ */ import_react25.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react25.default.createElement(
+              !w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
                 PrimButton,
                 {
                   onClick: () => {
@@ -5674,7 +5676,14 @@ window.__ModuleLoader__.load({
               )
             ),
             /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 4 } }, text(w.description)),
-            /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 10, color: T.fg3, marginTop: 4 } }, text((w.tasks ?? []).map((t) => t.title || t.id).join(" → ")))
+            /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 10, color: T.fg3, marginTop: 4 } }, text((w.tasks ?? []).map((t) => t.title || t.id).join(" → "))),
+            w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
+              Evidence,
+              {
+                label: lang === "zh" ? "Git 发布的执行契约" : "Git-published execution contract",
+                value: w.published_contract
+              }
+            )
           ));
           const definitions = /* @__PURE__ */ import_react25.default.createElement(
             Card,

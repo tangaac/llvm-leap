@@ -10,6 +10,8 @@ const words = {
         patches: '代码变更',
         sessions: 'AI 会话',
         agents: 'Agent 与提示词',
+        publishedContract: 'Git 发布的执行契约',
+        observedModel: '实际模型',
         observe: '可观测性',
         schedules: '定时任务',
         refresh: '刷新',
@@ -108,6 +110,8 @@ const words = {
         branch: '分支',
     },
     en: {
+        publishedContract: 'Git-published execution contract',
+        observedModel: 'Observed model',
         workspace: 'Workspace',
         operations: 'Operations',
         operator: 'Engineering Console',

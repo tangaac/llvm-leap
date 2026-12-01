@@ -6,6 +6,8 @@ import { Pill, Evidence, PrimButton } from './components.jsx';
 function AttemptEvidence({ attempt, task, openSession, open }) {
     const { text, evidenceLabel, duration, fmtTime } = useLanguage();
     const meta = { fontSize: FS.meta, color: T.fg3 };
+    const evidence = attempt.output?.execution_evidence;
+    const observed = evidence?.observed_model;
     return (
         <details open={open} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: '9px 0' }}>
             <summary style={{ cursor: 'pointer', color: T.fg }}>
@@ -33,6 +35,15 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                 label={evidenceLabel('输入摘要', 'Input summary')}
                 value={attempt.input_summary}
             />
+            {evidence && (
+                <div style={meta}>
+                    {evidenceLabel('实际模型', 'Observed model')}{' '}
+                    {text(observed
+                        ? [observed.provider, observed.model].filter(Boolean).join('/')
+                        : evidenceLabel('未采集', 'Unavailable'))}
+                    {' · '}{text(evidence.preset)}
+                </div>
+            )}
             <Evidence
                 label={evidenceLabel('执行结论', 'Outcome')}
                 value={attempt.output ?? attempt.error}
