@@ -394,28 +394,9 @@ function runSteps(run, locale) {
 export async function issueDetail({ api, locale, parts }) {
     const { t, date, lang } = locale;
     const item = await api('work-items/' + encodeURIComponent(parts[0]));
-    const external = item.source_ref?.id;
-    let pipeline;
-    if (/^\d+$/.test(String(external ?? ''))) {
-        try {
-            pipeline = await api('pipeline/issues/' + external);
-        } catch (error) {
-            if (error.name === 'AbortError') throw error;
-        }
-    }
-    const sessionIds = new Set((item.sessions ?? []).map((session) => session.id));
     const isMockItem = /^\[MOCK\]/i.test(item.title ?? '');
     const displayTitle = (item.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || item.title;
-    const sessions = [
-        ...(item.sessions ?? []),
-        ...(pipeline?.role_sessions ?? [])
-            .filter((session) => !sessionIds.has(session.id))
-            .map((session) => ({
-                ...session,
-                source: 'pipeline',
-                number: pipeline.number || external,
-            })),
-    ];
+    const sessions = item.sessions ?? [];
 
     const html = `<div class="back-row">${link('issues', t('back'))}</div>
     <section class="panel issue-heading">
@@ -429,21 +410,6 @@ export async function issueDetail({ api, locale, parts }) {
       <div>
         ${panel(t('flow'), (item.runs ?? []).map((run) => runSteps(run, locale)).join('') || empty(t('noRuns')))}
         ${panel(t('history'), timelineRows(item.events ?? [], locale, item.tasks ?? []))}
-        ${
-            pipeline
-                ? panel(
-                      lang === 'zh' ? 'Pipeline 状态历史' : 'Pipeline history',
-                      badge(pipeline.stage, t) +
-                          eventRows([...(pipeline.events ?? [])].reverse(), locale) +
-                          (pipeline.log
-                              ? rawData(
-                                    pipeline.log,
-                                    lang === 'zh' ? '完整 Pipeline 日志' : 'Full pipeline log',
-                                )
-                              : ''),
-                  )
-                : ''
-        }
       </div>
       <div>
         ${panel(

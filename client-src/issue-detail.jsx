@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { Card, EmptyState, Pill, PrimButton } from './components.jsx';
 import { useLanguage } from './language.jsx';
-import { T, FS, R, inputStyle, PAD, PRIORITY_META, PRIO_COLOR, KIND_LABEL } from './styles.js';
+import { T, FS, R, inputStyle, PRIORITY_META, PRIO_COLOR, KIND_LABEL } from './styles.js';
 import { useHost } from './host.jsx';
 import { TaskGraph } from './task-graph.jsx';
-import { WorktreeChanges, WorkspacePath } from './worktree.jsx';
+import { WorkspacePath } from './worktree.jsx';
 import { PatchCard } from './patch-review.jsx';
 
 function IssueDetail() {
@@ -20,7 +20,6 @@ function IssueDetail() {
         setIssueSection,
         setExpanded,
         loadPatch,
-        pipelineIssueDetail,
         issueWorkflowChoice,
         wfs,
         busy,
@@ -28,7 +27,6 @@ function IssueDetail() {
         sessions,
         openSession,
         setSelectedWorkItem,
-        setPipelineIssueDetail,
         issueSection,
     } = useWorkspace();
     const { t, text, fmtTime, evidenceLabel, relTime, lang } = useLanguage();
@@ -463,16 +461,9 @@ function IssueDetail() {
                         ? '工作流运行失败，可查看失败步骤并重试。'
                         : latestRun
                           ? '暂无需要人工处理的步骤。'
-                          : pipelineIssueDetail
-                            ? '此工单由 Pipeline 驱动，请按当前阶段继续。'
-                            : '该工单尚未启动工作流。';
+                          : '该工单尚未启动工作流。';
     const workflowChoice = issueWorkflowChoice || (wfs[0] ? `${wfs[0].id}@${wfs[0].version}` : '');
     const chosenWorkflow = wfs.find((flow) => `${flow.id}@${flow.version}` === workflowChoice);
-    const pipelineNext = pipelineIssueDetail?.next_action;
-    const pipelineNextText =
-        typeof pipelineNext === 'string'
-            ? pipelineNext
-            : (pipelineNext?.instructions ?? pipelineNext?.reason ?? pipelineNext?.action);
     const issueContent = {
         overview: (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -633,23 +624,6 @@ function IssueDetail() {
                         </div>
                         <div style={{ ...small, marginTop: 9 }}>{`运行 ID：${latestRun.id}`}</div>
                     </Card>
-                ) : pipelineIssueDetail ? (
-                    <Card
-                        title="Pipeline 当前进展"
-                        extra={<Pill s={pipelineIssueDetail.stage ?? w.status} />}
-                    >
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>
-                            {text(pipelineNextText ?? '等待下一次 Pipeline 调度')}
-                        </div>
-                        <div style={{ ...small, marginTop: 6 }}>
-                            {text(
-                                pipelineIssueDetail.worktree?.branch
-                                    ? `分支 ${pipelineIssueDetail.worktree.branch} · ${pipelineIssueDetail.worktree.changes?.length ?? pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`
-                                    : 'Pipeline 工单阶段与产物已同步到此详情。',
-                            )}
-                        </div>
-                        <WorktreeChanges worktree={pipelineIssueDetail.worktree} />
-                    </Card>
                 ) : (
                     <Card title="开始执行">
                         {wfs.length ? (
@@ -703,11 +677,6 @@ function IssueDetail() {
                         )}
                     </Card>
                 )}
-                {pipelineIssueDetail && latestRun && (
-                    <div style={{ ...small, marginTop: -4 }}>
-                        {`Pipeline 阶段：${pipelineIssueDetail.stage ?? '未知'}${pipelineNextText ? ' · 下一步：' + pipelineNextText : ''}`}
-                    </div>
-                )}
                 {latestRun && (
                     <Card title="执行流程图">
                         <TaskGraph
@@ -741,53 +710,6 @@ function IssueDetail() {
                         <EmptyState>{text('暂无已关联的 Agent 会话。')}</EmptyState>
                     )}
                 </Card>
-                {pipelineIssueDetail?.role_sessions?.length > 0 && (
-                    <Card title="Pipeline Agent 会话">
-                        {pipelineIssueDetail.role_sessions.map((session) => (
-                            <div
-                                key={session.id}
-                                style={{
-                                    borderTop: `1px solid ${T.borderSoft}`,
-                                    padding: PAD.rowSub,
-                                    display: 'flex',
-                                    gap: 8,
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                }}
-                            >
-                                <b style={{ fontSize: 12 }}>
-                                    {text(session.role ?? session.label ?? 'Agent')}
-                                </b>
-                                <span style={{ ...small, flex: 1 }}>
-                                    {`${session.events ?? 0} ${evidenceLabel('条记录', 'events')}${session.started_at ? ' · ' + fmtTime(session.started_at) : ''}`}
-                                </span>
-                                <Pill s={session.status ?? 'completed'} />
-                                <details>
-                                    <summary style={{ cursor: 'pointer', ...small }}>
-                                        {evidenceLabel('技术信息', 'Technical details')}
-                                    </summary>
-                                    <div style={{ ...small, overflowWrap: 'anywhere' }}>
-                                        {`${evidenceLabel('会话', 'Session')}: ${session.id}`}
-                                    </div>
-                                </details>
-                                <PrimButton
-                                    onClick={() => {
-                                        const row = sessions.find(
-                                            (item) => item.id === session.id,
-                                        ) ?? {
-                                            ...session,
-                                            number: pipelineIssueDetail.number ?? w.source_ref?.id,
-                                            source: 'pipeline',
-                                        };
-                                        return openSession(row, 'issues');
-                                    }}
-                                >
-                                    {t('openSession')}
-                                </PrimButton>
-                            </div>
-                        ))}
-                    </Card>
-                )}
             </div>
         ),
         changes: (
@@ -822,81 +744,6 @@ function IssueDetail() {
                 >
                     {history.length ? historyTimeline : <EmptyState>{t('noHistory')}</EmptyState>}
                 </Card>
-                {pipelineIssueDetail && (
-                    <Card
-                        title="Pipeline 工件与原始记录"
-                        extra={
-                            <span style={small}>
-                                {`${pipelineIssueDetail.events?.length ?? 0} 条事件`}
-                            </span>
-                        }
-                    >
-                        {pipelineIssueDetail.worktree && (
-                            <div style={{ fontSize: 11, color: T.fg2, marginBottom: 8 }}>
-                                {`工作树：${pipelineIssueDetail.worktree.dir ?? '—'} · 分支：${pipelineIssueDetail.worktree.branch ?? '—'} · ${pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`}
-                            </div>
-                        )}
-                        <details>
-                            <summary style={{ cursor: 'pointer', fontSize: 12 }}>
-                                Pipeline 事件详情
-                            </summary>
-                            {(pipelineIssueDetail.events ?? [])
-                                .slice()
-                                .reverse()
-                                .map((ev, i) => (
-                                    <details
-                                        key={i}
-                                        style={{
-                                            borderTop: `1px solid ${T.borderSoft}`,
-                                            padding: '6px 0',
-                                        }}
-                                    >
-                                        <summary style={{ cursor: 'pointer', fontSize: 11 }}>
-                                            {`${ev.type ?? ev.event ?? '事件'} · ${ev.at ?? ev.timestamp ?? ''}`}
-                                        </summary>
-                                        <pre
-                                            style={{
-                                                whiteSpace: 'pre-wrap',
-                                                overflowWrap: 'anywhere',
-                                                fontSize: 10,
-                                                color: T.fg2,
-                                            }}
-                                        >
-                                            {text(
-                                                JSON.stringify(
-                                                    ev.data ?? ev.payload ?? ev,
-                                                    null,
-                                                    2,
-                                                ),
-                                            )}
-                                        </pre>
-                                    </details>
-                                ))}
-                        </details>
-                        {pipelineIssueDetail?.log && (
-                            <details style={{ marginTop: 8 }}>
-                                <summary style={{ cursor: 'pointer', fontSize: 12 }}>
-                                    Pipeline 执行日志
-                                </summary>
-                                <pre
-                                    style={{
-                                        whiteSpace: 'pre-wrap',
-                                        overflowWrap: 'anywhere',
-                                        maxHeight: 500,
-                                        overflow: 'auto',
-                                        fontSize: 11,
-                                        color: T.fg2,
-                                        background: T.layer1,
-                                        borderRadius: R.inner,
-                                        padding: 12,
-                                    }}
-                                >
-                                    {text(pipelineIssueDetail.log)}
-                                </pre>
-                            </details>
-                        )}
-                    </Card>
-                )}
                 <Card
                     title="操作审计"
                     extra={<span style={small}>{`${auditRows.length} 条记录`}</span>}
@@ -976,7 +823,6 @@ function IssueDetail() {
                         onClick={() => {
                             setSelectedWorkItem(null);
                             setIssueDetail(null);
-                            setPipelineIssueDetail(null);
                         }}
                     >
                         {t('back')}

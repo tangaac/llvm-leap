@@ -37,7 +37,7 @@ function Sessions() {
         })[role] ?? (role ? role.replaceAll('_', ' ') : evidenceLabel('Agent', 'Agent'));
     const groups = new Map();
     for (const row of sessions) {
-        const key = row.run_id ?? `pipeline:${row.work_item_id ?? row.number ?? 'unknown'}`;
+        const key = row.run_id ?? `work-item:${row.work_item_id ?? 'unknown'}`;
         if (!groups.has(key)) groups.set(key, new Map());
         const tasks = groups.get(key),
             taskKey = row.task_id ?? row.role ?? 'agent';
@@ -58,7 +58,7 @@ function Sessions() {
                 'llvm.patch-review': evidenceLabel('补丁独立审查', 'Independent patch review'),
             }[first.workflow_id] ??
             first.workflow_id ??
-            evidenceLabel('Pipeline', 'Pipeline');
+            evidenceLabel('Workflow', 'Workflow');
         return (
             <details
                 key={id}
@@ -71,7 +71,7 @@ function Sessions() {
                         {text(
                             first.run_id
                                 ? `${workflowTitle}${first.workflow_version ? ' · v' + first.workflow_version : ''}`
-                                : evidenceLabel('Pipeline 兼容流程', 'Pipeline compatibility flow'),
+                                : evidenceLabel('未关联运行', 'Unlinked run'),
                         )}
                     </span>
                 </summary>
@@ -80,7 +80,7 @@ function Sessions() {
                         {evidenceLabel('运行标识与来源', 'Run identifiers and source')}
                     </summary>
                     <div style={{ ...metaStyle, overflowWrap: 'anywhere', padding: '4px 0' }}>
-                        {`${evidenceLabel('运行', 'Run')}: ${first.run_id ?? 'Pipeline'}${first.work_item_id ? ' · ' + evidenceLabel('工单', 'Work item') + ': ' + first.work_item_id : ''}${first.number ? ' · LLVM #' + first.number : ''}`}
+                        {`${evidenceLabel('运行', 'Run')}: ${first.run_id ?? '—'}${first.work_item_id ? ' · ' + evidenceLabel('工作项', 'Work item') + ': ' + first.work_item_id : ''}`}
                     </div>
                 </details>
                 {[...tasks].map(([taskId, rows]) => (

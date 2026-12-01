@@ -115,7 +115,7 @@ export async function withTaskWorkspace(mainCheckout, workItem, task, patch, use
     if (implementation && git(['status', '--porcelain'], workspace)) {
         if (task.execution_contract_sha256)
             throw new Error('The source worktree must be clean before creating an implementation attempt.');
-        // AI-dedicated worktree (ai/ branch, owned by the pipeline): a crashed
+        // AI-dedicated worktree (ai/ branch, owned by this LAEP attempt): a crashed
         // attempt or a read-only role regression may leave residue. Reset to the
         // committed baseline instead of failing the attempt — every landed attempt
         // snapshot lives in refs/laep/patchsets, so nothing durable is lost.

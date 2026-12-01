@@ -9,14 +9,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const HOME = mkdtempSync(path.join(os.tmpdir(), 'lpi-wtlc-'));
-process.env.LLVM_PIPELINE_HOME = path.join(HOME, 'pipeline');
 process.env.LAEP_HOME = path.join(HOME, 'laep');
-process.env.LLVM_PIPELINE_WORKTREE_GRACE_DAYS = '7';
+process.env.LAEP_WORKTREE_GRACE_DAYS = '7';
 
 const git = (args, cwd) =>
     execFileSync('git', args, { encoding: 'utf8', cwd, maxBuffer: 16 * 1024 * 1024 });
 
-// fixture 主检出：main 提交 + upstream 基线 ref（免 fetch）+ 新鲜 FETCH_STAMP
+// Fixture checkout with the LAEP upstream baseline ref.
 const MAIN = path.join(HOME, 'llvm-project');
 mkdirSync(MAIN, { recursive: true });
 git(['init', '-q', '--initial-branch=main'], MAIN);
@@ -25,16 +24,11 @@ git(['config', 'user.name', 't'], MAIN);
 writeFileSync(path.join(MAIN, 'a.cpp'), 'a\n');
 git(['add', '.'], MAIN);
 git(['commit', '-qm', 'base'], MAIN);
-git(['update-ref', 'refs/pipeline/upstream-main', 'HEAD'], MAIN);
+git(['update-ref', 'refs/laep/upstream-main', 'HEAD'], MAIN);
 
-const WTROOT = path.join(HOME, 'pipeline', 'worktrees');
+const WTROOT = path.join(HOME, 'laep', 'worktrees');
 mkdirSync(WTROOT, { recursive: true });
-// 硬规则 6 教训（2026-12-01）：P2 provision 内部走 loadConfig().mainCheckout，
-// env 不指向 fixture 就会漏到真实主检出（曾致真实 llvm-project 注册了 8 个
-// tmp 路径 worktree）。mainCheckout 也必须隔离。
-process.env.LLVM_PIPELINE_MAIN_CHECKOUT = MAIN;
-// 新鲜 fetch 戳 → provision 内的 ensureUpstreamSynced 跳过真实 fetch（测试隔离）
-writeFileSync(path.join(HOME, 'pipeline', '.last-upstream-fetch'), String(Date.now()));
+process.env.LAEP_LLVM_CHECKOUT = MAIN;
 
 const { workspaceSlug, ensureWorkspace, auditWorktrees, reclaimWorktree, worktreeList } =
     await import('../platform/runtime/workspace.js');
@@ -56,7 +50,7 @@ test('workspaceSlug: deterministic wi-<hex10> from wi_ ids', () => {
 });
 
 test('ensureWorkspace: create → adopt (crash-recovery) → explicit conflicts', () => {
-    const args = { mainCheckout: MAIN, worktreesRoot: WTROOT, baseRef: 'refs/pipeline/upstream-main' };
+    const args = { mainCheckout: MAIN, worktreesRoot: WTROOT, baseRef: 'refs/laep/upstream-main' };
 
     const ws = ensureWorkspace({ ...args, slug: workspaceSlug('wi_aabbccdd11223344') });
     assert.equal(ws.created, true);
@@ -102,14 +96,14 @@ test('ensureWorkspace: create → adopt (crash-recovery) → explicit conflicts'
             ensureWorkspace({
                 ...args,
                 slug: 'wi_nobase',
-                baseRef: 'refs/pipeline/missing-baseline',
+                baseRef: 'refs/laep/missing-baseline',
             }),
-        /refs\/pipeline\/missing-baseline/,
+        /refs\/laep\/missing-baseline/,
     );
 });
 
 test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace', () => {
-    // 引用中的：A（LAEP 工单）+ legacy ticket 的 worktree
+    // Referenced worktree from one LAEP WorkItem.
     const wsA = path.join(WTROOT, 'wi-aabbccdd11'); // workspaceSlug('wi_aabbccdd11223344') 的真实目录名
     const dirtyTree = path.join(WTROOT, 'wi_dirtytree');
     ensureWorkspace({ mainCheckout: MAIN, worktreesRoot: WTROOT, slug: 'wi_dirtytree' });

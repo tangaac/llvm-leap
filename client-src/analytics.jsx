@@ -79,7 +79,7 @@ function Analytics() {
                 )}
             </div>
             <div style={{ fontSize: FS.hint, color: T.fg3 }}>
-                {text('统计基于 LAEP 持久化数据；Pipeline 工单在完成同步前不纳入所有指标。')}
+                {text('统计基于 LAEP 持久化数据。')}
             </div>
         </div>
     );

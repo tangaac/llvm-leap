@@ -1,7 +1,7 @@
 import React from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { Field, PrimInput, Card, Pill, PrimButton } from './components.jsx';
-import { inputStyle, FS, T } from './styles.js';
+import { Card, Pill, PrimButton } from './components.jsx';
+import { FS, T } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useHost } from './host.jsx';
 import { GitLabSettings } from './gitlab-settings.jsx';
@@ -9,7 +9,6 @@ import { GitLabSettings } from './gitlab-settings.jsx';
 function Settings() {
     const {
         cc,
-        gitlabConfig,
         narrow,
         automation,
         act,
@@ -19,48 +18,6 @@ function Settings() {
     } = useWorkspace();
     const { text, lang } = useLanguage();
     const { api } = useHost();
-    const paused = !!cc?.pipeline?.paused;
-    const modelFields = ['gate', 'worker', 'checker'].map((k) => (
-        <Field key={k} label={'Model route · ' + k}>
-            <PrimInput
-                name={'model_' + k}
-                defaultValue={gitlabConfig?.entries?.['model_' + k]?.value ?? ''}
-                placeholder="provider/model@reasoning"
-            />
-        </Field>
-    ));
-    const notifyFields = [
-        <Field key="Email recipient" label="Email recipient">
-            <PrimInput
-                name="notify_email_to"
-                defaultValue={gitlabConfig?.entries?.notify_email_to?.value ?? ''}
-            />
-        </Field>,
-        <Field key="Email sender" label="Email sender">
-            <PrimInput
-                name="notify_email_from"
-                defaultValue={gitlabConfig?.entries?.notify_email_from?.value ?? ''}
-            />
-        </Field>,
-        <Field key="IM webhook URL" label="IM webhook URL">
-            <PrimInput
-                name="imWebhookUrl"
-                defaultValue={gitlabConfig?.entries?.imWebhookUrl?.value ?? ''}
-                placeholder="留空禁用"
-            />
-        </Field>,
-        <Field key="IM platform" label="IM platform">
-            <select
-                name="imWebhookKind"
-                defaultValue={gitlabConfig?.entries?.imWebhookKind?.value ?? 'feishu'}
-                style={inputStyle}
-            >
-                <option value="feishu">Feishu</option>
-                <option value="dingtalk">DingTalk</option>
-                <option value="wecom">WeCom</option>
-            </select>
-        </Field>,
-    ];
     const general = (
         <div
             style={{
@@ -71,30 +28,6 @@ function Settings() {
         >
             <Card title="Automation Control">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div style={{ flex: 1 }}>
-                            <b style={{ fontSize: FS.title }}>Automatic Issue Scanning</b>
-                            <div style={{ fontSize: FS.hint, color: T.fg3 }}>
-                                {text('允许定时任务扫描 LLVM 上游')}
-                            </div>
-                        </div>
-                        <Pill s={automation.issue_scan_enabled ? 'enabled' : 'disabled'} />
-                        <PrimButton
-                            onClick={() =>
-                                act('automation:scan', async () => {
-                                    const x = await api('automation', {
-                                        body: {
-                                            issue_scan_enabled: !automation.issue_scan_enabled,
-                                        },
-                                    });
-                                    setAutomation(x);
-                                    return x;
-                                })
-                            }
-                        >
-                            {text(automation.issue_scan_enabled ? '关闭' : '开启')}
-                        </PrimButton>
-                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <div style={{ flex: 1 }}>
                             <b style={{ fontSize: FS.title }}>Automatic AI Fix</b>
@@ -121,19 +54,7 @@ function Settings() {
                         </PrimButton>
                     </div>
                     <div style={{ fontSize: FS.hint, color: T.fg3 }}>
-                        {text('手动触发不受自动化开关限制。Pipeline 暂停状态：')}
-                        <Pill s={paused ? 'paused' : 'running'} />
-                        <PrimButton
-                            onClick={() =>
-                                act('automation:pipeline', () =>
-                                    api('pipeline/' + (paused ? 'resume' : 'pause'), {
-                                        body: {},
-                                    }),
-                                )
-                            }
-                        >
-                            {text(paused ? '恢复 Pipeline' : '暂停 Pipeline')}
-                        </PrimButton>
+                        {text('此开关只控制自动调度；人工启动的 Workflow 不受影响。')}
                     </div>
                 </div>
             </Card>
@@ -153,59 +74,10 @@ function Settings() {
                     {text('Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。')}
                 </div>
             </Card>
-            <Card title="Agent Model Routing">
-                <form
-                    onSubmit={async (e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.target);
-                        await act('settings:model-routing', () =>
-                            api('integrations/gitlab/config', {
-                                body: {
-                                    values: {
-                                        model_gate: f.get('model_gate'),
-                                        model_worker: f.get('model_worker'),
-                                        model_checker: f.get('model_checker'),
-                                    },
-                                },
-                            }),
-                        );
-                    }}
-                >
-                    {text(modelFields)}
-                    <PrimButton variant="primary" type="submit">
-                        {text('保存模型路由')}
-                    </PrimButton>
-                </form>
-            </Card>
-            <Card title="Notifications">
-                <form
-                    onSubmit={async (e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.target);
-                        await act('settings:notifications', () =>
-                            api('integrations/gitlab/config', {
-                                body: {
-                                    values: {
-                                        notify_email_to: f.get('notify_email_to'),
-                                        notify_email_from: f.get('notify_email_from'),
-                                        imWebhookUrl: f.get('imWebhookUrl'),
-                                        imWebhookKind: f.get('imWebhookKind'),
-                                    },
-                                },
-                            }),
-                        );
-                    }}
-                >
-                    {text(notifyFields)}
-                    <PrimButton variant="primary" type="submit">
-                        {text('保存通知配置')}
-                    </PrimButton>
-                </form>
-            </Card>
             <Card title={'Runtime & Safety'}>
                 <div style={{ fontSize: 11, color: T.fg3 }}>
                     {text(
-                        'Agent 执行只允许通过 DSH Harness Tool Context。HTTP API 不执行 Agent。GitHub 上游保持只读；远程 GitLab 写操作仍受现有 Pipeline 写前队列和配置策略约束。',
+                        'Agent 通过 DSH Harness Tool Context 执行；HTTP API 不执行 Agent。GitHub 上游自动化只读。',
                     )}
                 </div>
             </Card>

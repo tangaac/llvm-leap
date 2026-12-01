@@ -6,7 +6,7 @@
     "files": {
         "contract.js": "8d976d3d9dbd7910ab782899e207efe9cf500075042f3158d3b8865c0f00694a",
         "dsh-policy.js": "9e1c4993beb9ecbbec8e398b91165a56202fee61db5083f64d62ddab7a4a1830",
-        "dsh-tools.js": "26341f7a4fe9be51aa02735f7b1b410acea91100ea15a43ba547861a8dedbb0d",
+        "dsh-tools.js": "65d72ff7c864f93ba3e689520fe914c1b0e40fe9763931b88e35e62fab423c94",
         "implement-role.md": "12f0d2dade7653b185287e6d9a1d0e100b59d97354bd651501cc24eb030726a3",
         "implement-task.md": "74d642fd1889c6ab3ef4ec726fca01d91014c669c4a852029e70b3e5ad812a3f",
         "review-role.md": "a5cbba3ad37de52e78dc3e3e3533d127cce982e5e91d2d7c3978780b52738422",

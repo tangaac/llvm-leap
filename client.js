@@ -131,7 +131,7 @@ window.__ModuleLoader__.load({
           }, [panelRef]);
           return narrow;
         }
-        var sessionPath = (row) => row.source === "pipeline" ? `sessions/${row.number}/${encodeURIComponent(row.id)}` : `sessions/by-id/${encodeURIComponent(row.id)}`;
+        var sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
         var WORKSPACE_RESOURCES = {
           cc: "command-center",
           wfs: "workflows",
@@ -278,16 +278,9 @@ window.__ModuleLoader__.load({
           "载入中…": "Loading…",
           复制为新版本: "Fork as new version",
           校验并发布: "Validate and publish",
-          保存模型路由: "Save model routing",
-          保存通知配置: "Save notification settings",
           保存连接配置: "Save connection settings",
           测试连接: "Test connection",
           "安全保存 Token": "Save token securely",
-          立即扫描上游: "Scan upstream now",
-          手动推进流水线: "Advance pipeline",
-          恢复自动处理: "Resume automation",
-          暂停自动处理: "Pause automation",
-          "导入 LAEP 工单": "Import into LAEP",
           新建工程工单: "New work item",
           创建工单: "Create work item",
           取消: "Cancel",
@@ -404,43 +397,15 @@ window.__ModuleLoader__.load({
           "当前 Token：": "Current token: ",
           未配置: "Not configured",
           "更新 Personal Access Token": "Update Personal Access Token",
-          "Webhook Secret 已生成，请立即复制并粘贴到 GitLab": "Webhook secret generated. Copy it now and paste it into GitLab.",
-          "生成 / 轮换 Secret": "Generate / rotate secret",
-          "Secret 已复制": "Secret copied",
-          "复制 Secret": "Copy secret",
-          "Webhook 接收端沿用 Pipeline 的签名校验、事件去重和投递记录。Secret 仅在生成时明文返回一次。": "The webhook receiver reuses pipeline signature validation, event deduplication and delivery records. The secret is shown in plaintext only once.",
-          "GitLab 项目数据已刷新": "GitLab project data refreshed",
+          "GitLab 数据已刷新": "GitLab data refreshed",
           "刷新 GitLab 数据": "Refresh GitLab data",
-          "在 GitLab 自动注册 / 更新 Webhook": "Register / update webhook in GitLab",
-          发送测试: "Send test",
-          "确认删除 GitLab Webhook？": "Delete this GitLab webhook?",
-          删除: "Delete",
-          连接测试: "Connection test",
-          // GitLab 审阅平台 tab：角色概览 + 使用点卡，文案与 pipeline/gitlab.js、
-          // pipeline/webhook.js 的实现同步维护（ai/* 前缀、payload 信号原则、main 同步）。
-          "GitLab 在流水线中的角色": "The role of GitLab in the pipeline",
-          "内部 GitLab 是修复代码的 MR 审阅平台：GitHub 上游对自动化只读，Agent 的修复以 ai/* 分支推送到内部 GitLab 并自动创建 MR，人工审阅评论驱动下一轮修订。": "The internal GitLab is the MR review platform for fix code: the GitHub upstream is read-only for automation; agent fixes are pushed as ai/* branches and MRs are created automatically; human review comments drive the next revision round.",
-          "GitHub issue → Agent 修复 → 推送 ai/* 分支 → 自动创建 MR → 审阅人评论 → Webhook / 轮询感知 → 修订再推（循环）→ 人工合并": "GitHub issue → agent fix → push ai/* branch → create MR automatically → reviewer comments → webhook / polling → revise and re-push (loop) → human merge",
-          "流水线在哪些环节使用 GitLab": "Where the pipeline uses GitLab",
-          发布: "Publish",
-          审阅: "Review",
-          收尾: "Close-out",
-          同步: "Sync",
-          写: "write",
-          "读+信号": "read + signal",
-          "推送 ai/* 分支（仅允许 ai/ 前缀）+ 按下方 Target Branch 创建 MR；写操作走 Pipeline 写前队列。": "Pushes ai/* branches (ai/ prefix enforced) and creates MRs against the Target Branch below; writes go through the Pipeline write-ahead queue.",
-          "轮询 MR 评论，并经下方 Webhook 接收 note / MR 事件；payload 仅作「有新审阅意见」信号，内容以 API 重读为准；系统与 CI 自身评论被过滤。": `Polls MR notes and receives note / MR events via the webhook below; payloads only signal "fresh review input" — content is re-read via the API; system notes and the CI account's own comments are filtered out.`,
-          "关闭 MR 并附原因评论。": "Closes the MR with a reason comment.",
-          "本机 fetch 上游 main 后 force-push 到 GitLab main，使其恒等于 GitHub 上游。": "Fetches the upstream main locally, then force-pushes it to the GitLab main so it always mirrors the GitHub upstream.",
-          "GitHub 上游保持只读；所有对 GitLab 的远程写操作受 Pipeline 写前队列与配置策略约束。": "The GitHub upstream stays read-only; all remote GitLab writes are governed by the Pipeline write-ahead queue and configuration policy.",
-          "GitLab 连接 · 内部审阅平台": "GitLab connection · internal review platform",
-          "凭据与 Webhook Secret": "Credentials & webhook secret",
-          "项目 Webhook 与 MR 列表": "Project webhooks & MR list",
-          "内部 GitLab 站点地址": "Internal GitLab site URL",
-          "修复 MR 所在项目": "Project hosting the fix MRs",
-          "修复 MR 的目标分支": "Target branch for fix MRs",
-          "GitLab 在 MR / 评论事件时回调此地址": "GitLab calls this URL on MR / note events",
-          "PAT 需具备 api + write_repository 权限；保存至 ~/.llvm-pipeline-gitlab-token（0600），界面仅显示掩码。": "The PAT needs api + write_repository scopes; it is saved to ~/.llvm-pipeline-gitlab-token (0600) and only shown masked.",
+          "GitLab 项目连接": "GitLab project connection",
+          "用于读取项目和 Merge Request": "Used to read projects and Merge Requests",
+          可访问项目: "Accessible projects",
+          "Merge Requests": "Merge Requests",
+          "没有已加载的 Merge Request。": "No Merge Requests loaded.",
+          "需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。": "Token needs project and Merge Request read access. It is saved to ~/.laep-gitlab-token (0600) and only shown masked.",
+          "GitLab 连接测试": "GitLab connection test",
           "服务端执行 · 浏览器关闭不影响调度": "Server-side execution · schedules continue when the browser closes",
           编辑: "Edit",
           立即执行: "Run now",
@@ -450,15 +415,15 @@ window.__ModuleLoader__.load({
           "上次：": "Previous: ",
           从未执行: "Never run",
           "结果：": "Result: ",
-          "暂无调度。可直接绑定 LAEP Workflow，也可使用 Pipeline / DSH 兼容目标。": "No schedules. Bind a LAEP workflow or use a Pipeline / DSH compatibility target.",
+          "暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。": "No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools.",
           新建调度: "Create schedule",
           任务名称: "Task name",
           调度目标: "Schedule target",
           "LAEP Workflow（推荐）": "LAEP Workflow (recommended)",
-          "Pipeline：扫描 LLVM Issue": "Pipeline: scan LLVM issues",
-          "Pipeline：推进一步": "Pipeline: advance one step",
-          "兼容：DSH Schedule Task": "Compatibility: DSH Schedule Task",
-          "DSH Task ID（仅兼容目标需要）": "DSH Task ID (compatibility target only)",
+          "DSH Schedule Task": "DSH Schedule Task",
+          "DSH Task ID": "DSH Task ID",
+          "DSH Schedule Task ID": "DSH Schedule Task ID",
+          "选择会调用 laep_run_next_scheduled_task 的 DSH 任务": "Choose a DSH task that calls laep_run_next_scheduled_task.",
           自动生成工单标题: "Generated work item title",
           默认使用调度名称: "Defaults to schedule name",
           调度类型: "Schedule type",
@@ -481,7 +446,7 @@ window.__ModuleLoader__.load({
           "暂无 Workflow Run。": "No Workflow Runs.",
           调度执行历史: "Schedule execution history",
           "暂无调度执行记录。": "No schedule execution records.",
-          "统计基于 LAEP 持久化数据；Pipeline 工单在完成同步前不纳入所有指标。": "Metrics use persisted LAEP data. Pipeline tickets are excluded until synchronization completes.",
+          "统计基于 LAEP 持久化数据。": "Metrics use persisted LAEP data.",
           重试: "Retry",
           如何阅读可观测性数据: "How to read observability data",
           "Domain Events · 状态事实": "Domain events · State facts",
@@ -500,16 +465,13 @@ window.__ModuleLoader__.load({
           "背景、规则、示例、来源和注意事项": "Background, rules, examples, sources and caveats",
           "只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。": "Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.",
           留空禁用: "Leave empty to disable",
-          "允许定时任务扫描 LLVM 上游": "Allow scheduled scans of upstream LLVM",
           关闭: "Disable",
           开启: "Enable",
           "允许定时任务创建并启动 AI 修复 Workflow": "Allow schedules to create and start AI-fix workflows",
-          "手动触发不受自动化开关限制。Pipeline 暂停状态：": "Manual triggers bypass automation switches. Pipeline state: ",
-          "恢复 Pipeline": "Resume pipeline",
-          "暂停 Pipeline": "Pause pipeline",
           "待处理：": "Pending: ",
           "Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。": "Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.",
-          "Agent 执行只允许通过 DSH Harness Tool Context。HTTP API 不执行 Agent。GitHub 上游保持只读；远程 GitLab 写操作仍受现有 Pipeline 写前队列和配置策略约束。": "Agent execution is only allowed through the DSH Harness tool context. HTTP APIs do not execute Agents. GitHub upstream remains read-only; GitLab writes remain governed by the Pipeline write-ahead queue and policy.",
+          "此开关只控制自动调度；人工启动的 Workflow 不受影响。": "This switch only controls automatic schedules; manually started Workflows are unaffected.",
+          "Agent 通过 DSH Harness Tool Context 执行；HTTP API 不执行 Agent。GitHub 上游自动化只读。": "Agents run through the DSH Harness tool context; HTTP APIs do not execute Agents. GitHub upstream is read-only for automation.",
           "创建失败：": "Creation failed: ",
           "例如：LoongArch 某指令选择错误": "Example: incorrect instruction selection for a LoongArch opcode",
           "描述 / 验收标准": "Description / acceptance criteria",
@@ -517,11 +479,8 @@ window.__ModuleLoader__.load({
           "隔离 workspace 路径（实施任务必填，不能是主 checkout；留空则实施转人工）": "Isolated workspace path (required for implementation; never use the primary checkout; empty means manual handoff)",
           工作流: "Workflow",
           创建后立即启动: "Start immediately after creation",
-          "LLVM 上游 Issue · Pipeline": "Upstream LLVM issues · Pipeline",
-          "上游 ↗": "Upstream ↗",
-          "尚未发现上游 Issue，或 Pipeline 状态尚未初始化。": "No upstream issues found, or the pipeline has not initialized.",
           "搜索 Issue / WorkItem…": "Search issues / work items…",
-          "尚无已迁移或新建的 LAEP 工单。": "No migrated or newly created LAEP work items.",
+          "尚无 LAEP 工程工单。": "No LAEP work items yet.",
           "暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。": "No PatchSets. The issue-fix workflow registers one after implementation completes.",
           "工作流是怎么工作的？": "How do workflows work?",
           点击角色查看完整提示词: "Select a role to inspect its prompt",
@@ -529,7 +488,7 @@ window.__ModuleLoader__.load({
           无提示词文件: "no prompt file",
           角色定义: "Role definition",
           "角色目录定义职责与工具权限；它本身不是注入模型的完整提示词。实际执行模板见下方。": "The role catalog defines responsibilities and tool permissions; it is not the full prompt injected into the model. See the runtime templates below.",
-          "Pipeline Agent 实际提示词": "Pipeline Agent runtime prompts",
+          "LAEP Agent 实际提示词": "LAEP Agent runtime prompts",
           "以下是 gate / worker / checker 运行时加载的原始 Markdown 模板。{{变量}} 会在执行前填充；worker 和 checker 还包含 fix / revise 等模式。": "Raw Markdown templates loaded by gate / worker / checker. {{variables}} are filled before execution; worker and checker also include fix / revise modes.",
           有工单等待人工检查点: "A work item is waiting at a human checkpoint",
           "Language / 语言": "Language",
@@ -539,10 +498,7 @@ window.__ModuleLoader__.load({
           "API 加载失败：": "API error: ",
           "LAEP 平台": "LAEP platform",
           "LAEP 统一工单": "LAEP work items",
-          "Pipeline Agent 会话": "Pipeline Agent sessions",
-          "Pipeline 历史": "Pipeline history",
           操作审计: "Administrative audit",
-          "Pipeline 执行日志（Markdown）": "Pipeline execution log (Markdown)",
           持久化调度: "Persisted schedules",
           "Agent 角色目录": "Agent role catalog",
           "暂无领域事件。": "No domain events yet.",
@@ -780,14 +736,10 @@ window.__ModuleLoader__.load({
           const [issueSection, setIssueSection] = (0, import_react4.useState)("overview");
           const [issueWorkflowChoice, setIssueWorkflowChoice] = (0, import_react4.useState)("");
           const [settingsSection, setSettingsSection] = (0, import_react4.useState)("general");
-          const [pipelineIssueDetail, setPipelineIssueDetail] = (0, import_react4.useState)(null);
           const [selectedTask, setSelectedTask] = (0, import_react4.useState)(null);
           const [selectedRole, setSelectedRole] = (0, import_react4.useState)(null);
           const [editingSchedule, setEditingSchedule] = (0, import_react4.useState)(null);
           const [gitlabTest, setGitlabTest] = (0, import_react4.useState)(null);
-          const [newWebhookSecret, setNewWebhookSecret] = (0, import_react4.useState)("");
-          const [gitlabHooks, setGitlabHooks] = (0, import_react4.useState)([]);
-          const [webhookInfo, setWebhookInfo] = (0, import_react4.useState)(null);
           const [issueQuery, setIssueQuery] = (0, import_react4.useState)("");
           const [issueStatusFilter, setIssueStatusFilter] = (0, import_react4.useState)("");
           const [issuePriorityFilter, setIssuePriorityFilter] = (0, import_react4.useState)("");
@@ -840,7 +792,7 @@ window.__ModuleLoader__.load({
             eventRows = [],
             scheduleRuns = [],
             knowledgeEntries = [],
-            automation = { issue_scan_enabled: true, auto_fix_enabled: false },
+            automation = { auto_fix_enabled: false },
             waitingQueue = []
           } = data;
           (0, import_react4.useEffect)(() => {
@@ -935,21 +887,10 @@ window.__ModuleLoader__.load({
               setSelectedTask(null);
               setIssueSection("overview");
               setIssueWorkflowChoice("");
-              setPipelineIssueDetail(null);
               const detail = await api("work-items/" + id, { signal: request.signal });
               if (request.signal.aborted) return;
               setIssueDetail(detail);
               setView("issues");
-              const external = detail.source_ref?.id;
-              if (external && /^\d+$/.test(String(external))) {
-                try {
-                  const pipeline = await api(`pipeline/issues/${external}`, {
-                    signal: request.signal
-                  });
-                  if (!request.signal.aborted) setPipelineIssueDetail(pipeline);
-                } catch {
-                }
-              }
             } catch (e) {
               if (!request.signal.aborted)
                 say(
@@ -1007,7 +948,6 @@ window.__ModuleLoader__.load({
             expanded,
             failures,
             gitlabConfig,
-            gitlabHooks,
             gitlabProjects,
             gitlabTest,
             issueDetail,
@@ -1026,13 +966,11 @@ window.__ModuleLoader__.load({
             loadPatch,
             mergeRequests,
             narrow,
-            newWebhookSecret,
             openSession,
             openTaskSession,
             openWorkItem,
             panelRef,
             patchDetails,
-            pipelineIssueDetail,
             promptFiles,
             refresh,
             refreshing,
@@ -1056,7 +994,6 @@ window.__ModuleLoader__.load({
             setCreating,
             setEditingSchedule,
             setExpanded,
-            setGitlabHooks,
             setGitlabProjects,
             setGitlabTest,
             setIssueDetail,
@@ -1070,8 +1007,6 @@ window.__ModuleLoader__.load({
             setIssueWorkflowChoice,
             setKnowledgeQuery,
             setMergeRequests,
-            setNewWebhookSecret,
-            setPipelineIssueDetail,
             setSelectedRole,
             setSelectedSession,
             setSelectedWorkItem,
@@ -1079,7 +1014,6 @@ window.__ModuleLoader__.load({
             setSessionReturn,
             setSettingsSection,
             setView,
-            setWebhookInfo,
             setWorkflowEditorOpen,
             setWorkflowJson,
             settingsSection,
@@ -1089,7 +1023,6 @@ window.__ModuleLoader__.load({
             view,
             waitingQueue,
             waitingRuns,
-            webhookInfo,
             wfs,
             workflowEditorOpen,
             workflowJson,
@@ -2028,101 +1961,6 @@ window.__ModuleLoader__.load({
           "?": T.accent
           // untracked
         };
-        function WorktreeChanges({ worktree: wt }) {
-          const { betterSidebarService } = useHost();
-          const { text, t } = useLanguage();
-          if (!wt?.dir) return null;
-          const changes = wt.changes ?? [];
-          const svc = betterSidebarService();
-          const baseName = (p) => p.slice(p.lastIndexOf("/") + 1);
-          const dirName = (p) => p.lastIndexOf("/") >= 0 ? p.slice(0, p.lastIndexOf("/") + 1) : "";
-          const openDiff = (ch) => svc?.openTab({
-            type: "diff",
-            title: baseName(ch.path),
-            diff: {
-              kind: "worktree",
-              path: ch.path,
-              staged: !!ch.staged,
-              untracked: !!ch.untracked,
-              worktree: wt.dir,
-              repoRoot: wt.repo_root ?? wt.dir
-            }
-          });
-          const openFile = (ch) => svc?.openFile(void 0, wt.dir + "/" + ch.path, baseName(ch.path));
-          const miniBtn = {
-            fontSize: FS.hint,
-            color: T.link,
-            background: "none",
-            border: `1px solid ${T.borderSoft}`,
-            borderRadius: R.chip,
-            padding: "1px 7px",
-            cursor: "pointer"
-          };
-          return /* @__PURE__ */ import_react10.default.createElement(
-            "div",
-            {
-              style: {
-                borderTop: `1px solid ${T.borderSoft}`,
-                marginTop: 9,
-                paddingTop: 8
-              }
-            },
-            /* @__PURE__ */ import_react10.default.createElement("div", { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, text(wt.dir)),
-            changes.length === 0 ? /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginTop: 6 } }, t("wtNoChanges")) : /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 4 } }, changes.map((ch, i) => {
-              const cnt = [];
-              if (ch.additions != null)
-                cnt.push(
-                  /* @__PURE__ */ import_react10.default.createElement("span", { key: "a", style: { color: T.ok } }, `+${ch.additions}`)
-                );
-              if (ch.deletions != null)
-                cnt.push(
-                  /* @__PURE__ */ import_react10.default.createElement("span", { key: "d", style: { color: T.err, marginLeft: 4 } }, `-${ch.deletions}`)
-                );
-              return /* @__PURE__ */ import_react10.default.createElement(
-                "div",
-                {
-                  key: `${ch.staged ? "s" : "u"}:${i}:${ch.path}`,
-                  style: {
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "2px 0",
-                    fontSize: FS.title
-                  }
-                },
-                /* @__PURE__ */ import_react10.default.createElement(
-                  "span",
-                  {
-                    style: {
-                      color: WT_STATUS_COLOR[ch.status] ?? T.fg3,
-                      fontSize: FS.meta,
-                      width: 10,
-                      textAlign: "center",
-                      flexShrink: 0
-                    },
-                    title: ch.staged ? "staged" : "unstaged"
-                  },
-                  text(ch.status)
-                ),
-                /* @__PURE__ */ import_react10.default.createElement(
-                  "span",
-                  {
-                    style: {
-                      flex: 1,
-                      overflowWrap: "anywhere",
-                      minWidth: 0
-                    }
-                  },
-                  /* @__PURE__ */ import_react10.default.createElement("span", { style: { color: T.fg3 } }, text(dirName(ch.path))),
-                  /* @__PURE__ */ import_react10.default.createElement("span", null, text(baseName(ch.path)))
-                ),
-                cnt.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { style: { ...mono, fontSize: FS.hint, flexShrink: 0 } }, text(cnt)),
-                svc && /* @__PURE__ */ import_react10.default.createElement("span", { style: { display: "flex", gap: 4, flexShrink: 0 } }, /* @__PURE__ */ import_react10.default.createElement("button", { style: miniBtn, onClick: () => openDiff(ch) }, t("wtDiffBtn")), /* @__PURE__ */ import_react10.default.createElement("button", { style: miniBtn, onClick: () => openFile(ch) }, t("wtFileBtn")))
-              );
-            })),
-            svc && /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } }, t("wtOpenHint"))
-          );
-        }
         function WorkspacePath({ path: wsPath, branch }) {
           const { text, t } = useLanguage();
           if (!wsPath) return null;
@@ -2808,7 +2646,6 @@ window.__ModuleLoader__.load({
             setIssueSection,
             setExpanded,
             loadPatch,
-            pipelineIssueDetail,
             issueWorkflowChoice,
             wfs,
             busy,
@@ -2816,7 +2653,6 @@ window.__ModuleLoader__.load({
             sessions,
             openSession,
             setSelectedWorkItem,
-            setPipelineIssueDetail,
             issueSection
           } = useWorkspace();
           const { t, text, fmtTime: fmtTime2, evidenceLabel, relTime: relTime2, lang } = useLanguage();
@@ -3125,11 +2961,9 @@ window.__ModuleLoader__.load({
             if (newestPatch) setExpanded((previous) => ({ ...previous, [newestPatch.id]: true }));
             if (newestPatch) loadPatch(newestPatch.id);
           };
-          const actionHint = focusedTask?.status === "waiting_human" ? "需要人工检查后才能继续。" : focusedTask?.status === "running" ? "Agent 正在处理这一步。" : focusedTask?.status === "failed" ? "最近一步执行失败，可查看会话轨迹或重试运行。" : focusedTask ? "此步骤已就绪，请在 DSH 会话中调用 laep_run_next_task。" : latestRun?.status === "paused" ? "运行已暂停，可从此处恢复。" : latestRun?.status === "succeeded" ? "工作流已完成。" : latestRun?.status === "failed" ? "工作流运行失败，可查看失败步骤并重试。" : latestRun ? "暂无需要人工处理的步骤。" : pipelineIssueDetail ? "此工单由 Pipeline 驱动，请按当前阶段继续。" : "该工单尚未启动工作流。";
+          const actionHint = focusedTask?.status === "waiting_human" ? "需要人工检查后才能继续。" : focusedTask?.status === "running" ? "Agent 正在处理这一步。" : focusedTask?.status === "failed" ? "最近一步执行失败，可查看会话轨迹或重试运行。" : focusedTask ? "此步骤已就绪，请在 DSH 会话中调用 laep_run_next_task。" : latestRun?.status === "paused" ? "运行已暂停，可从此处恢复。" : latestRun?.status === "succeeded" ? "工作流已完成。" : latestRun?.status === "failed" ? "工作流运行失败，可查看失败步骤并重试。" : latestRun ? "暂无需要人工处理的步骤。" : "该工单尚未启动工作流。";
           const workflowChoice = issueWorkflowChoice || (wfs[0] ? `${wfs[0].id}@${wfs[0].version}` : "");
           const chosenWorkflow = wfs.find((flow) => `${flow.id}@${flow.version}` === workflowChoice);
-          const pipelineNext = pipelineIssueDetail?.next_action;
-          const pipelineNextText = typeof pipelineNext === "string" ? pipelineNext : pipelineNext?.instructions ?? pipelineNext?.reason ?? pipelineNext?.action;
           const issueContent = {
             overview: /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, latestRun ? /* @__PURE__ */ import_react13.default.createElement(Card, { title: "当前进展", extra: /* @__PURE__ */ import_react13.default.createElement(Pill, { s: latestRun.status }) }, /* @__PURE__ */ import_react13.default.createElement(
               "div",
@@ -3276,18 +3110,7 @@ window.__ModuleLoader__.load({
                 },
                 "重试工作流"
               )
-            ), /* @__PURE__ */ import_react13.default.createElement("div", { style: { ...small, marginTop: 9 } }, `运行 ID：${latestRun.id}`)) : pipelineIssueDetail ? /* @__PURE__ */ import_react13.default.createElement(
-              Card,
-              {
-                title: "Pipeline 当前进展",
-                extra: /* @__PURE__ */ import_react13.default.createElement(Pill, { s: pipelineIssueDetail.stage ?? w.status })
-              },
-              /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 13, fontWeight: 600 } }, text(pipelineNextText ?? "等待下一次 Pipeline 调度")),
-              /* @__PURE__ */ import_react13.default.createElement("div", { style: { ...small, marginTop: 6 } }, text(
-                pipelineIssueDetail.worktree?.branch ? `分支 ${pipelineIssueDetail.worktree.branch} · ${pipelineIssueDetail.worktree.changes?.length ?? pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件` : "Pipeline 工单阶段与产物已同步到此详情。"
-              )),
-              /* @__PURE__ */ import_react13.default.createElement(WorktreeChanges, { worktree: pipelineIssueDetail.worktree })
-            ) : /* @__PURE__ */ import_react13.default.createElement(Card, { title: "开始执行" }, wfs.length ? /* @__PURE__ */ import_react13.default.createElement(
+            ), /* @__PURE__ */ import_react13.default.createElement("div", { style: { ...small, marginTop: 9 } }, `运行 ID：${latestRun.id}`)) : /* @__PURE__ */ import_react13.default.createElement(Card, { title: "开始执行" }, wfs.length ? /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 style: {
@@ -3333,7 +3156,7 @@ window.__ModuleLoader__.load({
                 },
                 "启动工作流"
               )
-            ) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, "没有可用的工作流定义。请先在自动化配置中发布工作流。")), pipelineIssueDetail && latestRun && /* @__PURE__ */ import_react13.default.createElement("div", { style: { ...small, marginTop: -4 } }, `Pipeline 阶段：${pipelineIssueDetail.stage ?? "未知"}${pipelineNextText ? " · 下一步：" + pipelineNextText : ""}`), latestRun && /* @__PURE__ */ import_react13.default.createElement(Card, { title: "执行流程图" }, /* @__PURE__ */ import_react13.default.createElement(
+            ) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, "没有可用的工作流定义。请先在自动化配置中发布工作流。")), latestRun && /* @__PURE__ */ import_react13.default.createElement(Card, { title: "执行流程图" }, /* @__PURE__ */ import_react13.default.createElement(
               TaskGraph,
               {
                 key: latestRun.id,
@@ -3345,40 +3168,7 @@ window.__ModuleLoader__.load({
             sessions: /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react13.default.createElement(Card, { title: `${t("conversations")} · ${sessionsForIssue.length}` }, /* @__PURE__ */ import_react13.default.createElement("p", { style: { ...small, margin: "0 0 6px" } }, evidenceLabel(
               "按工作流运行和任务步骤归档",
               "Grouped by workflow run and task step"
-            )), sessionsForIssue.length ? sessionRunGroups : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, text("暂无已关联的 Agent 会话。"))), pipelineIssueDetail?.role_sessions?.length > 0 && /* @__PURE__ */ import_react13.default.createElement(Card, { title: "Pipeline Agent 会话" }, pipelineIssueDetail.role_sessions.map((session) => /* @__PURE__ */ import_react13.default.createElement(
-              "div",
-              {
-                key: session.id,
-                style: {
-                  borderTop: `1px solid ${T.borderSoft}`,
-                  padding: PAD.rowSub,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  flexWrap: "wrap"
-                }
-              },
-              /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 12 } }, text(session.role ?? session.label ?? "Agent")),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: { ...small, flex: 1 } }, `${session.events ?? 0} ${evidenceLabel("条记录", "events")}${session.started_at ? " · " + fmtTime2(session.started_at) : ""}`),
-              /* @__PURE__ */ import_react13.default.createElement(Pill, { s: session.status ?? "completed" }),
-              /* @__PURE__ */ import_react13.default.createElement("details", null, /* @__PURE__ */ import_react13.default.createElement("summary", { style: { cursor: "pointer", ...small } }, evidenceLabel("技术信息", "Technical details")), /* @__PURE__ */ import_react13.default.createElement("div", { style: { ...small, overflowWrap: "anywhere" } }, `${evidenceLabel("会话", "Session")}: ${session.id}`)),
-              /* @__PURE__ */ import_react13.default.createElement(
-                PrimButton,
-                {
-                  onClick: () => {
-                    const row = sessions.find(
-                      (item) => item.id === session.id
-                    ) ?? {
-                      ...session,
-                      number: pipelineIssueDetail.number ?? w.source_ref?.id,
-                      source: "pipeline"
-                    };
-                    return openSession(row, "issues");
-                  }
-                },
-                t("openSession")
-              )
-            )))),
+            )), sessionsForIssue.length ? sessionRunGroups : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, text("暂无已关联的 Agent 会话。")))),
             changes: /* @__PURE__ */ import_react13.default.createElement(
               Card,
               {
@@ -3395,59 +3185,6 @@ window.__ModuleLoader__.load({
                 extra: /* @__PURE__ */ import_react13.default.createElement("span", { style: small }, `${history.length} 条摘要 · ${events.length} 个事件`)
               },
               history.length ? historyTimeline : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, t("noHistory"))
-            ), pipelineIssueDetail && /* @__PURE__ */ import_react13.default.createElement(
-              Card,
-              {
-                title: "Pipeline 工件与原始记录",
-                extra: /* @__PURE__ */ import_react13.default.createElement("span", { style: small }, `${pipelineIssueDetail.events?.length ?? 0} 条事件`)
-              },
-              pipelineIssueDetail.worktree && /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginBottom: 8 } }, `工作树：${pipelineIssueDetail.worktree.dir ?? "—"} · 分支：${pipelineIssueDetail.worktree.branch ?? "—"} · ${pipelineIssueDetail.worktree.changed_files ?? 0} 个变更文件`),
-              /* @__PURE__ */ import_react13.default.createElement("details", null, /* @__PURE__ */ import_react13.default.createElement("summary", { style: { cursor: "pointer", fontSize: 12 } }, "Pipeline 事件详情"), (pipelineIssueDetail.events ?? []).slice().reverse().map((ev, i) => /* @__PURE__ */ import_react13.default.createElement(
-                "details",
-                {
-                  key: i,
-                  style: {
-                    borderTop: `1px solid ${T.borderSoft}`,
-                    padding: "6px 0"
-                  }
-                },
-                /* @__PURE__ */ import_react13.default.createElement("summary", { style: { cursor: "pointer", fontSize: 11 } }, `${ev.type ?? ev.event ?? "事件"} · ${ev.at ?? ev.timestamp ?? ""}`),
-                /* @__PURE__ */ import_react13.default.createElement(
-                  "pre",
-                  {
-                    style: {
-                      whiteSpace: "pre-wrap",
-                      overflowWrap: "anywhere",
-                      fontSize: 10,
-                      color: T.fg2
-                    }
-                  },
-                  text(
-                    JSON.stringify(
-                      ev.data ?? ev.payload ?? ev,
-                      null,
-                      2
-                    )
-                  )
-                )
-              ))),
-              pipelineIssueDetail?.log && /* @__PURE__ */ import_react13.default.createElement("details", { style: { marginTop: 8 } }, /* @__PURE__ */ import_react13.default.createElement("summary", { style: { cursor: "pointer", fontSize: 12 } }, "Pipeline 执行日志"), /* @__PURE__ */ import_react13.default.createElement(
-                "pre",
-                {
-                  style: {
-                    whiteSpace: "pre-wrap",
-                    overflowWrap: "anywhere",
-                    maxHeight: 500,
-                    overflow: "auto",
-                    fontSize: 11,
-                    color: T.fg2,
-                    background: T.layer1,
-                    borderRadius: R.inner,
-                    padding: 12
-                  }
-                },
-                text(pipelineIssueDetail.log)
-              ))
             ), /* @__PURE__ */ import_react13.default.createElement(
               Card,
               {
@@ -3515,7 +3252,6 @@ window.__ModuleLoader__.load({
                 onClick: () => {
                   setSelectedWorkItem(null);
                   setIssueDetail(null);
-                  setPipelineIssueDetail(null);
                 }
               },
               t("back")
@@ -3643,345 +3379,136 @@ window.__ModuleLoader__.load({
             gitlabConfig,
             act,
             narrow,
-            gitlabProjects,
             busy,
-            setGitlabTest,
-            setNewWebhookSecret,
-            newWebhookSecret,
-            say,
-            setGitlabHooks,
-            setWebhookInfo,
-            setMergeRequests,
+            gitlabProjects = [],
             setGitlabProjects,
-            webhookInfo,
-            gitlabHooks,
-            mergeRequests,
-            gitlabTest
+            mergeRequests = [],
+            setMergeRequests,
+            gitlabTest,
+            setGitlabTest,
+            say
           } = useWorkspace();
           const { api } = useHost();
           const { text } = useLanguage();
           const entries = gitlabConfig?.entries ?? {};
-          const value = (k) => entries[k]?.value ?? "";
-          const save = async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.target);
-            const values = {
-              gitlabUrl: f.get("gitlabUrl"),
-              gitlabProject: f.get("gitlabProject"),
-              gitlabTargetBranch: f.get("gitlabTargetBranch"),
-              webhookPublicUrl: f.get("webhookPublicUrl")
-            };
-            await act("gitlab:config", async () => {
-              const r = await api("integrations/gitlab/config", { body: { values } });
-              return r;
-            });
-          };
-          const usageRow = (name, badge, desc) => /* @__PURE__ */ import_react14.default.createElement(
-            "div",
-            {
-              key: name,
-              style: {
-                display: "flex",
-                gap: 8,
-                alignItems: "baseline",
-                borderTop: `1px solid ${T.borderSoft}`,
-                padding: "6px 0",
-                fontSize: FS.meta
-              }
-            },
-            /* @__PURE__ */ import_react14.default.createElement("b", { style: { flexShrink: 0 } }, text(name)),
-            /* @__PURE__ */ import_react14.default.createElement(
-              "span",
-              {
-                style: {
-                  flexShrink: 0,
-                  fontSize: FS.hint,
-                  color: T.fg3,
-                  border: `1px solid ${T.borderSoft}`,
-                  borderRadius: R.chip,
-                  padding: "1px 6px",
-                  whiteSpace: "nowrap"
+          const value = (key) => entries[key]?.value ?? "";
+          const save = async (event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            await act(
+              "gitlab:config",
+              () => api("integrations/gitlab/config", {
+                body: {
+                  values: {
+                    gitlabUrl: form.get("gitlabUrl"),
+                    gitlabProject: form.get("gitlabProject"),
+                    gitlabTargetBranch: form.get("gitlabTargetBranch")
+                  }
                 }
-              },
-              text(badge)
-            ),
-            /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: T.fg3, flex: 1, fontSize: FS.hint } }, text(desc))
-          );
+              })
+            );
+          };
+          const refreshGitLab = async () => {
+            try {
+              const [projects, requests] = await Promise.all([
+                api("integrations/gitlab/projects"),
+                api("integrations/gitlab/merge-requests")
+              ]);
+              setGitlabProjects(projects);
+              setMergeRequests(requests);
+              say("GitLab 数据已刷新");
+            } catch (error) {
+              say(error.message);
+            }
+          };
           return /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
               style: {
                 display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "1fr 1fr",
+                gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))",
                 gap: 12
               }
             },
-            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "GitLab 在流水线中的角色", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, lineHeight: 1.7 } }, text(
-              "内部 GitLab 是修复代码的 MR 审阅平台：GitHub 上游对自动化只读，Agent 的修复以 ai/* 分支推送到内部 GitLab 并自动创建 MR，人工审阅评论驱动下一轮修订。"
-            )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg2, marginTop: 6 } }, text(
-              "GitHub issue → Agent 修复 → 推送 ai/* 分支 → 自动创建 MR → 审阅人评论 → Webhook / 轮询感知 → 修订再推（循环）→ 人工合并"
-            ))),
-            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "流水线在哪些环节使用 GitLab", style: { gridColumn: "1 / -1" } }, text(
-              usageRow(
-                "发布",
-                "写",
-                "推送 ai/* 分支（仅允许 ai/ 前缀）+ 按下方 Target Branch 创建 MR；写操作走 Pipeline 写前队列。"
-              )
-            ), text(
-              usageRow(
-                "审阅",
-                "读+信号",
-                "轮询 MR 评论，并经下方 Webhook 接收 note / MR 事件；payload 仅作「有新审阅意见」信号，内容以 API 重读为准；系统与 CI 自身评论被过滤。"
-              )
-            ), text(usageRow("收尾", "写", "关闭 MR 并附原因评论。")), text(
-              usageRow(
-                "同步",
-                "写",
-                "本机 fetch 上游 main 后 force-push 到 GitLab main，使其恒等于 GitHub 上游。"
-              )
-            ), /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 8 } }, text(
-              "GitHub 上游保持只读；所有对 GitLab 的远程写操作受 Pipeline 写前队列与配置策略约束。"
-            ))),
-            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "GitLab 连接 · 内部审阅平台" }, /* @__PURE__ */ import_react14.default.createElement("form", { onSubmit: save }, /* @__PURE__ */ import_react14.default.createElement(Field, { label: "GitLab URL", hint: "内部 GitLab 站点地址" }, /* @__PURE__ */ import_react14.default.createElement(PrimInput, { name: "gitlabUrl", defaultValue: value("gitlabUrl") })), /* @__PURE__ */ import_react14.default.createElement(Field, { label: "Project Path", hint: "修复 MR 所在项目" }, /* @__PURE__ */ import_react14.default.createElement(PrimInput, { name: "gitlabProject", defaultValue: value("gitlabProject") })), /* @__PURE__ */ import_react14.default.createElement(Field, { label: "Target Branch", hint: "修复 MR 的目标分支" }, /* @__PURE__ */ import_react14.default.createElement(
+            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "GitLab 项目连接" }, /* @__PURE__ */ import_react14.default.createElement("form", { onSubmit: save }, /* @__PURE__ */ import_react14.default.createElement(Field, { label: "GitLab URL", hint: "内部 GitLab 站点地址" }, /* @__PURE__ */ import_react14.default.createElement(PrimInput, { name: "gitlabUrl", defaultValue: value("gitlabUrl"), required: true })), /* @__PURE__ */ import_react14.default.createElement(Field, { label: "Project Path", hint: "用于读取项目和 Merge Request" }, /* @__PURE__ */ import_react14.default.createElement(
+              PrimInput,
+              {
+                name: "gitlabProject",
+                defaultValue: value("gitlabProject"),
+                required: true
+              }
+            )), /* @__PURE__ */ import_react14.default.createElement(Field, { label: "Target Branch" }, /* @__PURE__ */ import_react14.default.createElement(
               PrimInput,
               {
                 name: "gitlabTargetBranch",
                 defaultValue: value("gitlabTargetBranch")
               }
-            )), /* @__PURE__ */ import_react14.default.createElement(Field, { label: "Webhook Callback URL", hint: "GitLab 在 MR / 评论事件时回调此地址" }, /* @__PURE__ */ import_react14.default.createElement(
-              PrimInput,
-              {
-                name: "webhookPublicUrl",
-                defaultValue: value("webhookPublicUrl")
-              }
-            )), gitlabProjects.length > 0 && /* @__PURE__ */ import_react14.default.createElement(Field, { label: "可访问 GitLab Projects" }, /* @__PURE__ */ import_react14.default.createElement(
+            )), gitlabProjects.length > 0 && /* @__PURE__ */ import_react14.default.createElement(Field, { label: "可访问项目" }, /* @__PURE__ */ import_react14.default.createElement(
               "select",
               {
                 style: inputStyle,
                 value: value("gitlabProject"),
-                onChange: (e) => act(
+                onChange: (event) => act(
                   "gitlab:project",
                   () => api("integrations/gitlab/config", {
                     body: {
-                      values: {
-                        gitlabProject: e.target.value
-                      }
+                      values: { gitlabProject: event.target.value }
                     }
                   })
                 )
               },
-              gitlabProjects.map((p) => /* @__PURE__ */ import_react14.default.createElement("option", { key: p.id, value: p.path_with_namespace }, text(p.path_with_namespace)))
-            )), /* @__PURE__ */ import_react14.default.createElement(
-              "div",
+              gitlabProjects.map((project) => /* @__PURE__ */ import_react14.default.createElement("option", { key: project.id, value: project.path_with_namespace }, text(project.path_with_namespace)))
+            )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8 } }, /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, text("保存连接配置")), /* @__PURE__ */ import_react14.default.createElement(
+              PrimButton,
               {
-                style: {
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  marginTop: 8
-                }
+                disabled: busy != null,
+                onClick: () => act("gitlab:test", async () => {
+                  const result = await api("integrations/gitlab/test", {
+                    body: {}
+                  });
+                  setGitlabTest(result);
+                  return { summary: "连接测试完成" };
+                })
               },
-              /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, text("保存连接配置")),
-              /* @__PURE__ */ import_react14.default.createElement(
-                PrimButton,
-                {
-                  disabled: busy != null,
-                  onClick: () => act("gitlab:test", async () => {
-                    const r = await api("integrations/gitlab/test", {
-                      body: {}
-                    });
-                    setGitlabTest(r);
-                    return { summary: "连接测试完成" };
-                  })
-                },
-                text("测试连接")
-              )
-            ))),
-            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "凭据与 Webhook Secret" }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: 11, color: T.fg3, marginBottom: 5 } }, text("当前 Token：" + (gitlabConfig?.token?.masked ?? "未配置"))), /* @__PURE__ */ import_react14.default.createElement(
+              text("测试连接")
+            )))),
+            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "GitLab Personal Access Token" }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 8 } }, text("当前 Token：" + (gitlabConfig?.token?.masked ?? "未配置"))), /* @__PURE__ */ import_react14.default.createElement(
               "form",
               {
-                onSubmit: async (e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.target);
+                onSubmit: async (event) => {
+                  event.preventDefault();
+                  const formElement = event.currentTarget;
+                  const form = new FormData(formElement);
                   await act(
                     "gitlab:token",
                     () => api("integrations/gitlab/token", {
-                      body: { token: f.get("token") }
+                      body: { token: form.get("token") }
                     })
                   );
-                  e.target.reset();
+                  formElement.reset();
                 }
               },
               /* @__PURE__ */ import_react14.default.createElement(
                 Field,
                 {
                   label: "更新 Personal Access Token",
-                  hint: "PAT 需具备 api + write_repository 权限；保存至 ~/.llvm-pipeline-gitlab-token（0600），界面仅显示掩码。"
+                  hint: "需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。"
                 },
                 /* @__PURE__ */ import_react14.default.createElement(PrimInput, { name: "token", type: "password", required: true, placeholder: "glpat-…" })
               ),
               /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, text("安全保存 Token"))
-            ), /* @__PURE__ */ import_react14.default.createElement(
-              "div",
-              {
-                style: {
-                  borderTop: `1px solid ${T.borderSoft}`,
-                  marginTop: 12,
-                  paddingTop: 12
-                }
-              },
-              /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: 11, color: T.fg3, marginBottom: 5 } }, text("Webhook Secret：" + (gitlabConfig?.webhook?.masked ?? "未配置"))),
-              /* @__PURE__ */ import_react14.default.createElement(
-                PrimButton,
-                {
-                  disabled: busy != null,
-                  onClick: () => act("gitlab:webhook-secret", async () => {
-                    const r = await api("integrations/gitlab/webhook-secret", {
-                      body: {}
-                    });
-                    setNewWebhookSecret(r.secret ?? "");
-                    return {
-                      summary: "Webhook Secret 已生成，请立即复制并粘贴到 GitLab"
-                    };
-                  })
-                },
-                text("生成 / 轮换 Secret")
-              ),
-              newWebhookSecret && /* @__PURE__ */ import_react14.default.createElement("div", { style: { marginTop: 8 } }, /* @__PURE__ */ import_react14.default.createElement(
-                "code",
-                {
-                  style: {
-                    ...mono,
-                    display: "block",
-                    padding: 8,
-                    background: T.layer2,
-                    borderRadius: R.chip
-                  }
-                },
-                text(newWebhookSecret)
-              ), /* @__PURE__ */ import_react14.default.createElement(
-                PrimButton,
-                {
-                  onClick: () => {
-                    navigator.clipboard?.writeText(newWebhookSecret);
-                    say("Secret 已复制");
-                  }
-                },
-                text("复制 Secret")
-              )),
-              /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: 11, color: T.fg3, marginTop: 8 } }, text(
-                "Webhook 接收端沿用 Pipeline 的签名校验、事件去重和投递记录。Secret 仅在生成时明文返回一次。"
-              ))
-            )),
+            ), gitlabTest && /* @__PURE__ */ import_react14.default.createElement("div", { style: { marginTop: 10, fontSize: FS.meta } }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", text(gitlabTest.project ?? "GitLab 连接测试"))),
             /* @__PURE__ */ import_react14.default.createElement(
               Card,
               {
-                title: "项目 Webhook 与 MR 列表",
-                extra: /* @__PURE__ */ import_react14.default.createElement(
-                  PrimButton,
-                  {
-                    onClick: async () => {
-                      try {
-                        const [hooks, mrs, projects] = await Promise.all([
-                          api("integrations/gitlab/webhooks"),
-                          api("integrations/gitlab/merge-requests"),
-                          api("integrations/gitlab/projects")
-                        ]);
-                        setGitlabHooks(hooks.items ?? []);
-                        setWebhookInfo(hooks);
-                        setMergeRequests(mrs);
-                        setGitlabProjects(projects);
-                        say("GitLab 项目数据已刷新");
-                      } catch (e) {
-                        say(e.message);
-                      }
-                    }
-                  },
-                  text("刷新 GitLab 数据")
-                )
+                title: "Merge Requests",
+                style: { gridColumn: "1 / -1" },
+                extra: /* @__PURE__ */ import_react14.default.createElement(PrimButton, { disabled: busy != null, onClick: refreshGitLab }, text("刷新 GitLab 数据"))
               },
-              /* @__PURE__ */ import_react14.default.createElement(
-                PrimButton,
-                {
-                  variant: "primary",
-                  onClick: () => act(
-                    "gitlab:webhook-register",
-                    () => api("integrations/gitlab/webhooks", {
-                      body: {
-                        url: value("webhookPublicUrl"),
-                        events: {
-                          issues_events: true,
-                          merge_requests_events: true,
-                          note_events: true,
-                          pipeline_events: true
-                        }
-                      }
-                    })
-                  )
-                },
-                text("在 GitLab 自动注册 / 更新 Webhook")
-              ),
-              webhookInfo?.stats && /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } }, `Webhook 最近 24h：${webhookInfo.stats.count_24h} events · Last ${webhookInfo.stats.last_at ?? "never"}`),
-              gitlabHooks.map((x) => /* @__PURE__ */ import_react14.default.createElement(
+              mergeRequests.length ? mergeRequests.slice(0, 30).map((request) => /* @__PURE__ */ import_react14.default.createElement(
                 "div",
                 {
-                  key: x.id,
-                  style: {
-                    borderTop: `1px solid ${T.borderSoft}`,
-                    padding: PAD.rowSub,
-                    fontSize: FS.meta
-                  }
-                },
-                /* @__PURE__ */ import_react14.default.createElement("b", null, text("Hook #" + x.id)),
-                text(" · " + x.url),
-                /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: T.fg3 } }, text(" · MR " + x.merge_requests_events + " · Notes " + x.note_events)),
-                /* @__PURE__ */ import_react14.default.createElement(
-                  PrimButton,
-                  {
-                    onClick: () => act(
-                      "gitlab:hook-test:" + x.id,
-                      () => api("integrations/gitlab/webhooks/" + x.id + "/test", {
-                        body: {}
-                      })
-                    )
-                  },
-                  text("发送测试")
-                ),
-                /* @__PURE__ */ import_react14.default.createElement(
-                  PrimButton,
-                  {
-                    onClick: () => {
-                      if (confirm("确认删除 GitLab Webhook？"))
-                        act(
-                          "gitlab:hook-delete:" + x.id,
-                          () => api("integrations/gitlab/webhooks/" + x.id, {
-                            method: "DELETE"
-                          })
-                        );
-                    }
-                  },
-                  text("删除")
-                )
-              )),
-              webhookInfo?.deliveries?.length > 0 && /* @__PURE__ */ import_react14.default.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ import_react14.default.createElement("b", { style: { fontSize: 11 } }, "Webhook Delivery History"), webhookInfo.deliveries.map((d, i) => /* @__PURE__ */ import_react14.default.createElement(
-                "div",
-                {
-                  key: i,
-                  style: {
-                    borderTop: `1px solid ${T.borderSoft}`,
-                    padding: "5px 0",
-                    fontSize: FS.hint,
-                    color: T.fg3
-                  }
-                },
-                text(
-                  (d.at ?? "") + " · " + (d.object_kind ?? "unknown") + " · " + (d.action ?? "received") + " · MR !" + (d.iid ?? "—")
-                )
-              ))),
-              mergeRequests.slice(0, 15).map((x) => /* @__PURE__ */ import_react14.default.createElement(
-                "div",
-                {
-                  key: x.id,
+                  key: request.id,
                   style: {
                     borderTop: `1px solid ${T.borderSoft}`,
                     padding: PAD.rowSub,
@@ -3991,32 +3518,16 @@ window.__ModuleLoader__.load({
                 /* @__PURE__ */ import_react14.default.createElement(
                   "a",
                   {
-                    href: x.web_url,
+                    href: request.web_url,
                     target: "_blank",
                     rel: "noreferrer",
                     style: { color: T.link }
                   },
-                  text("!" + x.iid + " " + x.title)
+                  text("!" + request.iid + " " + request.title)
                 ),
-                /* @__PURE__ */ import_react14.default.createElement("span", { style: { float: "right" } }, text(x.state))
-              ))
-            ),
-            gitlabTest && /* @__PURE__ */ import_react14.default.createElement(Card, { title: "连接测试" }, gitlabTest.map((x) => /* @__PURE__ */ import_react14.default.createElement(
-              "div",
-              {
-                key: x.name,
-                style: {
-                  borderTop: `1px solid ${T.borderSoft}`,
-                  padding: PAD.rowSub,
-                  fontSize: FS.meta
-                }
-              },
-              /* @__PURE__ */ import_react14.default.createElement(Pill, { s: x.ok ? "succeeded" : "failed" }),
-              " ",
-              text(x.name),
-              " · ",
-              text(x.detail)
-            )))
+                /* @__PURE__ */ import_react14.default.createElement("span", { style: { float: "right" } }, text(request.state))
+              )) : /* @__PURE__ */ import_react14.default.createElement(EmptyState, null, text("没有已加载的 Merge Request。"))
+            )
           );
         }
 
@@ -4024,7 +3535,6 @@ window.__ModuleLoader__.load({
         function Settings() {
           const {
             cc,
-            gitlabConfig,
             narrow,
             automation,
             act,
@@ -4034,50 +3544,6 @@ window.__ModuleLoader__.load({
           } = useWorkspace();
           const { text, lang } = useLanguage();
           const { api } = useHost();
-          const paused = !!cc?.pipeline?.paused;
-          const modelFields = ["gate", "worker", "checker"].map((k) => /* @__PURE__ */ import_react15.default.createElement(Field, { key: k, label: "Model route · " + k }, /* @__PURE__ */ import_react15.default.createElement(
-            PrimInput,
-            {
-              name: "model_" + k,
-              defaultValue: gitlabConfig?.entries?.["model_" + k]?.value ?? "",
-              placeholder: "provider/model@reasoning"
-            }
-          )));
-          const notifyFields = [
-            /* @__PURE__ */ import_react15.default.createElement(Field, { key: "Email recipient", label: "Email recipient" }, /* @__PURE__ */ import_react15.default.createElement(
-              PrimInput,
-              {
-                name: "notify_email_to",
-                defaultValue: gitlabConfig?.entries?.notify_email_to?.value ?? ""
-              }
-            )),
-            /* @__PURE__ */ import_react15.default.createElement(Field, { key: "Email sender", label: "Email sender" }, /* @__PURE__ */ import_react15.default.createElement(
-              PrimInput,
-              {
-                name: "notify_email_from",
-                defaultValue: gitlabConfig?.entries?.notify_email_from?.value ?? ""
-              }
-            )),
-            /* @__PURE__ */ import_react15.default.createElement(Field, { key: "IM webhook URL", label: "IM webhook URL" }, /* @__PURE__ */ import_react15.default.createElement(
-              PrimInput,
-              {
-                name: "imWebhookUrl",
-                defaultValue: gitlabConfig?.entries?.imWebhookUrl?.value ?? "",
-                placeholder: "留空禁用"
-              }
-            )),
-            /* @__PURE__ */ import_react15.default.createElement(Field, { key: "IM platform", label: "IM platform" }, /* @__PURE__ */ import_react15.default.createElement(
-              "select",
-              {
-                name: "imWebhookKind",
-                defaultValue: gitlabConfig?.entries?.imWebhookKind?.value ?? "feishu",
-                style: inputStyle
-              },
-              /* @__PURE__ */ import_react15.default.createElement("option", { value: "feishu" }, "Feishu"),
-              /* @__PURE__ */ import_react15.default.createElement("option", { value: "dingtalk" }, "DingTalk"),
-              /* @__PURE__ */ import_react15.default.createElement("option", { value: "wecom" }, "WeCom")
-            ))
-          ];
           const general = /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
@@ -4087,21 +3553,7 @@ window.__ModuleLoader__.load({
                 gap: 12
               }
             },
-            /* @__PURE__ */ import_react15.default.createElement(Card, { title: "Automation Control" }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react15.default.createElement("b", { style: { fontSize: FS.title } }, "Automatic Issue Scanning"), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("允许定时任务扫描 LLVM 上游"))), /* @__PURE__ */ import_react15.default.createElement(Pill, { s: automation.issue_scan_enabled ? "enabled" : "disabled" }), /* @__PURE__ */ import_react15.default.createElement(
-              PrimButton,
-              {
-                onClick: () => act("automation:scan", async () => {
-                  const x = await api("automation", {
-                    body: {
-                      issue_scan_enabled: !automation.issue_scan_enabled
-                    }
-                  });
-                  setAutomation(x);
-                  return x;
-                })
-              },
-              text(automation.issue_scan_enabled ? "关闭" : "开启")
-            )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react15.default.createElement("b", { style: { fontSize: FS.title } }, "Automatic AI Fix"), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("允许定时任务创建并启动 AI 修复 Workflow"))), /* @__PURE__ */ import_react15.default.createElement(Pill, { s: automation.auto_fix_enabled ? "enabled" : "disabled" }), /* @__PURE__ */ import_react15.default.createElement(
+            /* @__PURE__ */ import_react15.default.createElement(Card, { title: "Automation Control" }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react15.default.createElement("b", { style: { fontSize: FS.title } }, "Automatic AI Fix"), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("允许定时任务创建并启动 AI 修复 Workflow"))), /* @__PURE__ */ import_react15.default.createElement(Pill, { s: automation.auto_fix_enabled ? "enabled" : "disabled" }), /* @__PURE__ */ import_react15.default.createElement(
               PrimButton,
               {
                 variant: automation.auto_fix_enabled ? "outline" : "primary",
@@ -4116,18 +3568,7 @@ window.__ModuleLoader__.load({
                 })
               },
               text(automation.auto_fix_enabled ? "关闭" : "开启")
-            )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("手动触发不受自动化开关限制。Pipeline 暂停状态："), /* @__PURE__ */ import_react15.default.createElement(Pill, { s: paused ? "paused" : "running" }), /* @__PURE__ */ import_react15.default.createElement(
-              PrimButton,
-              {
-                onClick: () => act(
-                  "automation:pipeline",
-                  () => api("pipeline/" + (paused ? "resume" : "pause"), {
-                    body: {}
-                  })
-                )
-              },
-              text(paused ? "恢复 Pipeline" : "暂停 Pipeline")
-            )))),
+            )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("此开关只控制自动调度；人工启动的 Workflow 不受影响。")))),
             /* @__PURE__ */ import_react15.default.createElement(Card, { title: "Durable Outbox" }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.meta } }, text("待处理："), text(cc?.counts?.pending_outbox ?? 0)), /* @__PURE__ */ import_react15.default.createElement(
               PrimButton,
               {
@@ -4135,55 +3576,8 @@ window.__ModuleLoader__.load({
               },
               text("立即处理事件队列")
             ), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: 11, color: T.fg3, marginTop: 8 } }, text("Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。"))),
-            /* @__PURE__ */ import_react15.default.createElement(Card, { title: "Agent Model Routing" }, /* @__PURE__ */ import_react15.default.createElement(
-              "form",
-              {
-                onSubmit: async (e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.target);
-                  await act(
-                    "settings:model-routing",
-                    () => api("integrations/gitlab/config", {
-                      body: {
-                        values: {
-                          model_gate: f.get("model_gate"),
-                          model_worker: f.get("model_worker"),
-                          model_checker: f.get("model_checker")
-                        }
-                      }
-                    })
-                  );
-                }
-              },
-              text(modelFields),
-              /* @__PURE__ */ import_react15.default.createElement(PrimButton, { variant: "primary", type: "submit" }, text("保存模型路由"))
-            )),
-            /* @__PURE__ */ import_react15.default.createElement(Card, { title: "Notifications" }, /* @__PURE__ */ import_react15.default.createElement(
-              "form",
-              {
-                onSubmit: async (e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.target);
-                  await act(
-                    "settings:notifications",
-                    () => api("integrations/gitlab/config", {
-                      body: {
-                        values: {
-                          notify_email_to: f.get("notify_email_to"),
-                          notify_email_from: f.get("notify_email_from"),
-                          imWebhookUrl: f.get("imWebhookUrl"),
-                          imWebhookKind: f.get("imWebhookKind")
-                        }
-                      }
-                    })
-                  );
-                }
-              },
-              text(notifyFields),
-              /* @__PURE__ */ import_react15.default.createElement(PrimButton, { variant: "primary", type: "submit" }, text("保存通知配置"))
-            )),
             /* @__PURE__ */ import_react15.default.createElement(Card, { title: "Runtime & Safety" }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: 11, color: T.fg3 } }, text(
-              "Agent 执行只允许通过 DSH Harness Tool Context。HTTP API 不执行 Agent。GitHub 上游保持只读；远程 GitLab 写操作仍受现有 Pipeline 写前队列和配置策略约束。"
+              "Agent 通过 DSH Harness Tool Context 执行；HTTP API 不执行 Agent。GitHub 上游自动化只读。"
             )))
           );
           const tabs = [
@@ -4231,20 +3625,14 @@ window.__ModuleLoader__.load({
             setIssueQuery,
             setIssuePage,
             narrow,
-            busy,
-            act,
             setIssueStatusFilter,
             setIssuePriorityFilter,
             setIssueKindFilter,
             setIssueTagFilter
           } = useWorkspace();
-          const { lang, text, relTime: relTime2, statusLabel: statusLabel2 } = useLanguage();
-          const { api } = useHost();
+          const { lang, text, statusLabel: statusLabel2 } = useLanguage();
           const query = issueQuery.trim().toLowerCase();
           const allItems = cc?.work_items ?? [];
-          const upstreamIssues = (cc?.pipeline?.issues ?? []).filter(
-            (issue) => !query || `${issue.number} ${issue.title} ${issue.stage}`.toLowerCase().includes(query)
-          );
           const matchingItems = allItems.filter(
             (item) => (!issueStatusFilter || item.status === issueStatusFilter) && (!issuePriorityFilter || item.priority === issuePriorityFilter) && (!issueKindFilter || item.kind === issueKindFilter) && (!issueTagFilter || (item.subsystem_tags ?? []).includes(issueTagFilter)) && (!query || `${item.title} ${item.description} ${item.source_ref?.id ?? ""} ${(item.subsystem_tags ?? []).join(" ")}`.toLowerCase().includes(query))
           );
@@ -4338,75 +3726,6 @@ window.__ModuleLoader__.load({
             )
           );
           return /* @__PURE__ */ import_react16.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react16.default.createElement(
-            Card,
-            {
-              title: lang === "zh" ? "LLVM 上游 Issue · Pipeline" : "LLVM upstream issues · Pipeline",
-              extra: /* @__PURE__ */ import_react16.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  disabled: busy != null,
-                  onClick: () => act("pipeline:poll", () => api("pipeline/poll", { body: {} }))
-                },
-                text("立即扫描上游")
-              ), /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  disabled: busy != null || cc?.pipeline?.paused,
-                  onClick: () => act("pipeline:advance", () => api("pipeline/advance", { body: {} }))
-                },
-                text("手动推进流水线")
-              ), /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  disabled: busy != null,
-                  onClick: () => act(
-                    "pipeline:pause",
-                    () => api(`pipeline/${cc?.pipeline?.paused ? "resume" : "pause"}`, {
-                      body: {}
-                    })
-                  )
-                },
-                text(cc?.pipeline?.paused ? "恢复自动处理" : "暂停自动处理")
-              ), /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  disabled: busy != null,
-                  onClick: () => act("pipeline:sync", () => api("pipeline/sync", { body: {} }))
-                },
-                text("导入 LAEP 工单")
-              ))
-            },
-            upstreamIssues.length ? upstreamIssues.map((issue) => /* @__PURE__ */ import_react16.default.createElement(
-              "div",
-              {
-                key: issue.number,
-                style: {
-                  borderTop: `1px solid ${T.borderSoft}`,
-                  padding: "9px 0",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  flexWrap: "wrap"
-                }
-              },
-              /* @__PURE__ */ import_react16.default.createElement("b", { style: { fontSize: 12 } }, `#${issue.number} ${issue.title}`),
-              /* @__PURE__ */ import_react16.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react16.default.createElement(Pill, { s: issue.stage }),
-              /* @__PURE__ */ import_react16.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, relTime2(issue.updated_at)),
-              issue.url && /* @__PURE__ */ import_react16.default.createElement(
-                "a",
-                {
-                  href: issue.url,
-                  target: "_blank",
-                  rel: "noreferrer",
-                  style: { color: T.link, fontSize: 11 }
-                },
-                text("上游 ↗")
-              )
-            )) : /* @__PURE__ */ import_react16.default.createElement(EmptyState, null, text(
-              query ? lang === "zh" ? "没有匹配的上游 Issue。" : "No matching upstream issues." : lang === "zh" ? "尚未发现上游 Issue，或 Pipeline 状态尚未初始化。" : "No upstream issues found, or the Pipeline has not initialized."
-            ))
-          ), /* @__PURE__ */ import_react16.default.createElement(
             Card,
             {
               title: [
@@ -4511,7 +3830,7 @@ window.__ModuleLoader__.load({
                 text(tag)
               ))
             ), text(priorityGuide), workItems.length ? workItems.map((item) => /* @__PURE__ */ import_react16.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react16.default.createElement(EmptyState, null, text(
-              query || issueStatusFilter || issuePriorityFilter || issueKindFilter || issueTagFilter ? lang === "zh" ? "没有匹配的 LAEP 工单。请调整筛选条件。" : "No matching LAEP work items. Adjust the filters." : lang === "zh" ? "尚无已迁移或新建的 LAEP 工单。" : "No migrated or newly created LAEP work items."
+              query || issueStatusFilter || issuePriorityFilter || issueKindFilter || issueTagFilter ? lang === "zh" ? "没有匹配的 LAEP 工单。请调整筛选条件。" : "No matching LAEP work items. Adjust the filters." : lang === "zh" ? "尚无 LAEP 工程工单。" : "No migrated or newly created LAEP work items."
             )), matchingItems.length > pageSize && /* @__PURE__ */ import_react16.default.createElement(
               "div",
               {
@@ -4802,12 +4121,14 @@ window.__ModuleLoader__.load({
           const submit = async (e) => {
             e.preventDefault();
             const f = new FormData(e.target);
+            const workflowRef = String(f.get("workflow_ref") ?? "");
+            const [workflowId, workflowVersion] = workflowRef.split("@");
             const body = {
               name: f.get("name"),
               kind: f.get("kind"),
               target_type: f.get("target_type"),
-              workflow_id: String(f.get("workflow_ref") || "").split("@")[0],
-              workflow_version: Number(String(f.get("workflow_ref") || "@1").split("@")[1] || 1),
+              workflow_id: workflowId,
+              workflow_version: workflowVersion ? Number(workflowVersion) : void 0,
               interval_minutes: Number(f.get("interval_minutes") || 30),
               cron: f.get("cron"),
               timezone: f.get("timezone") || "Asia/Shanghai",
@@ -4927,7 +4248,7 @@ window.__ModuleLoader__.load({
                   )
                 ),
                 /* @__PURE__ */ import_react19.default.createElement("div", { style: { fontSize: 11, color: T.fg3 } }, text(
-                  (x.kind === "interval" ? `每 ${x.interval_minutes} 分钟` : `Cron ${x.cron}`) + ` · ${x.timezone} · ` + (x.target_type === "workflow" ? "Workflow " + x.workflow_id + "@" + x.workflow_version : x.target_type === "pipeline_poll" ? "Issue Scan" : x.target_type === "pipeline_advance" ? "Pipeline Advance" : "DSH Task " + x.dsh_task_id)
+                  (x.kind === "interval" ? `每 ${x.interval_minutes} 分钟` : `Cron ${x.cron}`) + ` · ${x.timezone} · ` + (x.target_type === "workflow" ? "Workflow " + x.workflow_id + "@" + x.workflow_version : "DSH Schedule Task " + x.dsh_task_id)
                 )),
                 /* @__PURE__ */ import_react19.default.createElement(
                   "div",
@@ -4950,9 +4271,7 @@ window.__ModuleLoader__.load({
                     "结果：" + x.last_status + (x.last_error ? " · " + x.last_error : "")
                   ))
                 )
-              )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, text(
-                "暂无调度。可直接绑定 LAEP Workflow，也可使用 Pipeline / DSH 兼容目标。"
-              ))
+              )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, text("暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。"))
             ),
             /* @__PURE__ */ import_react19.default.createElement(Card, { title: "新建调度" }, /* @__PURE__ */ import_react19.default.createElement("form", { onSubmit: submit }, /* @__PURE__ */ import_react19.default.createElement(Field, { label: "任务名称" }, /* @__PURE__ */ import_react19.default.createElement(
               PrimInput,
@@ -4960,7 +4279,7 @@ window.__ModuleLoader__.load({
                 name: "name",
                 required: true,
                 defaultValue: editingSchedule?.name ?? "",
-                placeholder: "LLVM Issue Scan"
+                placeholder: "定时 LLVM 工作流"
               }
             )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: "调度目标" }, /* @__PURE__ */ import_react19.default.createElement(
               "select",
@@ -4970,9 +4289,7 @@ window.__ModuleLoader__.load({
                 style: inputStyle
               },
               /* @__PURE__ */ import_react19.default.createElement("option", { value: "workflow" }, text("LAEP Workflow（推荐）")),
-              /* @__PURE__ */ import_react19.default.createElement("option", { value: "pipeline_poll" }, text("Pipeline：扫描 LLVM Issue")),
-              /* @__PURE__ */ import_react19.default.createElement("option", { value: "pipeline_advance" }, text("Pipeline：推进一步")),
-              /* @__PURE__ */ import_react19.default.createElement("option", { value: "dsh_task" }, text("兼容：DSH Schedule Task"))
+              /* @__PURE__ */ import_react19.default.createElement("option", { value: "dsh_task" }, text("DSH Schedule Task"))
             )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: "LAEP Workflow" }, /* @__PURE__ */ import_react19.default.createElement(
               "select",
               {
@@ -4981,22 +4298,29 @@ window.__ModuleLoader__.load({
                 style: inputStyle
               },
               wfs.map((w) => /* @__PURE__ */ import_react19.default.createElement("option", { key: w.id + "@" + w.version, value: w.id + "@" + w.version }, text(w.name + " · " + w.id + "@v" + w.version)))
-            )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: "DSH Task ID（仅兼容目标需要）" }, dshSchedules.items.length ? /* @__PURE__ */ import_react19.default.createElement(
-              "select",
+            )), /* @__PURE__ */ import_react19.default.createElement(
+              Field,
               {
-                name: "dsh_task_id",
-                defaultValue: editingSchedule?.dsh_task_id ?? void 0,
-                style: inputStyle
+                label: "DSH Schedule Task ID",
+                hint: "选择会调用 laep_run_next_scheduled_task 的 DSH 任务"
               },
-              dshSchedules.items.map((x) => /* @__PURE__ */ import_react19.default.createElement("option", { key: x.id, value: x.id }, `${x.title} · ${x.id}`))
-            ) : /* @__PURE__ */ import_react19.default.createElement(
-              PrimInput,
-              {
-                name: "dsh_task_id",
-                defaultValue: editingSchedule?.dsh_task_id ?? "",
-                placeholder: "DSH Schedule Task ID"
-              }
-            )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: "自动生成工单标题" }, /* @__PURE__ */ import_react19.default.createElement(
+              dshSchedules.items.length ? /* @__PURE__ */ import_react19.default.createElement(
+                "select",
+                {
+                  name: "dsh_task_id",
+                  defaultValue: editingSchedule?.dsh_task_id ?? void 0,
+                  style: inputStyle
+                },
+                dshSchedules.items.map((x) => /* @__PURE__ */ import_react19.default.createElement("option", { key: x.id, value: x.id }, `${x.title} · ${x.id}`))
+              ) : /* @__PURE__ */ import_react19.default.createElement(
+                PrimInput,
+                {
+                  name: "dsh_task_id",
+                  defaultValue: editingSchedule?.dsh_task_id ?? "",
+                  placeholder: "DSH Schedule Task ID"
+                }
+              )
+            ), /* @__PURE__ */ import_react19.default.createElement(Field, { label: "自动生成工单标题" }, /* @__PURE__ */ import_react19.default.createElement(
               PrimInput,
               {
                 name: "item_title",
@@ -5147,7 +4471,7 @@ window.__ModuleLoader__.load({
                 pass_rate: a.quality_checks?.pass_rate ?? 0
               })
             )
-          ), /* @__PURE__ */ import_react20.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("统计基于 LAEP 持久化数据；Pipeline 工单在完成同步前不纳入所有指标。")));
+          ), /* @__PURE__ */ import_react20.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, text("统计基于 LAEP 持久化数据。")));
         }
 
         // client-src/knowledge.jsx
@@ -5534,9 +4858,7 @@ window.__ModuleLoader__.load({
           const { text, evidenceLabel, fmtTime: fmtTime2, lang, t } = useLanguage();
           const roleExecutions = (role, source) => sessions.filter((row) => row.source === source && row.role === role).slice(0, 5).map((row) => /* @__PURE__ */ import_react24.default.createElement("div", { key: row.id, style: { marginTop: 7 } }, /* @__PURE__ */ import_react24.default.createElement(PrimButton, { onClick: () => openSession(row, "team") }, text(
             evidenceLabel("查看实际提示词", "Open rendered prompt") + (row.task_title ? " · " + row.task_title : "")
-          )), /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3, marginLeft: 8 } }, text(
-            [row.number ? "LLVM #" + row.number : null, fmtTime2(row.started_at)].filter(Boolean).join(" · ")
-          ))));
+          )), /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3, marginLeft: 8 } }, text(fmtTime2(row.started_at)))));
           return /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react24.default.createElement(
             Card,
             {
@@ -5642,7 +4964,7 @@ window.__ModuleLoader__.load({
               }
             ),
             text(roleExecutions(selectedRole.id, "laep"))
-          ), /* @__PURE__ */ import_react24.default.createElement(Card, { title: lang === "zh" ? "Pipeline 执行提示词" : "Pipeline runtime prompts" }, /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
+          ), /* @__PURE__ */ import_react24.default.createElement(Card, { title: lang === "zh" ? "LAEP 执行提示词" : "LAEP runtime prompts" }, /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
             lang === "zh" ? "这些版本化 Markdown 模板会在运行时加载。修改需要提交代码并重新发布插件。" : "These versioned Markdown templates are loaded at runtime. Changes require a code commit and plugin redeployment."
           )), promptFiles.map((prompt) => /* @__PURE__ */ import_react24.default.createElement(
             "details",
@@ -5672,7 +4994,7 @@ window.__ModuleLoader__.load({
                 open: true
               }
             ),
-            text(roleExecutions(prompt.id, "pipeline"))
+            text(roleExecutions(prompt.id, "laep"))
           ))));
         }
 
@@ -5882,7 +5204,7 @@ window.__ModuleLoader__.load({
           })[role] ?? (role ? role.replaceAll("_", " ") : evidenceLabel("Agent", "Agent"));
           const groups = /* @__PURE__ */ new Map();
           for (const row of sessions) {
-            const key = row.run_id ?? `pipeline:${row.work_item_id ?? row.number ?? "unknown"}`;
+            const key = row.run_id ?? `work-item:${row.work_item_id ?? "unknown"}`;
             if (!groups.has(key)) groups.set(key, /* @__PURE__ */ new Map());
             const tasks = groups.get(key), taskKey = row.task_id ?? row.role ?? "agent";
             if (!tasks.has(taskKey)) tasks.set(taskKey, []);
@@ -5897,7 +5219,7 @@ window.__ModuleLoader__.load({
             const workflowTitle = {
               "llvm.issue-fix": evidenceLabel("LLVM 问题修复", "LLVM issue fix"),
               "llvm.patch-review": evidenceLabel("补丁独立审查", "Independent patch review")
-            }[first.workflow_id] ?? first.workflow_id ?? evidenceLabel("Pipeline", "Pipeline");
+            }[first.workflow_id] ?? first.workflow_id ?? evidenceLabel("Workflow", "Workflow");
             return /* @__PURE__ */ import_react26.default.createElement(
               "details",
               {
@@ -5906,9 +5228,9 @@ window.__ModuleLoader__.load({
                 style: { borderTop: `1px solid ${T.borderSoft}`, padding: PAD.row }
               },
               /* @__PURE__ */ import_react26.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 650 } }, text(issueTitle), /* @__PURE__ */ import_react26.default.createElement("span", { style: { ...metaStyle, marginLeft: 7, fontWeight: 400 } }, text(
-                first.run_id ? `${workflowTitle}${first.workflow_version ? " · v" + first.workflow_version : ""}` : evidenceLabel("Pipeline 兼容流程", "Pipeline compatibility flow")
+                first.run_id ? `${workflowTitle}${first.workflow_version ? " · v" + first.workflow_version : ""}` : evidenceLabel("未关联运行", "Unlinked run")
               ))),
-              /* @__PURE__ */ import_react26.default.createElement("details", { style: { marginTop: 4 } }, /* @__PURE__ */ import_react26.default.createElement("summary", { style: { cursor: "pointer", ...metaStyle } }, evidenceLabel("运行标识与来源", "Run identifiers and source")), /* @__PURE__ */ import_react26.default.createElement("div", { style: { ...metaStyle, overflowWrap: "anywhere", padding: "4px 0" } }, `${evidenceLabel("运行", "Run")}: ${first.run_id ?? "Pipeline"}${first.work_item_id ? " · " + evidenceLabel("工单", "Work item") + ": " + first.work_item_id : ""}${first.number ? " · LLVM #" + first.number : ""}`)),
+              /* @__PURE__ */ import_react26.default.createElement("details", { style: { marginTop: 4 } }, /* @__PURE__ */ import_react26.default.createElement("summary", { style: { cursor: "pointer", ...metaStyle } }, evidenceLabel("运行标识与来源", "Run identifiers and source")), /* @__PURE__ */ import_react26.default.createElement("div", { style: { ...metaStyle, overflowWrap: "anywhere", padding: "4px 0" } }, `${evidenceLabel("运行", "Run")}: ${first.run_id ?? "—"}${first.work_item_id ? " · " + evidenceLabel("工作项", "Work item") + ": " + first.work_item_id : ""}`)),
               [...tasks].map(([taskId, rows]) => /* @__PURE__ */ import_react26.default.createElement(
                 "section",
                 {

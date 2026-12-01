@@ -1,13 +1,12 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 // laepDispatch 的纯逻辑测试：不监听端口，用假 req/res 模拟 DSH webServer 调用。
 const testHome = mkdtempSync(path.join(os.tmpdir(), 'laep-webapi-'));
 process.env.LAEP_HOME = path.join(testHome, 'laep');
-process.env.LLVM_PIPELINE_HOME = path.join(testHome, 'pipeline');
 const { laepDispatch } = await import('../platform/web-api.js');
 const { getRuntime, runnerFor } = await import('../platform/runtime.js');
 
@@ -46,8 +45,8 @@ test('web-api: GET command-center / workflows / roles', async () => {
     assert.equal(res.payload.counts.work_items, 0);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/workflows'), res);
-    assert.ok(res.payload.some((row) => row.id === 'llvm.issue-fix' && row.version === 1));
     const pilot = res.payload.find((row) => row.id === 'llvm.issue-fix' && row.version === 2);
+    assert.equal(res.payload.some((row) => row.id === 'llvm.issue-fix' && row.version === 1), false);
     assert.match(pilot.published_contract.digest, /^[a-f0-9]{64}$/);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/roles'), res);
@@ -235,7 +234,7 @@ test('web-api: persistent schedules support create/list/update/delete', async ()
     let res = fakeRes();
     await laepDispatch(
         fakeReq('POST', '/laep/api/schedules', {
-            name: 'Issue Scan',
+            name: 'LAEP scheduled workflow',
             kind: 'interval',
             interval_minutes: 15,
             timezone: 'Asia/Shanghai',
@@ -307,18 +306,12 @@ test('web-api: persistent workflow definitions, analytics, audit and event feed'
     assert.ok(Array.isArray(res.payload));
 });
 
-test('web-api: automatic issue scan and AI fix switches are persistent and independent', async () => {
+test('web-api: automatic workflow execution switch is persistent', async () => {
     let res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/automation'), res);
-    assert.equal(res.payload.issue_scan_enabled, true);
-    assert.equal(res.payload.auto_fix_enabled, false);
-    res = fakeRes();
-    await laepDispatch(fakeReq('POST', '/laep/api/automation', { issue_scan_enabled: false }), res);
-    assert.equal(res.payload.issue_scan_enabled, false);
     assert.equal(res.payload.auto_fix_enabled, false);
     res = fakeRes();
     await laepDispatch(fakeReq('POST', '/laep/api/automation', { auto_fix_enabled: true }), res);
-    assert.equal(res.payload.issue_scan_enabled, false);
     assert.equal(res.payload.auto_fix_enabled, true);
 });
 
@@ -542,32 +535,6 @@ test('web-api: retry attempts retain their own prompt, verdict and matching tran
         assert.deepEqual(detail.payload.metrics.usage, { input_tokens: 15, output_tokens: 4 });
         assert.equal(detail.payload.tool_calls[0].duration_ms, 6);
     }
-});
-
-test('web-api: legacy sessions stay separate from newer runs on the same issue', async () => {
-    const { service } = getRuntime();
-    const item = await service.createWorkItem({
-        title: 'Imported item',
-        source_ref: { system: 'github', id: '112233' },
-    });
-    await service.store.transaction((state) => {
-        state.work_items[item.id].pipeline_ticket_id = 'github-issue:112233';
-    });
-    await service.startRun(item.id, 'llvm.issue-fix');
-    const sessionId = 'llvm-issue-112233-gate-r1-fixture';
-    const sessionsDir = path.join(process.env.LLVM_PIPELINE_HOME, 'issues', '112233', 'sessions');
-    mkdirSync(sessionsDir, { recursive: true });
-    writeFileSync(
-        path.join(sessionsDir, sessionId + '.jsonl'),
-        JSON.stringify({ type: 'session/created', time: Date.now() }),
-    );
-    const rows = await service.listSessions();
-    assert.deepEqual(
-        rows
-            .filter((row) => row.id === sessionId)
-            .map((row) => [row.work_item_id, row.run_id, row.source]),
-        [[item.id, null, 'pipeline']],
-    );
 });
 
 after(() => rmSync(testHome, { recursive: true, force: true }));

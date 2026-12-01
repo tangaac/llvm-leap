@@ -11,15 +11,13 @@
     "check:client": "node scripts/build-client.mjs --check",
     "prepack": "npm run build:client",
     "start": "node platform/cli.js start",
-    "doctor": "node platform/cli.js doctor",
-    "import:legacy": "node platform/cli.js import-legacy"
+    "doctor": "node platform/cli.js doctor"
   },
   "files": [
     "index.js",
     "client.js",
     "client-src",
     "scripts/build-client.mjs",
-    "pipeline",
     "platform",
     "cordis.patch.yml",
     "README.md",

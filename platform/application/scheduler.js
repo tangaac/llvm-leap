@@ -90,11 +90,13 @@ export class PersistentScheduler {
             dispatch = async () => {
                 throw new Error('Scheduler dispatch adapter unavailable');
             },
+            latestWorkflowVersion = () => undefined,
             leaseMs = 60_000,
         } = {},
     ) {
         this.store = store;
         this.dispatch = dispatch;
+        this.latestWorkflowVersion = latestWorkflowVersion;
         this.leaseMs = leaseMs;
         this.busy = false;
     }
@@ -108,10 +110,10 @@ export class PersistentScheduler {
         if (!String(input.name ?? '').trim()) throw new Error('调度名称不能为空');
         const targetType = input.target_type ?? (input.dsh_task_id ? 'dsh_task' : 'workflow');
         if (targetType === 'dsh_task' && !String(input.dsh_task_id ?? '').trim())
-            throw new Error('DSH 兼容目标必须绑定 DSH Schedule Task ID');
+            throw new Error('DSH Schedule Task 目标必须绑定 task ID');
         if (targetType === 'workflow' && !String(input.workflow_id ?? '').trim())
             throw new Error('LAEP Workflow 目标必须选择 workflow_id');
-        if (!['dsh_task', 'workflow', 'pipeline_poll', 'pipeline_advance'].includes(targetType))
+        if (!['dsh_task', 'workflow'].includes(targetType))
             throw new Error('不支持的调度目标类型');
         const timezone = String(input.timezone ?? 'Asia/Shanghai');
         try {
@@ -121,7 +123,10 @@ export class PersistentScheduler {
         }
         const kind = input.kind ?? 'interval';
         if (!['interval', 'cron'].includes(kind)) throw new Error('仅支持 interval / cron 调度');
-        const workflowVersion = Number(input.workflow_version ?? 1);
+        const workflowVersion =
+            targetType === 'workflow'
+                ? Number(input.workflow_version ?? this.latestWorkflowVersion(input.workflow_id))
+                : null;
         if (
             targetType === 'workflow' &&
             (!Number.isInteger(workflowVersion) || workflowVersion < 1)
@@ -216,11 +221,7 @@ export class PersistentScheduler {
             if (patch.description !== undefined) x.description = String(patch.description);
             if (patch.dsh_task_id !== undefined) x.dsh_task_id = String(patch.dsh_task_id).trim();
             if (patch.target_type !== undefined) {
-                if (
-                    !['dsh_task', 'workflow', 'pipeline_poll', 'pipeline_advance'].includes(
-                        patch.target_type,
-                    )
-                )
+                if (!['dsh_task', 'workflow'].includes(patch.target_type))
                     throw new Error('不支持的调度目标类型');
                 x.target_type = patch.target_type;
             }
@@ -292,7 +293,7 @@ export class PersistentScheduler {
             if (x.target_type === 'workflow' && !x.workflow_id)
                 throw new Error('LAEP Workflow 目标必须选择 workflow_id');
             if (x.target_type === 'dsh_task' && !x.dsh_task_id)
-                throw new Error('DSH 兼容目标必须绑定 DSH Schedule Task ID');
+                throw new Error('DSH Schedule Task 目标必须绑定 task ID');
             x.next_run_at = x.enabled ? nextAt(x) : null;
             x.updated_at = iso();
             emit(s, 'ScheduleUpdated', x.id, { enabled: x.enabled });

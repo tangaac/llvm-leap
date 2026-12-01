@@ -129,7 +129,7 @@ Finding 必须区分事实、推测和建议。低置信度问题应标注为疑
 
 - GitLab MR 作为协作投影，不是唯一 PatchSet 事实源。
 - MR 每次更新都记录 head SHA 与 PatchSet ID。
-- GitLab Notes 映射为 ReviewThread/Comment Event，Webhook 去重。
+- External review comments do not change Task state until an explicit, authorized connector maps them to LAEP review evidence.
 - CI Pipeline 绑定 commit SHA；旧 SHA 的 CI 通过不能证明新 SHA 通过。
 - MR merge 前再次检查 Approval SHA == MR head SHA。
 - 人类请求修改后，旧 Approval 自动失效。

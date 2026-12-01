@@ -2,7 +2,7 @@
 
 ## 1. 总原则：多个小状态机，而不是一个巨型 Stage
 
-现有 `stage.js` 通过事件派生阶段，且 `engine.js` 作为唯一状态写入者，是应当保留的优秀基础。但未来业务对象变多后，一个 Ticket stage 无法表达整个团队状态。
+WorkItem、WorkflowRun、Task、QualityGate、Review 与 Approval 各自维护状态。LAEP 应用服务在事务中执行转换并写入 Domain Events；WorkItem 阶段由相关领域状态派生，不用一个字段代表整个团队状态。
 
 目标采用六个相互关联、但独立演进的状态机：WorkItem、WorkflowRun、Task、QualityGate、Review、Approval。UI 可展示聚合后的“当前阶段”，但它是 read model，不是数据库中的唯一真相。
 

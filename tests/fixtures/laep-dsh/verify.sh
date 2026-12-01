@@ -22,24 +22,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-export DSH_HOME="$root/dsh" LAEP_HOME="$root/laep" LLVM_PIPELINE_HOME="$root/pipeline"
-export LLVM_PIPELINE_MAIN_CHECKOUT="$root/llvm" DEEPSEEK_API_KEY=synthetic-fixture-key
-export LAEP_ENABLE_AGENT_WRITES=1 LAEP_ENABLE_LOCAL_VERIFICATION=1 LLVM_PIPELINE_LIT_TARGET=check-llvm
+export DSH_HOME="$root/dsh" LAEP_HOME="$root/laep"
+export LAEP_LLVM_CHECKOUT="$root/llvm" DEEPSEEK_API_KEY=synthetic-fixture-key
+export LAEP_ENABLE_AGENT_WRITES=1 LAEP_ENABLE_LOCAL_VERIFICATION=1 LAEP_LIT_TARGET=check-llvm
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
-mkdir -p "$DSH_HOME/profiles/web/node_modules" "$LLVM_PIPELINE_MAIN_CHECKOUT/llvm/test"
+mkdir -p "$DSH_HOME/profiles/web/node_modules" "$LAEP_LLVM_CHECKOUT/llvm/test"
 ln -s "$repo" "$DSH_HOME/profiles/web/node_modules/dsh-llvm-issue-workflow"
 ln -s "$repo" "$root/project"
 cp "$fixture/"*.mjs "$root"
-cat > "$LLVM_PIPELINE_MAIN_CHECKOUT/llvm/CMakeLists.txt" <<'CMAKE'
+cat > "$LAEP_LLVM_CHECKOUT/llvm/CMakeLists.txt" <<'CMAKE'
 cmake_minimum_required(VERSION 3.20)
 project(LaepFixture NONE)
 add_custom_target(check-llvm COMMAND "${CMAKE_COMMAND}" -E echo "LAEP DSH synthetic fixture")
 CMAKE
-printf 'baseline\n' > "$LLVM_PIPELINE_MAIN_CHECKOUT/llvm/test/fperm.txt"
-git -C "$LLVM_PIPELINE_MAIN_CHECKOUT" init -q
-git -C "$LLVM_PIPELINE_MAIN_CHECKOUT" add .
-git -C "$LLVM_PIPELINE_MAIN_CHECKOUT" -c user.name=Fixture -c user.email=fixture@localhost commit -qm fixture
-git -C "$LLVM_PIPELINE_MAIN_CHECKOUT" worktree add -qb ai/fixture "$root/worktree" HEAD
+printf 'baseline\n' > "$LAEP_LLVM_CHECKOUT/llvm/test/fperm.txt"
+git -C "$LAEP_LLVM_CHECKOUT" init -q
+git -C "$LAEP_LLVM_CHECKOUT" add .
+git -C "$LAEP_LLVM_CHECKOUT" -c user.name=Fixture -c user.email=fixture@localhost commit -qm fixture
+git -C "$LAEP_LLVM_CHECKOUT" worktree add -qb ai/fixture "$root/worktree" HEAD
 cat > "$DSH_HOME/profiles/web/package.json" <<'JSON'
 {"name":"laep-acceptance","private":true,"dsh":{"profile":{"bundles":["@deepseek-ai/dsh-base","@deepseek-ai/dsh-web-app","dsh-llvm-issue-workflow"]}}}
 JSON

@@ -12,29 +12,23 @@
 // composition root. This file is a transport adapter: HTTP shapes in, service
 // calls out. (Architecture review 2026-11-30, candidate #1.)
 import { audit } from './application/store.js';
-import { dispatch as pipelineDispatch } from '../pipeline/ui-api.js';
 import {
     getRuntime,
     listDshSchedules,
-    scheduleAdapters,
     runnerFor,
     auditLaepWorktrees,
     reclaimLaepWorktree,
 } from './runtime.js';
-import { readFileSync, existsSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import {
-    listProjectWebhooks,
-    ensureProjectWebhook,
-    deleteProjectWebhook,
-    testProjectWebhook,
     listMergeRequests,
     listAccessibleProjects,
-} from '../pipeline/gitlab-integration.js';
-import { webhookStats, webhookRecentEvents } from '../pipeline/webhook.js';
+    gitlabConfig,
+    updateGitlabConfig,
+    setGitlabToken,
+    testGitlabConnection,
+} from './integrations/gitlab.js';
 import { laepPromptTemplate, dshExecutor } from './runtime/dsh-executor.js';
-import { ROLES as PIPELINE_PROMPT_ROLES, readPromptSource } from '../pipeline/prompts.js';
 
 function pageSession(detail, url) {
     const query = new URL(url, 'http://dsh.internal').searchParams;
@@ -56,17 +50,39 @@ function pageSession(detail, url) {
 }
 
 function roles() {
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    const rows = JSON.parse(readFileSync(path.join(here, 'team/roles.json'), 'utf8'));
-    const promptsDir = path.resolve(here, '../pipeline/prompts');
-    return rows.map((role) => {
-        const file = path.join(promptsDir, `${role.id}.md`);
+    const release = getRuntime().registry.release('llvm.issue-fix', 2);
+    if (!release) return [];
+    const catalog = JSON.parse(
+        readFileSync(new URL('./team/roles.json', import.meta.url), 'utf8'),
+    );
+    return Object.entries(release.roles).map(([taskType, role]) => {
+        const source = catalog.find((entry) => entry.id === role.role) ?? {};
         return {
-            ...role,
-            prompt_file: existsSync(file) ? `${role.id}.md` : null,
-            prompt: existsSync(file) ? readFileSync(file, 'utf8') : null,
+            ...source,
+            id: role.role,
+            tools: role.tools,
+            policy: role.policy,
+            preset: role.preset,
+            task_type: taskType,
+            prompt_file: role.prompt.join(', '),
+            prompt: [release.assets['shared.md'], ...role.prompt.map((file) => release.assets[file])]
+                .filter(Boolean)
+                .join('\n\n'),
         };
     });
+}
+
+function releasedPrompts() {
+    const release = getRuntime().registry.release('llvm.issue-fix', 2);
+    if (!release) return [];
+    return Object.entries(release.assets)
+        .filter(([file]) => file.endsWith('.md'))
+        .map(([file, content]) => ({
+            id: file.replace(/\.md$/, ''),
+            file,
+            content,
+            version: release.digest,
+        }));
 }
 
 const seg = (req) =>
@@ -152,7 +168,7 @@ export async function laepDispatch(
                     service: 'LAEP',
                     node: process.version,
                     storage: getRuntime().store.file,
-                    workflows: getRuntime().registry.list().length,
+                        workflows: getRuntime().registry.listCurrent().length,
                 });
             // worktree 对账（P3）：孤儿/引用分类 + 宽限期；回收另走 POST。
             if (p[0] === 'worktrees' && p[1] === 'audit' && p.length === 2)
@@ -163,29 +179,8 @@ export async function laepDispatch(
                 d.schedules = await scheduler.list();
                 d.counts.schedules = d.schedules.length;
                 d.counts.enabled_schedules = d.schedules.filter((x) => x.enabled).length;
-                try {
-                    const pipeline = await pipelineDispatch('status');
-                    d.pipeline = {
-                        stages: pipeline.stages,
-                        issues: pipeline.issues,
-                        active: pipeline.active,
-                        next_action: pipeline.next_action,
-                        paused: pipeline.paused,
-                        webhook: pipeline.webhook,
-                        config: pipeline.config,
-                        generated_at: pipeline.generated_at,
-                    };
-                    d.counts.pipeline_issues = pipeline.issues.length;
-                } catch (e) {
-                    d.pipeline = { available: false, error: String(e.message ?? e) };
-                    d.counts.pipeline_issues = 0;
-                }
                 return send(200, d);
             }
-            if (p[0] === 'pipeline' && p.length === 1)
-                return send(200, await pipelineDispatch('status'));
-            if (p[0] === 'pipeline' && p[1] === 'issues' && p.length === 3)
-                return send(200, await pipelineDispatch('issue', { number: Number(p[2]) }));
             if (p[0] === 'sessions' && p.length === 1)
                 return send(200, await service.listSessions());
             if (p[0] === 'sessions' && p[1] === 'by-id' && p.length === 3) {
@@ -193,30 +188,15 @@ export async function laepDispatch(
                 if (!detail) return send(404, { error: 'session not found' });
                 return send(200, pageSession(detail, req.url));
             }
-            if (p[0] === 'sessions' && p.length === 3) {
-                const detail = await pipelineDispatch('session_detail', {
-                    number: p[1],
-                    session_id: p[2],
-                });
-                return send(200, pageSession(detail, req.url));
-            }
             if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 2)
-                return send(200, await pipelineDispatch('config.get'));
+                return send(200, gitlabConfig(getRuntime().store));
             if (p[0] === 'integrations' && p[1] === 'dsh-schedules' && p.length === 2)
                 return send(200, await listDshSchedules());
-            if (p[0] === 'workflows') return send(200, getRuntime().registry.list());
+            if (p[0] === 'workflows') return send(200, getRuntime().registry.listCurrent());
             if (p[0] === 'roles') return send(200, roles());
             if (p[0] === 'prompts' && p[1] === 'laep' && p.length === 2)
                 return send(200, laepPromptTemplate());
-            if (p[0] === 'prompts')
-                return send(
-                    200,
-                    PIPELINE_PROMPT_ROLES.map((role) => ({
-                        id: role,
-                        file: `${role}.md`,
-                        content: readPromptSource(role) ?? '',
-                    })),
-                );
+            if (p[0] === 'prompts') return send(200, releasedPrompts());
             if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list());
             if (p[0] === 'work-items' && p.length === 2)
                 return send(200, await service.getWorkItem(p[1]));
@@ -319,23 +299,17 @@ export async function laepDispatch(
                     }),
                 );
             if (p[0] === 'schedule-runs') return send(200, await service.listScheduleRuns());
-            if (p[0] === 'integrations' && p[1] === 'gitlab' && p[2] === 'webhooks')
-                return send(200, {
-                    items: await listProjectWebhooks(),
-                    stats: webhookStats(),
-                    deliveries: webhookRecentEvents(100),
-                });
             if (p[0] === 'integrations' && p[1] === 'gitlab' && p[2] === 'projects')
                 return send(
                     200,
-                    await listAccessibleProjects({
+                    await listAccessibleProjects(getRuntime().store, {
                         search: new URL(req.url, 'http://dsh.internal').searchParams.get('q') ?? '',
                     }),
                 );
             if (p[0] === 'integrations' && p[1] === 'gitlab' && p[2] === 'merge-requests')
                 return send(
                     200,
-                    await listMergeRequests({
+                    await listMergeRequests(getRuntime().store, {
                         state:
                             new URL(req.url, 'http://dsh.internal').searchParams.get('state') ??
                             'all',
@@ -350,43 +324,8 @@ export async function laepDispatch(
             );
             return send(200, out);
         }
-        if (
-            req.method === 'DELETE' &&
-            p[0] === 'integrations' &&
-            p[1] === 'gitlab' &&
-            p[2] === 'webhooks' &&
-            p.length === 4
-        ) {
-            const out = await deleteProjectWebhook(p[3]);
-            await getRuntime().store.transaction((s) =>
-                audit(s, 'web-user', 'gitlab.webhook.delete', 'webhook', p[3], {}),
-            );
-            return send(200, out);
-        }
         if (req.method === 'POST') {
             const body = await readBody(req);
-            if (
-                p[0] === 'integrations' &&
-                p[1] === 'gitlab' &&
-                p[2] === 'webhooks' &&
-                p.length === 3
-            ) {
-                const out = await ensureProjectWebhook(body);
-                await getRuntime().store.transaction((s) =>
-                    audit(s, 'web-user', 'gitlab.webhook.ensure', 'webhook', out.id, {
-                        url: out.url,
-                    }),
-                );
-                return send(200, out);
-            }
-            if (
-                p[0] === 'integrations' &&
-                p[1] === 'gitlab' &&
-                p[2] === 'webhooks' &&
-                p[4] === 'test'
-            )
-                return send(200, await testProjectWebhook(p[3]));
-
             if (p[0] === 'workflows' && p.length === 1) {
                 if (
                     getRuntime()
@@ -412,8 +351,6 @@ export async function laepDispatch(
                     201,
                     await service.retryRun(p[1], { idempotency_key: body.idempotency_key }),
                 );
-            if (p[0] === 'pipeline' && p[1] === 'sync')
-                return send(200, await service.syncPipelineTickets());
             if (p[0] === 'automation' && p.length === 1)
                 return send(200, await service.updateAutomationSettings(body));
             if (p[0] === 'knowledge' && p.length === 1)
@@ -435,47 +372,24 @@ export async function laepDispatch(
             if (p[0] === 'outbox' && p.length === 3 && p[2] === 'retry')
                 return send(200, await getRuntime().outbox.retry(p[1]));
             if (p[0] === 'integrations' && p[1] === 'gitlab' && p.length === 3) {
-                const methods = {
-                    config: 'config.set',
-                    token: 'config.setToken',
-                    'webhook-secret': 'config.generateWebhookSecret',
-                    test: 'config.test',
-                };
-                const method = methods[p[2]];
-                if (!method) return send(404, { error: 'unknown GitLab integration action' });
-                const out = await pipelineDispatch(method, body);
-                if (p[2] !== 'test')
-                    await getRuntime().store.transaction((s) =>
-                        audit(s, 'web-user', 'gitlab.' + p[2], 'integration', 'gitlab', {
-                            updated: true,
-                        }),
-                    );
+                let out;
+                if (p[2] === 'config') out = await updateGitlabConfig(getRuntime().store, body.values);
+                else if (p[2] === 'token') out = setGitlabToken(body.token);
+                else if (p[2] === 'test') out = await testGitlabConnection(getRuntime().store);
+                else return send(404, { error: 'unknown GitLab integration action' });
+                if (p[2] !== 'test') await getRuntime().store.transaction((s) =>
+                    audit(s, 'web-user', 'gitlab.' + p[2], 'integration', 'gitlab', { updated: true }),
+                );
                 return send(200, out);
             }
-            if (p[0] === 'pipeline' && p[1] === 'poll')
-                return send(200, await pipelineDispatch('poll'));
-            if (p[0] === 'pipeline' && p[1] === 'advance') {
-                const out = await scheduleAdapters().pipelineAdvance();
-                if (!out?.ok) throw new Error(out?.reason ?? 'Pipeline 推进失败');
-                return send(200, out);
-            }
-            if (p[0] === 'pipeline' && p[1] === 'pause')
-                return send(
-                    200,
-                    await pipelineDispatch('config.set', { values: { paused: true } }),
-                );
-            if (p[0] === 'pipeline' && p[1] === 'resume')
-                return send(
-                    200,
-                    await pipelineDispatch('config.set', { values: { paused: false } }),
-                );
             if (p[0] === 'work-items' && p.length === 1) {
                 const w = await service.createWorkItem(body);
                 if (body.start_workflow) {
                     const started = await service.startRun(
                         w.id,
                         body.start_workflow,
-                        body.workflow_version ?? 1,
+                        body.workflow_version ??
+                            getRuntime().registry.latestVersion(body.start_workflow),
                     );
                     return send(200, { work_item: w, ...started });
                 }
@@ -487,14 +401,21 @@ export async function laepDispatch(
                     await service.startRun(
                         body.work_item_id,
                         body.workflow_id,
-                        body.workflow_version ?? 1,
+                        body.workflow_version ??
+                            getRuntime().registry.latestVersion(body.workflow_id),
                         body.options ?? {},
                     ),
                 );
             if (p[0] === 'schedules' && p.length === 1) {
-                if (body.target_type === 'workflow')
-                    getRuntime().registry.get(body.workflow_id, body.workflow_version ?? 1);
-                const x = await scheduler.create(body);
+                let input = body;
+                if (body.target_type === 'workflow') {
+                    const workflowVersion =
+                        body.workflow_version ??
+                        getRuntime().registry.latestVersion(body.workflow_id);
+                    getRuntime().registry.get(body.workflow_id, workflowVersion);
+                    input = { ...body, workflow_version: workflowVersion };
+                }
+                const x = await scheduler.create(input);
                 await getRuntime().store.transaction((s) =>
                     audit(s, 'web-user', 'schedule.create', 'schedule', x.id, {
                         name: x.name,
@@ -509,12 +430,20 @@ export async function laepDispatch(
                 const current = (await scheduler.list()).find((x) => x.id === p[1]);
                 if (!current)
                     throw Object.assign(new Error('schedule not found'), { code: 'NOT_FOUND' });
-                if ((body.target_type ?? current.target_type) === 'workflow')
+                let input = body;
+                if ((body.target_type ?? current.target_type) === 'workflow') {
+                    const workflowId = body.workflow_id ?? current.workflow_id;
+                    const workflowVersion =
+                        body.workflow_version ??
+                        current.workflow_version ??
+                        getRuntime().registry.latestVersion(workflowId);
                     getRuntime().registry.get(
-                        body.workflow_id ?? current.workflow_id,
-                        body.workflow_version ?? current.workflow_version ?? 1,
+                        workflowId,
+                        workflowVersion,
                     );
-                const x = await scheduler.update(p[1], body);
+                    input = { ...body, workflow_version: workflowVersion };
+                }
+                const x = await scheduler.update(p[1], input);
                 await getRuntime().store.transaction((s) =>
                     audit(s, 'web-user', 'schedule.update', 'schedule', x.id, {
                         enabled: x.enabled,

@@ -15,9 +15,8 @@
 // 「合法 linked ai/ worktree 但无人引用」的落账断档恢复（provision 在
 // git worktree add 与事务写回之间崩溃），adopt 时显式记 created:false。
 //
-// 本文件不 import pipeline/*（composition root 约束，见 platform/runtime.js
-// 头注）：基线同步 ensureUpstreamSynced 由 runtime.js 在调用 ensureWorkspace
-// 之前完成，这里只消费基线 ref。
+// Baseline synchronization runs in runtime.js before ensureWorkspace; this
+// module only consumes the prepared baseline ref.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -96,7 +95,7 @@ export function ensureWorkspace({
     mainCheckout,
     worktreesRoot,
     slug,
-    baseRef = 'refs/pipeline/upstream-main',
+    baseRef = 'refs/laep/upstream-main',
     referencedPaths = [],
 }) {
     mkdirSync(worktreesRoot, { recursive: true });
@@ -123,8 +122,7 @@ export function ensureWorkspace({
 
     const base = git(['rev-parse', '--verify', baseRef], { cwd: mainCheckout }).trim();
     git(['worktree', 'add', '-b', branch, dir, base], { cwd: mainCheckout });
-    // push 防护与 legacy ensureWorktree 同构（hardenWorktreePush 学自 pipeline/git.js）：
-    // prompt 层的"不许 push"是软规则，这里把 pushurl 改写为死地址做硬保证；
+    // Rewrite pushurl to a dead address as a hard guard; prompt rules alone are soft.
     // per-worktree config 让覆盖只作用于本树。
     try {
         git(['config', 'extensions.worktreeConfig', 'true'], { cwd: dir });
@@ -136,8 +134,8 @@ export function ensureWorkspace({
 }
 
 /**
- * 对账：把 `git worktree list` 与两侧引用集（LAEP work_items + legacy pipeline
- * tickets）比对，分类 referenced / orphan / orphan_dirty。
+ * 对账：把 `git worktree list` 与 LAEP WorkItem 引用比对，分类
+ * referenced / orphan / orphan_dirty。
  * 纯读 + 一次 store 事务写（仅新增/变化孤儿的首见时间戳）。
  */
 export function auditWorktrees({

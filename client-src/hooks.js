@@ -14,10 +14,7 @@ function useNarrow(panelRef) {
     return narrow;
 }
 
-const sessionPath = (row) =>
-    row.source === 'pipeline'
-        ? `sessions/${row.number}/${encodeURIComponent(row.id)}`
-        : `sessions/by-id/${encodeURIComponent(row.id)}`;
+const sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
 
 const WORKSPACE_RESOURCES = {
     cc: 'command-center',

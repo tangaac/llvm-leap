@@ -14,14 +14,10 @@ function useWorkspaceState() {
     const [issueSection, setIssueSection] = useState('overview');
     const [issueWorkflowChoice, setIssueWorkflowChoice] = useState('');
     const [settingsSection, setSettingsSection] = useState('general');
-    const [pipelineIssueDetail, setPipelineIssueDetail] = useState(null);
     const [selectedTask, setSelectedTask] = useState(null);
     const [selectedRole, setSelectedRole] = useState(null);
     const [editingSchedule, setEditingSchedule] = useState(null);
     const [gitlabTest, setGitlabTest] = useState(null);
-    const [newWebhookSecret, setNewWebhookSecret] = useState('');
-    const [gitlabHooks, setGitlabHooks] = useState([]);
-    const [webhookInfo, setWebhookInfo] = useState(null);
     const [issueQuery, setIssueQuery] = useState('');
     const [issueStatusFilter, setIssueStatusFilter] = useState('');
     const [issuePriorityFilter, setIssuePriorityFilter] = useState('');
@@ -75,7 +71,7 @@ function useWorkspaceState() {
         eventRows = [],
         scheduleRuns = [],
         knowledgeEntries = [],
-        automation = { issue_scan_enabled: true, auto_fix_enabled: false },
+        automation = { auto_fix_enabled: false },
         waitingQueue = [],
     } = data;
     useEffect(() => {
@@ -178,22 +174,10 @@ function useWorkspaceState() {
             setSelectedTask(null);
             setIssueSection('overview');
             setIssueWorkflowChoice('');
-            setPipelineIssueDetail(null);
             const detail = await api('work-items/' + id, { signal: request.signal });
             if (request.signal.aborted) return;
             setIssueDetail(detail);
             setView('issues');
-            const external = detail.source_ref?.id;
-            if (external && /^\d+$/.test(String(external))) {
-                try {
-                    const pipeline = await api(`pipeline/issues/${external}`, {
-                        signal: request.signal,
-                    });
-                    if (!request.signal.aborted) setPipelineIssueDetail(pipeline);
-                } catch {
-                    /* issue may be native LAEP */
-                }
-            }
         } catch (e) {
             if (!request.signal.aborted)
                 say(
@@ -256,7 +240,6 @@ function useWorkspaceState() {
         expanded,
         failures,
         gitlabConfig,
-        gitlabHooks,
         gitlabProjects,
         gitlabTest,
         issueDetail,
@@ -275,13 +258,11 @@ function useWorkspaceState() {
         loadPatch,
         mergeRequests,
         narrow,
-        newWebhookSecret,
         openSession,
         openTaskSession,
         openWorkItem,
         panelRef,
         patchDetails,
-        pipelineIssueDetail,
         promptFiles,
         refresh,
         refreshing,
@@ -305,7 +286,6 @@ function useWorkspaceState() {
         setCreating,
         setEditingSchedule,
         setExpanded,
-        setGitlabHooks,
         setGitlabProjects,
         setGitlabTest,
         setIssueDetail,
@@ -319,8 +299,6 @@ function useWorkspaceState() {
         setIssueWorkflowChoice,
         setKnowledgeQuery,
         setMergeRequests,
-        setNewWebhookSecret,
-        setPipelineIssueDetail,
         setSelectedRole,
         setSelectedSession,
         setSelectedWorkItem,
@@ -328,7 +306,6 @@ function useWorkspaceState() {
         setSessionReturn,
         setSettingsSection,
         setView,
-        setWebhookInfo,
         setWorkflowEditorOpen,
         setWorkflowJson,
         settingsSection,
@@ -338,7 +315,6 @@ function useWorkspaceState() {
         view,
         waitingQueue,
         waitingRuns,
-        webhookInfo,
         wfs,
         workflowEditorOpen,
         workflowJson,

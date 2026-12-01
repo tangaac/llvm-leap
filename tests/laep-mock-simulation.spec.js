@@ -66,8 +66,8 @@ test('pilot rejects invalid triage output and reuses the pinned contract on a ne
             kind: 'bug',
             description: 'Synthetic api_key=example-sentinel-secret',
         });
-        const legacy = await service.startRun(item.id, 'llvm.issue-fix', 1);
-        assert.equal(legacy.run.execution_contract, undefined);
+        const v1Run = await service.startRun(item.id, 'llvm.issue-fix', 1);
+        assert.equal(v1Run.run.execution_contract, undefined);
         const { run } = await service.startRun(item.id, 'llvm.issue-fix', 2);
         const runTask = dshExecutor(
             {},
@@ -117,10 +117,10 @@ test('pilot rejects invalid triage output and reuses the pinned contract on a ne
         );
         const stale = await service.finishTask(tasks[0].id, 'fixture-stale-lease', 'succeeded', {});
         assert.equal(stale.ignored, true);
-        await service.cancelRun(legacy.run.id);
-        const legacyRetry = await service.retryRun(legacy.run.id);
-        assert.equal(legacyRetry.run.workflow_version, 1);
-        assert.equal(legacyRetry.run.execution_contract, undefined);
+        await service.cancelRun(v1Run.run.id);
+        const v1Retry = await service.retryRun(v1Run.run.id);
+        assert.equal(v1Retry.run.workflow_version, 1);
+        assert.equal(v1Retry.run.execution_contract, undefined);
     } finally {
         rmSync(home, { recursive: true, force: true });
     }

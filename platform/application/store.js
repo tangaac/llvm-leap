@@ -27,13 +27,11 @@ const empty = () => ({
     idempotency: {},
     schedules: {},
     schedule_runs: {},
-    pipeline_sync: {},
     sessions: {},
     audit_log: [],
-    webhook_deliveries: {},
     analytics_snapshots: [],
     knowledge_entries: {},
-    automation: { issue_scan_enabled: true, auto_fix_enabled: false },
+    automation: { auto_fix_enabled: false },
 });
 export class JsonStore {
     constructor(home = process.env.LAEP_HOME ?? path.join(homedir(), 'tangyan', 'laep')) {

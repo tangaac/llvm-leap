@@ -54,12 +54,12 @@ export function defineLaepTools() {
             },
             output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
             async execute(args) {
-                const { service } = getRuntime();
+                const { service, registry } = getRuntime();
                 return out(
                     await service.startRun(
                         args.work_item_id,
                         args.workflow_id,
-                        args.workflow_version ?? 1,
+                        args.workflow_version ?? registry.latestVersion(args.workflow_id),
                     ),
                 );
             },

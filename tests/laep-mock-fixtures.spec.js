@@ -20,9 +20,9 @@ test('broad mock fixtures cover LAEP screens and seed idempotently', async () =>
             Object.keys(second.runs_by_status).sort(),
             ['cancelled', 'failed', 'paused', 'queued', 'running', 'waiting_human'],
         );
-        assert.equal(second.schedules, 4);
+        assert.equal(second.schedules, 3);
         assert.equal(second.knowledge_entries, 3);
-        assert.deepEqual(second.outbox_by_status, { done: 8, pending: 1, dead: 1, processing: 1 });
+        assert.deepEqual(second.outbox_by_status, { done: 8, pending: 1, dead: 1 });
 
         const store = new JsonStore(home);
         const state = store.read();

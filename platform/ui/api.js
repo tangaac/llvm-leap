@@ -7,10 +7,6 @@ export async function readApi(path, signal) {
     return payload;
 }
 
-export function sessionPath(id, source, number) {
-    const sessionId = encodeURIComponent(id);
-    if (source === 'pipeline' && number) {
-        return 'sessions/' + encodeURIComponent(number) + '/' + sessionId;
-    }
-    return 'sessions/by-id/' + sessionId;
+export function sessionPath(id) {
+    return 'sessions/by-id/' + encodeURIComponent(id);
 }

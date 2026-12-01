@@ -64,7 +64,10 @@ export async function seedMockFixtures(home) {
     const registry = new WorkflowRegistry();
     const service = new PlatformService(store, registry);
     const knowledge = new KnowledgeService(store);
-    const scheduler = new PersistentScheduler(store, { dispatch: async () => ({ status: 'mock_only' }) });
+    const scheduler = new PersistentScheduler(store, {
+        dispatch: async () => ({ status: 'mock_only' }),
+        latestWorkflowVersion: (id) => registry.latestVersion(id),
+    });
     const prior = store.read();
     if (prior.mock_fixture_version === MARKER) return summarize(store.read(), true);
 
@@ -83,7 +86,7 @@ export async function seedMockFixtures(home) {
             llvm_revision: `mock-rev-${spec.key}`,
             created_by: 'mock-fixture-seeder',
         });
-        const started = await service.startRun(item.id, spec.workflow, 1, {
+        const started = await service.startRun(item.id, spec.workflow, registry.latestVersion(spec.workflow), {
             created_by: 'mock-fixture-seeder',
             idempotency_key: `mock-suite:v1:run:${spec.key}`,
             config: { fixture: MARKER, scenario: spec.key },
@@ -249,10 +252,9 @@ export async function seedMockFixtures(home) {
     }
 
     const scheduleDefs = [
-        { key: 'poll', name: '[MOCK] 每小时 Issue 扫描', target_type: 'pipeline_poll', kind: 'interval', interval_minutes: 60, enabled: true, misfire_policy: 'fire_once' },
         { key: 'workflow', name: '[MOCK] 每日回归分诊', target_type: 'workflow', workflow_id: 'llvm.issue-fix', kind: 'cron', cron: '15 9 * * 1-5', timezone: 'Asia/Shanghai', enabled: true, misfire_policy: 'skip', work_item_template: { title: '[MOCK][SCHEDULED] 每日 LoongArch 回归巡检', kind: 'bug', priority: 'P2', description: 'Schedule fixture only; do not dispatch to external agents.' } },
         { key: 'disabled', name: '[MOCK][DISABLED] 发布前检查', target_type: 'workflow', workflow_id: 'llvm.patch-review', kind: 'interval', interval_minutes: 1440, enabled: false, work_item_template: { title: '[MOCK][SCHEDULED] 发布前补丁检查', kind: 'review', priority: 'P1' } },
-        { key: 'dsh', name: '[MOCK] DSH 兼容调度', target_type: 'dsh_task', dsh_task_id: 'mock-dsh-task-001', kind: 'interval', interval_minutes: 120, enabled: true },
+        { key: 'dsh', name: '[MOCK] LAEP DSH 执行调度', target_type: 'dsh_task', dsh_task_id: 'mock-dsh-task-001', kind: 'interval', interval_minutes: 120, enabled: true },
     ];
     const scheduleRows = [];
     const priorSchedules = store.read().schedules;
@@ -302,7 +304,6 @@ export async function seedMockFixtures(home) {
         };
         addOutbox('schedule-retry', 'schedule.dispatch_requested', 'pending', 1, 'Mock transient dispatch error; retry backoff active.');
         addOutbox('notification-dead', 'notification.send_requested', 'dead', 8, 'Mock terminal delivery error after retry budget.');
-        addOutbox('webhook-processing', 'integration.webhook_received', 'processing', 0);
         for (const run of Object.values(s.workflow_runs)) {
             if (run.config_snapshot?.fixture !== MARKER || run.dispatch_status !== 'ready') continue;
             const row = s.outbox.find((x) => x.kind === 'workflow.run_requested' && x.payload?.run_id === run.id);
@@ -319,12 +320,7 @@ export async function seedMockFixtures(home) {
 
         for (const [key, scheduleId] of Object.entries(scheduleIds)) {
             const schedule = s.schedules[scheduleId];
-            if (key === 'poll') {
-                schedule.last_status = 'delivered'; schedule.run_count = 1; schedule.last_run_at = when(45);
-                const id = 'srun_mock_poll_success';
-                s.schedule_runs[id] ??= { id, schedule_id: scheduleId, status: 'delivered', manual: false, retry: false, execution_key: `mock:${key}:success`, scheduled_for: when(60), started_at: when(48), finished_at: when(45), attempt: 1, error: null, result: { status: 'mock_only', items_discovered: 3 } };
-                schedule.run_ids = [id];
-            } else if (key === 'workflow') {
+            if (key === 'workflow') {
                 schedule.last_status = 'retry_wait'; schedule.run_count = 2; schedule.retry_attempts = 1;
                 schedule.retry_at = future(4); schedule.last_error = 'Mock dispatch timeout; retry scheduled.';
                 const id = 'srun_mock_workflow_retry';
@@ -332,13 +328,9 @@ export async function seedMockFixtures(home) {
                 schedule.run_ids = [id];
             }
         }
-        s.pipeline_sync ??= {};
-        s.pipeline_sync.tickets = { last_sync_at: when(12), ticket_count: 6, imported_total: 4, updated_total: 2 };
         s.analytics_snapshots.push({ id: 'analytics_mock_v1', generated_at: when(10), source: 'mock_fixture', summary: { work_items: 15, runs: 9, quality_pass_rate: 50 } });
-        s.webhook_deliveries['mock-delivery-accepted'] ??= { id: 'mock-delivery-accepted', source: 'mock-suite', event: 'Merge Request Hook', status: 'processed', received_at: when(18), processed_at: when(18), attempts: 1, external_id: 'mock-gitlab-event-001' };
-        s.webhook_deliveries['mock-delivery-rejected'] ??= { id: 'mock-delivery-rejected', source: 'mock-suite', event: 'Note Hook', status: 'rejected', received_at: when(7), processed_at: when(7), attempts: 1, reason: 'Mock signature mismatch fixture; contains no secret.' };
         s.mock_fixture_version = MARKER;
-        s.automation = { issue_scan_enabled: true, auto_fix_enabled: false };
+        s.automation = { auto_fix_enabled: false };
         emit(s, 'MockFixtureSetSeeded', MARKER, { work_items: 14, scenarios: scenarios.length, schedules: scheduleDefs.length });
         audit(s, 'mock-fixture-seeder', 'mock.fixture_set.seed', 'fixture_set', MARKER, { version: 1 });
     });

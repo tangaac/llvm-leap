@@ -85,7 +85,7 @@ const words = {
             '会话展示捕获到的 Agent 消息和工具调用。若适配器未提供原始消息流，会展示任务输入输出并明确标注。',
         promptFiles: '实际运行提示词',
         promptHelp:
-            'gate / worker / checker 是 Pipeline 实际加载的 Markdown 提示词模板。变量会在调用前注入。',
+            'gate / worker / checker 是所选 LAEP Workflow 加载的 Markdown 提示词资源。变量会在调用前注入。',
         roleCatalog: 'Agent 角色目录',
         roleHelp: '角色定义职责与工具权限，不代表一个常驻进程。工作流节点会将任务分配给相应角色。',
         tools: '工具权限',
@@ -201,7 +201,7 @@ const words = {
             'Sessions show captured Agent messages and tool calls. If the adapter does not expose raw messages, task input/output is shown with an explicit notice.',
         promptFiles: 'Execution prompts',
         promptHelp:
-            'gate / worker / checker are the Markdown prompt templates actually loaded by the pipeline. Variables are injected before invocation.',
+            'gate / worker / checker are the versioned Markdown prompt assets loaded by the selected LAEP workflow. Variables are injected before invocation.',
         roleCatalog: 'Agent role catalog',
         roleHelp:
             'Roles define responsibilities and tool permissions; they are not long-running processes. Workflow nodes assign tasks to roles.',

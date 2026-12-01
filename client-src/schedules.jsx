@@ -22,12 +22,14 @@ function Schedules() {
     const submit = async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
+        const workflowRef = String(f.get('workflow_ref') ?? '');
+        const [workflowId, workflowVersion] = workflowRef.split('@');
         const body = {
             name: f.get('name'),
             kind: f.get('kind'),
             target_type: f.get('target_type'),
-            workflow_id: String(f.get('workflow_ref') || '').split('@')[0],
-            workflow_version: Number(String(f.get('workflow_ref') || '@1').split('@')[1] || 1),
+            workflow_id: workflowId,
+            workflow_version: workflowVersion ? Number(workflowVersion) : undefined,
             interval_minutes: Number(f.get('interval_minutes') || 30),
             cron: f.get('cron'),
             timezone: f.get('timezone') || 'Asia/Shanghai',
@@ -146,11 +148,7 @@ function Schedules() {
                                         ` · ${x.timezone} · ` +
                                         (x.target_type === 'workflow'
                                             ? 'Workflow ' + x.workflow_id + '@' + x.workflow_version
-                                            : x.target_type === 'pipeline_poll'
-                                              ? 'Issue Scan'
-                                              : x.target_type === 'pipeline_advance'
-                                                ? 'Pipeline Advance'
-                                                : 'DSH Task ' + x.dsh_task_id),
+                                            : 'DSH Schedule Task ' + x.dsh_task_id),
                                 )}
                             </div>
                             <div
@@ -188,9 +186,7 @@ function Schedules() {
                     ))
                 ) : (
                     <EmptyState>
-                        {text(
-                            '暂无调度。可直接绑定 LAEP Workflow，也可使用 Pipeline / DSH 兼容目标。',
-                        )}
+                        {text('暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。')}
                     </EmptyState>
                 )}
             </Card>
@@ -201,7 +197,7 @@ function Schedules() {
                             name="name"
                             required
                             defaultValue={editingSchedule?.name ?? ''}
-                            placeholder="LLVM Issue Scan"
+                            placeholder="定时 LLVM 工作流"
                         />
                     </Field>
                     <Field label="调度目标">
@@ -211,11 +207,7 @@ function Schedules() {
                             style={inputStyle}
                         >
                             <option value="workflow">{text('LAEP Workflow（推荐）')}</option>
-                            <option value="pipeline_poll">
-                                {text('Pipeline：扫描 LLVM Issue')}
-                            </option>
-                            <option value="pipeline_advance">{text('Pipeline：推进一步')}</option>
-                            <option value="dsh_task">{text('兼容：DSH Schedule Task')}</option>
+                            <option value="dsh_task">{text('DSH Schedule Task')}</option>
                         </select>
                     </Field>
                     <Field label="LAEP Workflow">
@@ -235,7 +227,10 @@ function Schedules() {
                             ))}
                         </select>
                     </Field>
-                    <Field label="DSH Task ID（仅兼容目标需要）">
+                    <Field
+                        label="DSH Schedule Task ID"
+                        hint="选择会调用 laep_run_next_scheduled_task 的 DSH 任务"
+                    >
                         {dshSchedules.items.length ? (
                             <select
                                 name="dsh_task_id"

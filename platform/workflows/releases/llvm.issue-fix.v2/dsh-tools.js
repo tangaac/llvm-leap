@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { defineTool } from '@deepseek-ai/dsh-tools';
-import { redactSessionText } from '../../../../pipeline/session-evidence.js';
+import { redactSessionText } from '../../../runtime/redaction.js';
 
 const maxBytes = 256 * 1024;
 

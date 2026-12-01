@@ -86,7 +86,6 @@ Review 动作：Approve、Request Changes、Comment、Abstain。AI Reviewer 不�
 - Workflow Registry：版本、启用/停用、校验。
 - Policies：风险策略、权限、审批门槛、预算。
 - Secrets：仅设置/轮换，不回显明文。
-- Webhooks：密钥、事件、最近投递、失败重放。
 - Audit Log：管理员操作与敏感动作。
 
 ## 11. 全局交互规范
@@ -102,4 +101,4 @@ Review 动作：Approve、Request Changes、Comment、Abstain。AI Reviewer 不�
 
 ## 12. UI 与 API 分工
 
-UI 不直接调用 DSH `ctx.tools`，不读本地 pipeline 文件，不自行推导业务状态。所有操作通过 API Command；页面通过 Query Read Model 获取聚合数据。可用 SSE/WebSocket 推送事件；断线后通过 cursor 恢复。
+UI 不直接调用 DSH `ctx.tools`，不读本地持久化文件，不自行推导业务状态。所有操作通过 API Command；页面通过 Query Read Model 获取聚合数据。可用 SSE/WebSocket 推送事件；断线后通过 cursor 恢复。

@@ -3,7 +3,6 @@ import { useWorkspace } from './workspace-state.js';
 import { PrimInput, Card, Pill, PrimButton, EmptyState } from './components.jsx';
 import { inputStyle, T, KIND_LABEL, PRIORITY_META, PRIO_COLOR } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { useHost } from './host.jsx';
 
 import { WorkItemRow } from './work-item-row.jsx';
 
@@ -19,21 +18,14 @@ function IssueList() {
         setIssueQuery,
         setIssuePage,
         narrow,
-        busy,
-        act,
         setIssueStatusFilter,
         setIssuePriorityFilter,
         setIssueKindFilter,
         setIssueTagFilter,
     } = useWorkspace();
-    const { lang, text, relTime, statusLabel } = useLanguage();
-    const { api } = useHost();
+    const { lang, text, statusLabel } = useLanguage();
     const query = issueQuery.trim().toLowerCase();
     const allItems = cc?.work_items ?? [];
-    const upstreamIssues = (cc?.pipeline?.issues ?? []).filter(
-        (issue) =>
-            !query || `${issue.number} ${issue.title} ${issue.stage}`.toLowerCase().includes(query),
-    );
     const matchingItems = allItems.filter(
         (item) =>
             (!issueStatusFilter || item.status === issueStatusFilter) &&
@@ -144,96 +136,6 @@ function IssueList() {
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Card
-                title={
-                    lang === 'zh' ? 'LLVM 上游 Issue · Pipeline' : 'LLVM upstream issues · Pipeline'
-                }
-                extra={
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <PrimButton
-                            disabled={busy != null}
-                            onClick={() =>
-                                act('pipeline:poll', () => api('pipeline/poll', { body: {} }))
-                            }
-                        >
-                            {text('立即扫描上游')}
-                        </PrimButton>
-                        <PrimButton
-                            disabled={busy != null || cc?.pipeline?.paused}
-                            onClick={() =>
-                                act('pipeline:advance', () => api('pipeline/advance', { body: {} }))
-                            }
-                        >
-                            {text('手动推进流水线')}
-                        </PrimButton>
-                        <PrimButton
-                            disabled={busy != null}
-                            onClick={() =>
-                                act('pipeline:pause', () =>
-                                    api(`pipeline/${cc?.pipeline?.paused ? 'resume' : 'pause'}`, {
-                                        body: {},
-                                    }),
-                                )
-                            }
-                        >
-                            {text(cc?.pipeline?.paused ? '恢复自动处理' : '暂停自动处理')}
-                        </PrimButton>
-                        <PrimButton
-                            disabled={busy != null}
-                            onClick={() =>
-                                act('pipeline:sync', () => api('pipeline/sync', { body: {} }))
-                            }
-                        >
-                            {text('导入 LAEP 工单')}
-                        </PrimButton>
-                    </div>
-                }
-            >
-                {upstreamIssues.length ? (
-                    upstreamIssues.map((issue) => (
-                        <div
-                            key={issue.number}
-                            style={{
-                                borderTop: `1px solid ${T.borderSoft}`,
-                                padding: '9px 0',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 8,
-                                flexWrap: 'wrap',
-                            }}
-                        >
-                            <b style={{ fontSize: 12 }}>{`#${issue.number} ${issue.title}`}</b>
-                            <span style={{ flex: 1 }} />
-                            <Pill s={issue.stage} />
-                            <span style={{ fontSize: 11, color: T.fg3 }}>
-                                {relTime(issue.updated_at)}
-                            </span>
-                            {issue.url && (
-                                <a
-                                    href={issue.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    style={{ color: T.link, fontSize: 11 }}
-                                >
-                                    {text('上游 ↗')}
-                                </a>
-                            )}
-                        </div>
-                    ))
-                ) : (
-                    <EmptyState>
-                        {text(
-                            query
-                                ? lang === 'zh'
-                                    ? '没有匹配的上游 Issue。'
-                                    : 'No matching upstream issues.'
-                                : lang === 'zh'
-                                  ? '尚未发现上游 Issue，或 Pipeline 状态尚未初始化。'
-                                  : 'No upstream issues found, or the Pipeline has not initialized.',
-                        )}
-                    </EmptyState>
-                )}
-            </Card>
             <Card
                 title={[
                     lang === 'zh' ? 'LAEP 工程工单' : 'LAEP work items',
@@ -350,7 +252,7 @@ function IssueList() {
                                         ? '没有匹配的 LAEP 工单。请调整筛选条件。'
                                         : 'No matching LAEP work items. Adjust the filters.'
                                     : lang === 'zh'
-                                      ? '尚无已迁移或新建的 LAEP 工单。'
+                                      ? '尚无 LAEP 工程工单。'
                                       : 'No migrated or newly created LAEP work items.',
                             )}
                         </EmptyState>

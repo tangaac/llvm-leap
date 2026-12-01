@@ -79,7 +79,7 @@ function sessionDetail(detail, { t, date }, selectedId) {
 function traceGroups(rows, selected, { t, date }) {
     const groups = new Map();
     for (const row of rows) {
-        const key = row.run_id ?? 'pipeline:' + (row.work_item_id ?? row.number ?? 'unknown');
+        const key = row.run_id ?? 'work-item:' + (row.work_item_id ?? 'unknown');
         if (!groups.has(key)) groups.set(key, new Map());
         const tasks = groups.get(key),
             taskId = row.task_id ?? row.role ?? 'agent';
@@ -92,13 +92,13 @@ function traceGroups(rows, selected, { t, date }) {
             const active = [...tasks.values()].some((task) => task.includes(selected));
             const name = first.run_id
                 ? [workflowLabel(first.workflow_id, t), first.workflow_version && `v${first.workflow_version}`].filter(Boolean).join(' · ')
-                : 'Pipeline';
+                : t('run');
             const issueTitle = first.issue_title
                 ? first.issue_title.replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '[MOCK] ')
                 : name;
             return `<details class="trace-group"${active || index === 0 ? ' open' : ''}>
       <summary><strong>${esc(issueTitle)}</strong> <span class="muted">${esc(name)}</span></summary>
-      ${metadata(t('sessionCount').replace('{count}', String([...tasks.values()].reduce((sum, task) => sum + task.length, 0))), first.number ? `LLVM #${first.number}` : '')}
+      ${metadata(t('sessionCount').replace('{count}', String([...tasks.values()].reduce((sum, task) => sum + task.length, 0))))}
       ${[...tasks.values()]
           .map(
               (
@@ -153,7 +153,7 @@ export async function sessions({ api, locale, parts, notify }) {
             (!source || source === session.source) &&
             (!number || String(session.number) === number),
     );
-    const path = id && sessionPath(id, source || selected?.source, number || selected?.number);
+        const path = id && sessionPath(id);
     let detail = empty(t('sessionSelect'));
     let offset = null;
     if (path) {
@@ -246,7 +246,7 @@ export async function agents({ api, locale }) {
             prompts
                 .map(
                     (prompt) => `<details class="role"><summary>${esc(prompt.file)}</summary>
-      <pre>${esc(prompt.content)}</pre>${recent(prompt.id, 'pipeline')}</details>`,
+      <pre>${esc(prompt.content)}</pre>${recent(prompt.id, 'laep')}</details>`,
                 )
                 .join('') || empty(t('noPrompt')),
             { description: t('promptHelp') },

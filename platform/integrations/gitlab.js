@@ -1,0 +1,130 @@
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+const tokenFile = () => path.join(homedir(), '.laep-gitlab-token');
+const defaults = {
+    gitlabUrl: 'http://ai-gitlab.loongnix.cn',
+    gitlabProject: 'sysdev-compiler-team/llvm-project',
+    gitlabTargetBranch: 'main',
+};
+
+export function readGitlabToken() {
+    if (process.env.GITLAB_TOKEN) return process.env.GITLAB_TOKEN;
+    try {
+        return readFileSync(tokenFile(), 'utf8').trim() || null;
+    } catch {
+        return null;
+    }
+}
+
+export function setGitlabToken(token) {
+    const value = String(token ?? '').trim();
+    if (!value) throw new Error('GitLab token is empty.');
+    writeFileSync(tokenFile(), value + '\n', { mode: 0o600 });
+    chmodSync(tokenFile(), 0o600);
+    return { ok: true, masked: `****${value.slice(-4)}` };
+}
+
+export function gitlabConfig(store) {
+    const saved = store.read().integrations?.gitlab ?? {};
+    const values = { ...defaults, ...saved };
+    const token = readGitlabToken();
+    return {
+        entries: Object.fromEntries(
+            Object.entries(values).map(([key, value]) => [key, { value, group: 'connection' }]),
+        ),
+        token: { configured: Boolean(token), masked: token ? `****${token.slice(-4)}` : null },
+    };
+}
+
+export async function updateGitlabConfig(store, values = {}) {
+    const allowed = ['gitlabUrl', 'gitlabProject', 'gitlabTargetBranch'];
+    const next = Object.fromEntries(
+        allowed.filter((key) => values[key] !== undefined).map((key) => [key, String(values[key]).trim()]),
+    );
+    if (next.gitlabUrl && !/^https?:\/\//i.test(next.gitlabUrl))
+        throw new Error('GitLab URL must use HTTP or HTTPS.');
+    if (next.gitlabProject && !next.gitlabProject.trim())
+        throw new Error('GitLab project path is required.');
+    return store.transaction((state) => {
+        state.integrations ??= {};
+        state.integrations.gitlab = { ...(state.integrations.gitlab ?? {}), ...next };
+        return gitlabConfig({ read: () => state });
+    });
+}
+
+function projectEndpoint(store, suffix = '') {
+    const saved = store.read().integrations?.gitlab ?? {};
+    const config = { ...defaults, ...saved };
+    const base = String(config.gitlabUrl).replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(base)) throw new Error('GitLab URL must use HTTP or HTTPS.');
+    return `${base}/api/v4/projects/${encodeURIComponent(config.gitlabProject)}${suffix}`;
+}
+
+async function request(store, method, endpoint, body) {
+    const token = readGitlabToken();
+    if (!token) throw new Error('GitLab access token is not configured.');
+    const response = await fetch(projectEndpoint(store, endpoint), {
+        method,
+        headers: { 'PRIVATE-TOKEN': token, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(20_000),
+    });
+    const raw = await response.text();
+    if (!response.ok)
+        throw new Error(`GitLab API ${method} returned ${response.status}: ${raw.slice(0, 300)}`);
+    return raw ? JSON.parse(raw) : null;
+}
+
+export async function testGitlabConnection(store) {
+    const project = await request(store, 'GET', '');
+    return { ok: true, project: project.path_with_namespace ?? project.name };
+}
+
+export async function listMergeRequests(store, { state = 'all', perPage = 50 } = {}) {
+    const rows = await request(
+        store,
+        'GET',
+        `/merge_requests?state=${encodeURIComponent(state)}&per_page=${Math.min(100, Math.max(1, Number(perPage) || 50))}&order_by=updated_at&sort=desc`,
+    );
+    return (rows ?? []).map((row) => ({
+        id: row.id,
+        iid: row.iid,
+        title: row.title,
+        state: row.state,
+        draft: row.draft,
+        web_url: row.web_url,
+        source_branch: row.source_branch,
+        target_branch: row.target_branch,
+        author: row.author?.username ?? null,
+        updated_at: row.updated_at,
+        created_at: row.created_at,
+        merge_status: row.merge_status,
+        detailed_merge_status: row.detailed_merge_status,
+    }));
+}
+
+export async function listAccessibleProjects(store, { search = '' } = {}) {
+    const token = readGitlabToken();
+    if (!token) throw new Error('GitLab access token is not configured.');
+    const saved = store.read().integrations?.gitlab ?? {};
+    const base = String(saved.gitlabUrl ?? defaults.gitlabUrl).replace(/\/+$/, '');
+    const url = new URL(`${base}/api/v4/projects`);
+    url.searchParams.set('membership', 'true');
+    url.searchParams.set('per_page', '100');
+    if (search) url.searchParams.set('search', String(search).slice(0, 100));
+    const response = await fetch(url, {
+        headers: { 'PRIVATE-TOKEN': token },
+        signal: AbortSignal.timeout(20_000),
+    });
+    const raw = await response.text();
+    if (!response.ok) throw new Error(`GitLab projects returned ${response.status}: ${raw.slice(0, 300)}`);
+    return (raw ? JSON.parse(raw) : []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        path_with_namespace: row.path_with_namespace,
+        web_url: row.web_url,
+        default_branch: row.default_branch,
+    }));
+}

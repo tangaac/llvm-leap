@@ -2,7 +2,6 @@ import { makeWorkItem, makeRun, makeTask, makePatchSet, assert, now, id } from '
 import { deriveRunStatus, assertTaskTransition } from '../domain/workflow.js';
 import { submitReview, createApproval, patchsetGate } from '../domain/review.js';
 import { emit, enqueue, audit } from './store.js';
-import { stageOf } from '../../pipeline/stage.js';
 const clearLease = (task) => {
     task.lease_id = null;
     task.lease_owner = null;
@@ -180,11 +179,9 @@ function updateTask(state, run, task, to, result) {
 }
 
 export class PlatformService {
-    constructor(store, registry, pipelineLoader = null, pipelineIo = {}) {
+    constructor(store, registry) {
         this.store = store;
         this.registry = registry;
-        this.pipelineLoader = pipelineLoader;
-        this.pipelineIo = pipelineIo;
     }
     async createWorkItem(input) {
         return this.store.transaction((s) => {
@@ -299,8 +296,7 @@ export class PlatformService {
                                 state.schedule_runs?.[run.schedule_run_id]?.result?.run_id ===
                                     run.id) &&
                             run.dispatch_status === 'ready' &&
-                            ['queued', 'running'].includes(run.status) &&
-                            !state.work_items[run.work_item_id]?.pipeline_ticket_id,
+                            ['queued', 'running'].includes(run.status),
                     )
                     .sort((a, b) => a.created_at.localeCompare(b.created_at));
                 runId = runnable.find((run) => {
@@ -323,13 +319,13 @@ export class PlatformService {
             const active = tasks.find((t) => t.status === 'running');
             if (active) {
                 if (Date.parse(active.lease_expires_at) > time) return null;
-                // Old implementation attempts shared the operator's worktree. Their late
+                // Pre-isolation implementation attempts shared the operator's worktree. Their late
                 // processes may still be writing there, so require an operator decision.
-                const legacyWriter =
+                const unsafeSharedWorktreeAttempt =
                     active.task_type === 'implementation' && !active.isolated_attempt;
                 const exhausted =
                     active.attempt_count >= Number(active.retry_policy?.max_attempts ?? 2);
-                const status = legacyWriter ? 'waiting_human' : exhausted ? 'failed' : 'pending';
+                const status = unsafeSharedWorktreeAttempt ? 'waiting_human' : exhausted ? 'failed' : 'pending';
                 updateTask(state, run, active, status, { error: 'task lease expired' });
                 emit(state, 'TaskLeaseExpired', active.id, {
                     attempt_count: active.attempt_count,
@@ -627,7 +623,7 @@ export class PlatformService {
                 sessions: Object.keys(s.sessions ?? {}).length,
                 pending_outbox: s.outbox.filter((x) => x.status === 'pending').length,
             },
-            automation: s.automation ?? { issue_scan_enabled: true, auto_fix_enabled: false },
+            automation: s.automation ?? { auto_fix_enabled: false },
             patchsets: Object.values(s.patchsets)
                 .sort((a, b) => b.created_at.localeCompare(a.created_at))
                 .slice(0, 50)
@@ -643,44 +639,25 @@ export class PlatformService {
                 .reverse(),
         };
     }
-    // Cross-store read models (candidate #3, architecture review 2026-11-30):
-    // the /sessions pipeline+platform merge, the by-id replay fallback and the
-    // schedule-run history used to live inline in the HTTP adapter; the interface
-    // is the test surface. pipelineIo={sessions, sessionDetail} is injected by the
-    // composition root; unconfigured (tests) → platform rows only / no replay.
     async listSessions() {
         const state = this.store.read();
-        const rows = this.pipelineIo?.sessions ? await this.pipelineIo.sessions() : [];
         const registry = state.sessions ?? {};
-        const captured = new Map(rows.map((row) => [row.id, row]));
-        const items = Object.values(state.work_items);
-        const platform = Object.values(registry).map((row) => {
-            const transcript = captured.get(row.id);
+        return Object.values(registry).map((row) => {
             const item = state.work_items[row.work_item_id];
             const run = state.workflow_runs[row.run_id];
             const task = state.tasks[row.task_id];
             return {
-                ...transcript,
                 ...row,
                 source: 'laep',
                 issue_title: item?.title ?? row.work_item_id,
                 role: row.agent_role,
-                label: transcript?.label ?? row.agent_role,
-                started_at: transcript?.started_at ?? row.started_at ?? row.created_at,
+                label: row.agent_role,
+                started_at: row.started_at ?? row.created_at,
                 workflow_id: run?.workflow_id,
                 workflow_version: run?.workflow_version,
                 task_title: task?.title,
             };
-        });
-        const pipelineRows = rows
-            .filter((row) => !Object.hasOwn(registry, row.id))
-            .map((row) => {
-                const item = items.find(
-                    (w) => w.pipeline_ticket_id && String(w.source_ref?.id) === String(row.number),
-                );
-                return { ...row, work_item_id: item?.id ?? null, run_id: null, source: 'pipeline' };
-            });
-        return [...platform, ...pipelineRows].sort((a, b) =>
+        }).sort((a, b) =>
             String(b.started_at ?? '').localeCompare(String(a.started_at ?? '')),
         );
     }
@@ -694,39 +671,20 @@ export class PlatformService {
             taskAttempts(events)
                 .get(row.task_id)
                 ?.find((entry) => entry.session_id === sessionId) ?? null;
-        const item = state.work_items[row.work_item_id];
-        const key = /^\d+$/.test(String(item?.source_ref?.id ?? ''))
-            ? item.source_ref.id
-            : item?.id;
-        let detail;
-        if (key) {
-            try {
-                detail = await this.pipelineIo?.sessionDetail?.(key, row.id);
-            } catch {
-                /* Some providers do not archive a transcript. */
-            }
-        }
-        const timeline = detail?.timeline ?? [];
         return {
-            ...detail,
             meta: {
-                ...detail?.meta,
                 ...row,
-                started_at: detail?.meta?.started_at ?? attempt?.started_at ?? null,
+                started_at: row.started_at ?? attempt?.started_at ?? null,
             },
-            target: detail?.target ?? null,
-            timeline,
-            total: timeline.length,
+            target: null,
+            timeline: [],
+            total: 0,
             task,
             attempt,
             events,
             source: 'laep',
-            ...(timeline.length
-                ? {}
-                : {
-                      message:
-                          '当前 DSH 适配器未提供该会话的原始消息流；此处展示任务输入/输出、状态和可用事件。',
-                  }),
+            message:
+                'DSH 未提供此会话的原始消息流；此处展示任务输入/输出、状态和 LAEP 事件。',
         };
     }
     async listScheduleRuns({ limit = 200 } = {}) {
@@ -845,104 +803,6 @@ export class PlatformService {
             approvals: Object.values(s.approvals).filter((a) => a.subject_id === id),
         };
     }
-    async syncPipelineTickets() {
-        return this.store.transaction((s) => {
-            assert(this.pipelineLoader, 'pipeline loader is not configured');
-            const snapshot = this.pipelineLoader();
-            let imported = 0,
-                updated = 0,
-                unchanged = 0;
-            const seen = new Set();
-            for (const rec of Object.values(snapshot.tickets ?? {})) {
-                const externalId = String(rec.id ?? rec.number);
-                const key = `pipeline:${externalId}`;
-                seen.add(key);
-                let w = Object.values(s.work_items).find((x) => x.dedupe_key === key);
-                const latest = rec.events?.at(-1);
-                const stage = rec.stage ?? stageOf(rec);
-                const terminal =
-                    ['merged', 'skipped', 'superseded', 'closed', 'archived'].includes(stage) ||
-                    ['merged', 'skipped', 'superseded', 'closed', 'archived'].includes(
-                        latest?.type,
-                    );
-                const nextStatus = terminal
-                    ? 'done'
-                    : ['needs_human', 'blocked', 'rescue_requested'].includes(stage)
-                      ? 'blocked'
-                      : 'active';
-                if (!w) {
-                    w = makeWorkItem({
-                        kind: rec.work_type === 'review_pr' ? 'review' : 'bug',
-                        title: rec.title ?? `LLVM issue #${rec.number}`,
-                        description: rec.body ?? '',
-                        priority: rec.triage?.priority ?? 'P2',
-                        source_ref: {
-                            system: rec.source ?? 'github',
-                            id: String(rec.number),
-                            url: rec.url ?? null,
-                        },
-                        dedupe_key: key,
-                        created_by: 'pipeline-sync',
-                    });
-                    w.pipeline_ticket_id = externalId;
-                    w.status = nextStatus;
-                    s.work_items[w.id] = w;
-                    emit(s, 'PipelineWorkItemImported', w.id, {
-                        pipeline_ticket_id: externalId,
-                        pipeline_stage: rec.stage ?? null,
-                    });
-                    imported++;
-                    continue;
-                }
-                const changed =
-                    w.title !== (rec.title ?? w.title) ||
-                    w.description !== (rec.body ?? w.description) ||
-                    w.status !== nextStatus ||
-                    w.priority !== (rec.triage?.priority ?? w.priority);
-                if (changed) {
-                    w.title = rec.title ?? w.title;
-                    w.description = rec.body ?? w.description;
-                    w.status = nextStatus;
-                    w.priority = rec.triage?.priority ?? w.priority;
-                    w.version++;
-                    w.updated_at = now();
-                    w.pipeline_stage = rec.stage ?? null;
-                    w.pipeline_event_count = (rec.events ?? []).length;
-                    emit(s, 'PipelineWorkItemSynchronized', w.id, {
-                        pipeline_ticket_id: externalId,
-                        pipeline_stage: rec.stage ?? null,
-                        event_count: w.pipeline_event_count,
-                    });
-                    updated++;
-                } else unchanged++;
-            }
-            s.pipeline_sync ??= {};
-            s.pipeline_sync.tickets = {
-                last_sync_at: now(),
-                ticket_count: seen.size,
-                imported_total: (s.pipeline_sync.tickets?.imported_total ?? 0) + imported,
-                updated_total: (s.pipeline_sync.tickets?.updated_total ?? 0) + updated,
-            };
-            emit(s, 'PipelineTicketsSynchronized', 'pipeline', {
-                imported,
-                updated,
-                unchanged,
-                total: seen.size,
-            });
-            audit(s, 'system', 'pipeline.sync', 'pipeline', 'pipeline', {
-                imported,
-                updated,
-                unchanged,
-            });
-            return {
-                imported,
-                updated,
-                unchanged,
-                total: seen.size,
-                last_sync_at: s.pipeline_sync.tickets.last_sync_at,
-            };
-        });
-    }
     async retryRun(runId, opts = {}) {
         const run = await this.getRun(runId);
         assert(
@@ -1038,13 +898,13 @@ export class PlatformService {
     }
     async automationSettings() {
         return (
-            this.store.read().automation ?? { issue_scan_enabled: true, auto_fix_enabled: false }
+            this.store.read().automation ?? { auto_fix_enabled: false }
         );
     }
     async updateAutomationSettings(patch, actor = 'web-user') {
         return this.store.transaction((s) => {
-            s.automation ??= { issue_scan_enabled: true, auto_fix_enabled: false };
-            for (const k of ['issue_scan_enabled', 'auto_fix_enabled'])
+            s.automation ??= { auto_fix_enabled: false };
+            for (const k of ['auto_fix_enabled'])
                 if (patch[k] !== undefined) {
                     assert(typeof patch[k] === 'boolean', `${k} must be boolean`);
                     s.automation[k] = patch[k];

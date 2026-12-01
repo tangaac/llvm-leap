@@ -145,16 +145,6 @@ Event 示例见 `event-envelope.example.json`。Outbox 至少包含：`id`、`ki
 
 Outbox handler 必须实现幂等：GitLab 创建 MR 前先按项目/分支查重；推送同一 Commit 可安全重试；通知使用稳定 delivery key；关闭已关闭 MR 视为成功。
 
-## 7. 当前 JSON 数据迁移
+## 7. 当前 JSON store 版本
 
-当前 `pipeline-state.json` 的 Ticket 复合 ID、schema version、事件、`stageOf()` 派生状态应作为迁移来源。迁移策略：
-1. 冻结旧 schema 写入并备份。
-2. 读取旧 Ticket，转换成 WorkItem。
-3. 依据旧事件创建历史 WorkflowRun（无法还原的字段标记 `legacy_import`）。
-4. 把 `fix_rounds`、`last_fix`、branch/worktree 映射到 Task/Artifact/PatchSet 元数据。
-5. 将旧 Review/MR 状态映射为 Review/Delivery Milestone。
-6. 迁移 effects 队列为 Outbox；保留原 ID 和状态。
-7. 生成迁移报告，对比 Ticket 数量、事件数量、MR 引用、Artifact 路径。
-8. 新旧系统只允许一个写者；提供回滚到只读旧快照的方案。
-
-不能把历史字段“猜成”新语义。缺少 Patch SHA 的旧 Review 应标记 `legacy_unbound`，不能假装它绑定了当前 Patch。
+LAEP JSON store 接受 schema v1，并在读取和后续写入时补齐 schema v2 默认值。持久化变更必须保留 WorkItem、Run、Task、PatchSet、Domain Event 和 Outbox 的一致关系。将来升级 schema 时先备份，在临时数据目录演练迁移、重试和回滚；不得从缺失证据推断 Review、Check 或 Approval 绑定关系。

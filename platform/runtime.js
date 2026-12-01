@@ -16,15 +16,12 @@
 //   - "HTTP never executes agents": getRuntime() wires the no-agent runner;
 //     real execution binds per-call via runnerFor(executor) in DSH tool
 //     context (the tool's exec carries the subagent context).
-//   - automation gate: non-manual schedule dispatch of pipeline_poll /
-//     workflow / pipeline_advance is skipped unless issue_scan_enabled /
-//     auto_fix_enabled allow it. Manual runs bypass the gate.
+//   - automation gate: non-manual workflow schedules are skipped unless
+//     auto_fix_enabled allows them. Manual runs bypass the gate.
 //   - outbox handler for workflow.run_requested only marks the run
 //     dispatch-ready; it never executes an agent (same policy as HTTP).
 //
-// The composition root is the one place allowed to import the pipeline
-// adapter modules (pipeline/state.js, pipeline/ui-api.js) — application and
-// domain modules stay free of that module graph.
+// DSH, GitHub and GitLab access stays behind the runtime adapters below.
 import { JsonStore, emit } from './application/store.js';
 import { WorkflowRegistry } from './workflows/registry.js';
 import { PlatformService } from './application/service.js';
@@ -32,13 +29,11 @@ import { WorkflowRunner } from './application/runner.js';
 import { PersistentScheduler } from './application/scheduler.js';
 import { OutboxWorker } from './application/outbox.js';
 import { KnowledgeService } from './application/knowledge.js';
-import { loadState as loadPipelineState } from '../pipeline/state.js';
-import { dispatch as pipelineDispatch, capturedSessionDetail } from '../pipeline/ui-api.js';
 import path from 'node:path';
 import { withTaskWorkspace } from './runtime/git-snapshot.js';
 import { verifyLlvmPatch } from './runtime/llvm-verifier.js';
-import { loadConfig } from '../pipeline/config.js';
-import { ensureUpstreamSynced } from '../pipeline/git.js';
+import { runtimeConfig } from './runtime/runtime-config.js';
+import { ensureLaepUpstreamSynced } from './runtime/upstream.js';
 import {
     workspaceSlug,
     ensureWorkspace,
@@ -48,15 +43,10 @@ import {
 
 let RUNTIME = null;
 let RUNTIME_HOME = null;
-let PIPELINE_SYNC_BUSY = false;
 let SCHEDULE_DISPATCH = async () => {
     throw new Error('DSH Schedule Service unavailable in this profile');
 };
 let SCHEDULE_LIST = async () => ({ available: false, items: [] });
-let PIPELINE_ADVANCE = async () => ({
-    ok: false,
-    reason: 'DSH Schedule Service unavailable in this profile',
-});
 
 export function configureLaepHome(home) {
     const resolved = path.resolve(home);
@@ -65,15 +55,13 @@ export function configureLaepHome(home) {
     if (RUNTIME && RUNTIME_HOME !== resolved) throw new Error('LAEP runtime already initialized');
     RUNTIME_HOME = resolved;
 }
-export function configureLaepScheduleDispatch(dispatch, list, pipelineAdvance) {
+export function configureLaepScheduleDispatch(dispatch, list) {
     SCHEDULE_DISPATCH = typeof dispatch === 'function' ? dispatch : SCHEDULE_DISPATCH;
     SCHEDULE_LIST = typeof list === 'function' ? list : SCHEDULE_LIST;
-    PIPELINE_ADVANCE = typeof pipelineAdvance === 'function' ? pipelineAdvance : PIPELINE_ADVANCE;
 }
-// Accessor for transport adapters that expose the raw configured schedule
-// adapters (web-api.js pipeline-advance route). Composition stays here.
+// Accessor for the DSH task execution adapter used by persistent schedules.
 export function scheduleAdapters() {
-    return { dispatch: SCHEDULE_DISPATCH, list: SCHEDULE_LIST, pipelineAdvance: PIPELINE_ADVANCE };
+    return { dispatch: SCHEDULE_DISPATCH, list: SCHEDULE_LIST };
 }
 export async function listDshSchedules() {
     try {
@@ -112,11 +100,11 @@ export function runnerFor(executor) {
                         };
                     }
                 }
-                return withTaskWorkspace(loadConfig().mainCheckout, item, task, patch, use);
+                return withTaskWorkspace(runtimeConfig().mainCheckout, item, task, patch, use);
             },
             verifier: (input) =>
                 process.env.LAEP_ENABLE_LOCAL_VERIFICATION === '1'
-                    ? verifyLlvmPatch(input, { target: loadConfig().litTarget })
+                    ? verifyLlvmPatch(input, { target: runtimeConfig().litTarget })
                     : null,
         },
     );
@@ -124,15 +112,15 @@ export function runnerFor(executor) {
 
 // P2：工单工作区自动 provision。slug 确定性（workspaceSlug）保证幂等；新建与
 // adopt（provision 崩溃后的落账断档恢复）都经 setWorkItemWorkspace 落账。
-// 基线：refs/pipeline/upstream-main（与 legacy fix 同一纪律），缺失时报错。
+// 基线：refs/laep/upstream-main，由 LAEP 自己从 GitHub 只读同步。
 export async function provisionLaepWorkspace(item) {
     if (item.workspace_path)
         return {
             workspace_path: item.workspace_path,
             workspace_branch: item.workspace_branch ?? null,
         };
-    const cfg = loadConfig();
-    ensureUpstreamSynced();
+    const cfg = runtimeConfig();
+    ensureLaepUpstreamSynced(cfg);
     const rt = getRuntime();
     const referenced = [];
     for (const w of Object.values(rt.store.read().work_items ?? {})) {
@@ -140,7 +128,7 @@ export async function provisionLaepWorkspace(item) {
     }
     const ws = ensureWorkspace({
         mainCheckout: cfg.mainCheckout,
-        worktreesRoot: path.join(cfg.pipelineHome, 'worktrees'),
+        worktreesRoot: cfg.worktreesRoot,
         slug: workspaceSlug(item.id),
         referencedPaths: referenced,
     });
@@ -166,12 +154,7 @@ async function automationGate(payload, service) {
     if (!payload.manual) {
         const schedule = payload.schedule ?? {};
         const automation = await service.automationSettings();
-        if (schedule.target_type === 'pipeline_poll' && !automation.issue_scan_enabled)
-            return { status: 'skipped', reason: 'automatic_issue_scanning_disabled' };
-        if (
-            ['workflow', 'pipeline_advance'].includes(schedule.target_type) &&
-            !automation.auto_fix_enabled
-        )
+        if (schedule.target_type === 'workflow' && !automation.auto_fix_enabled)
             return { status: 'skipped', reason: 'automatic_ai_fix_disabled' };
     }
     return null;
@@ -197,7 +180,7 @@ async function dispatchScheduled(payload, service) {
         const started = await service.startRun(
             item.id,
             schedule.workflow_id,
-            schedule.workflow_version ?? 1,
+            schedule.workflow_version ?? getRuntime().registry.latestVersion(schedule.workflow_id),
             {
                 idempotency_key: key,
                 schedule_id: schedule.id,
@@ -212,9 +195,8 @@ async function dispatchScheduled(payload, service) {
             summary: `已创建 Workflow Run ${started.run.id}`,
         };
     }
-    if (schedule.target_type === 'pipeline_poll') return pipelineDispatch('poll');
-    if (schedule.target_type === 'pipeline_advance') return PIPELINE_ADVANCE();
-    return SCHEDULE_DISPATCH(payload);
+    if (schedule.target_type === 'dsh_task') return SCHEDULE_DISPATCH(payload);
+    throw new Error(`Unsupported schedule target: ${schedule.target_type ?? 'unknown'}`);
 }
 
 export function getRuntime() {
@@ -228,13 +210,11 @@ export function getRuntime() {
                 console.warn('LAEP stored workflow ignored:', e.message);
             }
         }
-        const service = new PlatformService(store, registry, () => loadPipelineState(), {
-            sessions: () => pipelineDispatch('sessions'),
-            sessionDetail: capturedSessionDetail,
-        });
+        const service = new PlatformService(store, registry);
         const knowledge = new KnowledgeService(store);
         const scheduler = new PersistentScheduler(store, {
             dispatch: (payload) => dispatchScheduled(payload, service),
+            latestWorkflowVersion: (id) => registry.latestVersion(id),
         });
         const outbox = new OutboxWorker(store, {
             handlers: {
@@ -270,42 +250,22 @@ export async function tickLaepScheduler() {
 export async function tickLaepOutbox() {
     return getRuntime().outbox.drain({ limit: 20 });
 }
-export async function tickLaepPipelineSync() {
-    if (PIPELINE_SYNC_BUSY) return { skipped: 'sync_busy' };
-    PIPELINE_SYNC_BUSY = true;
-    try {
-        return await getRuntime().service.syncPipelineTickets();
-    } finally {
-        PIPELINE_SYNC_BUSY = false;
-    }
-}
-
 // ---- worktree 生命周期（P2 provision 见上；P3 对账/回收见下）----------------
 
-// referenced 集 = LAEP work_items.workspace_path ∪ legacy pipeline tickets 的
-// rec.worktree。composition root 是唯一同时可见两侧 store 的地方（application
-// 层不 import pipeline 模块）。
+// A workspace remains referenced while a LAEP WorkItem points to it.
 function referencedWorkspaceMap(rt) {
     const map = {};
     for (const w of Object.values(rt.store.read().work_items ?? {})) {
         if (w.workspace_path) map[path.resolve(w.workspace_path)] = `work_item:${w.id}`;
     }
-    try {
-        const tickets = rt.service.pipelineLoader?.()?.tickets ?? {};
-        for (const t of Object.values(tickets)) {
-            if (t.worktree) map[path.resolve(t.worktree)] = `ticket:${t.number ?? t.id}`;
-        }
-    } catch {
-        /* legacy state 不可用时 LAEP 侧照常对账 */
-    }
     return map;
 }
 
 function worktreeAuditArgs() {
-    const cfg = loadConfig();
+    const cfg = runtimeConfig();
     return {
         mainCheckout: cfg.mainCheckout,
-        worktreesRoot: path.join(cfg.pipelineHome, 'worktrees'),
+        worktreesRoot: cfg.worktreesRoot,
         graceDays: Number(cfg.worktreeGraceDays ?? 7),
         referencedMap: referencedWorkspaceMap(getRuntime()),
     };

@@ -1,57 +1,64 @@
-# LAEP delivery guide
+# LAEP operator guide
 
-LAEP (LLVM AI Engineering Platform) is the unified operator/control plane for the LLVM automation plugin.
+LAEP is the repository's workflow and operator platform for LLVM engineering. It manages WorkItems, versioned Workflows, Runs, Task attempts, PatchSets, review gates, persistent schedules, and the Outbox.
 
-- `client.js`: primary embedded React workspace mounted inside DSH.
-- `platform/ui/index.html`: standalone responsive bilingual operator console.
-- `platform/`: unified WorkItem, versioned Workflow, Run/Task state machine, persistent Scheduler, Outbox, Session Registry, Patch Review, Knowledge Base and API.
-- `pipeline/`: retained compatibility/execution adapter for upstream LLVM issue polling, DSH role agents, transcript capture, GitLab webhook processing and existing internal MR flow.
+## Product surfaces
 
-## Product decisions
+- `client-src/` builds the React workspace embedded in DSH.
+- `platform/ui/index.html` serves the standalone operator console.
+- `platform/` owns WorkItem, Workflow, Run, Task, PatchSet, Review, Approval, Schedule, Session, Knowledge, and Outbox behavior.
 
-1. React is hosted by the existing DSH client ModuleLoader; no second React runtime or frontend build chain is introduced.
-2. LAEP is the unified control plane. Pipeline tickets are synchronized into WorkItems by stable external identity; pipeline state remains untouched.
-3. Schedule definitions and execution history are persistent LAEP entities. DSH Schedule Service is retained only as a compatibility delivery adapter for DSH Task targets.
+Both consoles use `/laep/api/*` (standalone alias `/api/*`) and the same application service and store.
 
-## Local verification
+## Start
 
-```bash
-npm test
-npm run doctor
+```sh
+npm install
+npm run build:client
 npm start
 ```
 
-`npm start` starts the standalone authenticated bilingual operator console at `http://127.0.0.1:8787`. The full React workspace is embedded in DSH after the plugin is installed/reloaded. Data defaults to `~/tangyan/laep`; override with `LAEP_HOME`.
+Standalone console: `http://127.0.0.1:8787`.
 
-Supported DSH production line: Node.js >=24.9.0, DSH >=0.2.2-rc.1 <0.3.0. The test suite is also compatible with Node 22.
+For the embedded workspace, start DSH Web at the repository root with `npx @deepseek-ai/dsh web --no-open`, then install or reload the plugin. DSH hosts the client with its own React runtime and supported UI primitives.
 
-## DSH installation
+## Persistent data and runtime
 
-Follow the plugin installation procedure in [`README.md`](README.md), reload the DSH profile, then open the LLVM Issue Workflow panel. Both `llvm_pipeline_*` and `laep_*` tool families remain registered.
+Data defaults to `~/tangyan/laep`; set `LAEP_HOME` to use another directory. The JSON store currently accepts schema v1 and v2 and writes schema v2. Do not run multiple LAEP processes against one data directory.
 
-## Operator experience 0.4.0
+Set `LAEP_LLVM_CHECKOUT` to choose the local LLVM checkout. LAEP fetches GitHub upstream read-only into its own `refs/laep/upstream-main` baseline. Agent writes require `LAEP_ENABLE_AGENT_WRITES=1` and use an isolated attempt worktree. Local LLVM verification additionally requires `LAEP_ENABLE_LOCAL_VERIFICATION=1` on a host with Git, CMake and Ninja.
 
-- Issue 360°: current state, complete recorded lifecycle/events, Run/Task DAG, per-step session links, pipeline event history, worktree and PatchSet references.
-- Session workbench: captured transcript events where available; otherwise explicit task input/output and adapter limitation notice.
-- Agent transparency: role catalog (mission/tool allowlist/forbidden actions) is separate from the actual `gate.md`, `worker.md`, and `checker.md` runtime prompt templates.
-- Observability: Domain Events, Audit Log, and Outbox are explained separately. Process stdout/stderr remain in DSH/Node host logs.
-- i18n: Chinese/English language preference in both embedded and standalone operator surfaces; state labels and key explanations are localized.
-- Git-oriented review: base/head commit IDs, changed file list, insertions/deletions, immutable PatchSet diff and review gate.
+The GitLab settings page stores URL, project path, target branch and a masked Personal Access Token. Supply the token through `GITLAB_TOKEN` or `~/.laep-gitlab-token` (mode `0600`). The current integration reads accessible projects and Merge Requests; GitLab Webhook management and remote writes are not part of this runtime.
 
-See [`docs/laep-design/13-operator-experience-i18n.md`](docs/laep-design/13-operator-experience-i18n.md) for UX model and data semantics.
+## Workflow execution
 
-## Important automation semantics
+- Workflows are versioned and immutable after publication. A Run pins its workflow definition and execution contract.
+- A WorkItem can have multiple Runs. Each Task attempt gets a unique lease and isolated workspace.
+- HTTP routes can create and control Runs, but do not execute Agents. DSH tools use the Harness context to run one task at a time.
+- A Workflow schedule creates a WorkItem and Run. A DSH Schedule Task may call `laep_run_next_scheduled_task` for unattended DSH execution.
+- Task results, attempt history, PatchSets, reviews and checks are recorded through the application service.
+- Maintainer approval is tied to the exact PatchSet. Changing the patch requires fresh review and verification evidence.
 
-- Automatic Issue Scanning and Automatic AI Fix are separate persisted switches. Manual triggers remain available while automatic triggers are disabled.
-- A Workflow schedule creates a WorkItem and WorkflowRun. It does not execute an Agent outside a DSH Harness tool context.
-- For unattended execution, configure a DSH Schedule Task whose prompt calls `laep_run_next_scheduled_task`. Each invocation claims one Outbox-ready Workflow schedule step when Automatic AI Fix is enabled. Include `work_item_template.workspace_path` in the Workflow schedule for an issue-fix Run that should reach implementation.
-- Implementation needs `LAEP_ENABLE_AGENT_WRITES=1` and a clean `ai/*` linked worktree of the configured LLVM checkout as its baseline. Each attempt gets its own temporary checkout. Configure the DSH/OS sandbox to allow the attempt checkout and restrict the Agent's tools.
-- Local verification is opt-in with `LAEP_ENABLE_LOCAL_VERIFICATION=1`. Enable it on a dedicated isolated build host with Git, CMake and Ninja. The verifier checks out the recorded commit, runs the configured LLVM test target, and records command outcomes and output digests.
-- To finish an `llvm.issue-fix` Run, record an explicit maintainer approval for its PatchSet, then complete the checkpoint. Standalone approvals for these Runs require the API bearer token. The embedded panel uses the DSH host's access policy and records a shared operator identity.
-- Cancel prevents subsequent workflow tasks and ignores late results; it cannot forcibly terminate an already running DSH subagent.
+## DSH tools
 
-## Migration
+- `laep_create_work_item`
+- `laep_start_workflow`
+- `laep_run_next_task`
+- `laep_run_next_scheduled_task`
+- `laep_command_center`
+- `laep_create_patchset`
+- `laep_submit_review`
+- `laep_record_quality_check`
+- `laep_record_approval`
+- `laep_search_knowledge`
+- `laep_submit_knowledge`
 
-Back up `~/tangyan/llvm-pipeline` and `~/tangyan/laep` before rollout. The LAEP JSON store migrates schema v1 to v2 on read/write. Ticket synchronization is incremental and idempotent. For an in-flight `llvm.issue-fix` Run, a single existing run-local PatchSet can be reused. If a Run is already waiting for approval with older Agent-reported checks, retry the Run to produce verifiable evidence.
+## Safety and access
 
-For the full implementation details, routes, operational boundaries and verification record, see [`docs/laep-design/12-ui-productization-implementation.md`](docs/laep-design/12-ui-productization-implementation.md) and [`platform/README.md`](platform/README.md).
+- GitHub upstream remains read-only. Humans perform upstream comments, issue changes and PR creation.
+- Agent code writes are disabled unless explicitly enabled and are confined to the current attempt worktree.
+- Cancelled and superseded attempts cannot write results over a newer attempt.
+- The embedded API relies on DSH host access controls. The standalone server binds to loopback by default; non-loopback binds require its bearer token.
+- Session views redact sensitive values and show task input/output when the DSH host does not expose raw messages.
+
+For API routes, store details and operational limits, see [`platform/README.md`](platform/README.md). For workflow publication and execution contracts, see [ADR-002](docs/laep-design/adr/ADR-002-fixed-roles-and-pinned-execution-contract.md).

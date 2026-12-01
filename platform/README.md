@@ -1,6 +1,6 @@
 # LAEP Platform
 
-LAEP is a modular-monolith engineering control plane. It provides the shared WorkItem / Workflow / Run / Task / PatchSet / Review / Approval model for the LLVM issue automation plugin while preserving the `pipeline/` implementation as a compatibility adapter.
+LAEP is the sole workflow and operator platform in this repository. It provides the WorkItem / Workflow / Run / Task / PatchSet / Review / Approval model for LLVM engineering work.
 
 ## Components
 
@@ -8,7 +8,7 @@ LAEP is a modular-monolith engineering control plane. It provides the shared Wor
 |---|---|
 | `domain/` | WorkItem, Workflow, Task, Run, PatchSet and approval invariants |
 | `workflows/` | Versioned JSON DAG definitions and validation |
-| `application/service.js` | Transactional commands, queries, ticket synchronization, Knowledge Base |
+| `application/service.js` | Transactional commands, queries, Knowledge Base |
 | `application/store.js` | Schema v2 JSON store, lock, atomic rename, events, audit, outbox |
 | `application/scheduler.js` | Persistent interval/cron scheduler, leases, misfire and retry policy |
 | `application/outbox.js` | Durable event delivery, leases, exponential retry and dead letters |
@@ -18,7 +18,7 @@ LAEP is a modular-monolith engineering control plane. It provides the shared Wor
 | `dsh-tools.js` | `laep_*` tools registered in DSH |
 | `web-api.js` | Embedded DSH Control Plane API `/laep/api/*` |
 | `api/server.js` | Standalone HTTP server delegating to the same `web-api.js` and store |
-| `ui/index.html` | Compatibility console for standalone mode; not the primary React workspace |
+| `ui/index.html` | Standalone bilingual operator console |
 
 ## Storage and migration
 
@@ -29,17 +29,17 @@ Schema v2 includes:
 - `work_items`, `workflow_runs`, `workflow_definitions`, `tasks`
 - `patchsets`, `quality_checks`, `reviews`, `approvals`
 - `schedules`, `schedule_runs`, `outbox`
-- `sessions`, `pipeline_sync`, `automation`
+- `sessions`, `automation`
 - `knowledge_entries`, `events`, `audit_log`
 
 Do not run multiple LAEP processes against one `LAEP_HOME`. Use PostgreSQL before multi-instance or high-write deployment.
 
 ## Workflow lifecycle
 
-1. Create or synchronize a WorkItem.
+1. Create a WorkItem.
 2. Start a versioned WorkflowRun. The definition version is immutable.
 3. Tasks are claimed atomically with a unique attempt lease. Task completion and its PatchSet, verification or review record commit together.
-4. Expired leases are requeued within `retry_policy.max_attempts`. Legacy implementation attempts that shared a worktree stop for manual intervention on expiry.
+4. Expired leases are requeued within `retry_policy.max_attempts`. Pre-isolation implementation attempts that shared a worktree stop for manual intervention on expiry.
 5. Failed task outputs are retried within the same attempt budget.
 6. Human checkpoints move the Run to `waiting_human`.
 7. Implementation runs in an attempt-specific checkout. Verification and independent review each check out the resulting PatchSet's exact commit.
@@ -54,13 +54,11 @@ Supported schedule kinds: `interval`, `cron`. Cron timezone uses IANA names such
 Supported target types:
 
 - `workflow`: create a WorkItem and start a versioned LAEP Run.
-- `pipeline_poll`: invoke the upstream issue poller.
-- `pipeline_advance`: invoke one pipeline step.
-- `dsh_task`: call DSH Schedule Service `schedule.run({ id })` for compatibility.
+- `dsh_task`: call DSH Schedule Service `schedule.run({ id })` for a DSH-hosted LAEP task.
 
 The scheduler records execution history, leases, idempotency keys, retry backoff and misfire behavior. `fire_once` (default) runs once after downtime; `skip` discards an occurrence that is more than one cadence window late. Overlap is intentionally serialized per schedule.
 
-A Workflow schedule creates a queued Run. For unattended processing, schedule a DSH task whose prompt calls `laep_run_next_scheduled_task`. The tool claims one Outbox-ready step from a Workflow schedule, with a single live scheduled claim and the Automatic AI Fix switch applied at claim time. Pass `work_item_template.workspace_path` when creating an issue-fix schedule with an implementation workspace. For manual runs, use `laep_run_next_task` with the Run ID.
+A Workflow schedule creates a queued Run. For unattended processing, schedule a DSH task whose prompt calls `laep_run_next_scheduled_task`. The tool claims one Outbox-ready step from a Workflow schedule, with a single live scheduled claim and the Automatic AI Fix switch applied at claim time. Pass `work_item_template.workspace_path` when creating a schedule with an implementation workspace. For manual runs, use `laep_run_next_task` with the Run ID.
 
 ## Outbox
 
@@ -99,11 +97,12 @@ Embedded DSH prefix: `/laep/api/*`. Standalone alias: `/api/*`.
 | GET/POST | `/schedules` | Schedule CRUD |
 | POST | `/schedules/:id/run` | Manual trigger |
 | GET | `/schedule-runs` | Schedule history |
-| GET/POST | `/automation` | Independent auto-scan/auto-fix flags |
-| GET | `/sessions`, `/sessions/:issue/:id` | Session registry/transcript |
+| GET/POST | `/automation` | Automatic Workflow execution setting |
+| GET | `/sessions`, `/sessions/by-id/:id` | Session registry and task evidence |
 | GET | `/analytics`, `/events`, `/audit`, `/outbox` | Observability |
 | POST | `/outbox/drain`, `/outbox/:id/retry` | Outbox operations |
-| GET/POST | `/integrations/gitlab/webhooks` | Project Webhook management |
+| GET | `/integrations/gitlab` | GitLab connection and masked token status |
+| POST | `/integrations/gitlab/config`, `/token`, `/test` | Update connection, save token, test access |
 | GET | `/integrations/gitlab/projects` | Accessible projects |
 | GET | `/integrations/gitlab/merge-requests` | Merge Request list |
 | GET/POST | `/knowledge` | Knowledge entries |
@@ -115,11 +114,10 @@ Embedded DSH prefix: `/laep/api/*`. Standalone alias: `/api/*`.
 
 ## Security
 
-- GitLab PAT and Webhook Secret use existing 0600 files; API responses expose masked values.
-- Webhook registration uses the configured GitLab URL and project; callback URL must be HTTP(S).
+- GitLab token uses `GITLAB_TOKEN` or `~/.laep-gitlab-token` with mode `0600`; API responses expose masked values.
 - Session timeline is redacted; raw reasoning/tool payloads are not shown by default.
 - Agent implementation requires `LAEP_ENABLE_AGENT_WRITES=1` and a clean source worktree validated against the main checkout. DSH and OS-level sandboxing enforce tool allowlists.
-- `LAEP_ENABLE_LOCAL_VERIFICATION=1` enables the CMake/Ninja verifier. Run it in an isolated deployment with no credentials accessible to build processes. The verifier stores commands, exit codes, environment fingerprints and output digests. Use a configured `LLVM_PIPELINE_LIT_TARGET` to select the LLVM test target.
+- `LAEP_ENABLE_LOCAL_VERIFICATION=1` enables the CMake/Ninja verifier. Run it in an isolated deployment with no credentials accessible to build processes. The verifier stores commands, exit codes, environment fingerprints and output digests. Use `LAEP_LIT_TARGET` to select the LLVM test target.
 - No automatic push, MR merge, upstream PR or protected branch mutation is implemented.
 - No fine-grained application RBAC/SSO is implemented. The embedded API relies on DSH host access controls. Standalone server binds to loopback by default and requires bearer authentication on non-loopback binds.
 
@@ -131,7 +129,7 @@ npm run doctor
 node --check index.js
 ```
 
-The test suite uses isolated state and simulated integrations. A real DSH profile, GitLab project, webhook network path and LLVM build farm still require deployment acceptance testing.
+The test suite uses isolated state and simulated integrations. A real DSH profile, GitLab project and LLVM build farm still require deployment acceptance testing.
 
 ## Full mock lifecycle
 
@@ -139,9 +137,9 @@ Run `node platform/cli.js mock-run` to execute a deterministic, network-free lif
 
 The fixed-role pilot is explicitly selectable as `llvm.issue-fix@2`. Reproduce the DSH role checks with `bash tests/fixtures/laep-dsh/verify.sh` from the repository root. The fixture uses DSH Web, a local scripted Messages endpoint, Git, CMake and Ninja. See [ADR-002](../docs/laep-design/adr/ADR-002-fixed-roles-and-pinned-execution-contract.md) for the role boundaries and release procedure.
 
-For UI debugging, run `node platform/cli.js mock-seed --home=/absolute/path/to/isolated-laep`. This idempotently adds a broad fixture set without deleting existing records: WorkItem kinds and statuses, queued/running/waiting/failed/paused/cancelled Runs, pending and retryable Tasks, passing and failing PatchSet gates, schedules and schedule history, draft/approved/archived knowledge, sessions, webhook summaries, audit/events, analytics and Outbox pending/processing/dead-letter cases. Every fixture is synthetic and marked `[MOCK]` or `mock-suite`; the seeder does not dispatch schedules, call integrations, or create credentials. Point the console's `LAEP_HOME` at that same directory. The fixture version marker prevents duplicate seeding on repeat runs.
+For UI debugging, run `node platform/cli.js mock-seed --home=/absolute/path/to/isolated-laep`. This idempotently adds a broad fixture set without deleting existing records: WorkItem kinds and statuses, queued/running/waiting/failed/paused/cancelled Runs, pending and retryable Tasks, passing and failing PatchSet gates, schedules and schedule history, draft/approved/archived knowledge, sessions, audit/events, analytics and Outbox pending/processing/dead-letter cases. Every fixture is synthetic and marked `[MOCK]`; the seeder does not dispatch schedules, call integrations, or create credentials. Point the console's `LAEP_HOME` at that same directory. The fixture version marker prevents duplicate seeding on repeat runs.
 
 
 ## Operator UI 0.4.0
 
-The embedded DSH panel (`../client.js`) and standalone console (`ui/index.html`) provide bilingual Issue 360° detail, workflow task/session navigation, pipeline issue history, prompt transparency, Git-oriented PatchSet inspection, and explained Domain Events / Audit / Outbox views. See [`../docs/laep-design/13-operator-experience-i18n.md`](../docs/laep-design/13-operator-experience-i18n.md) for evidence semantics and adapter limits.
+The embedded DSH panel (`../client.js`) and standalone console (`ui/index.html`) provide bilingual WorkItem detail, workflow task/session navigation, prompt transparency, Git-oriented PatchSet inspection, and explained Domain Events / Audit / Outbox views. See [`../docs/laep-design/13-operator-experience-i18n.md`](../docs/laep-design/13-operator-experience-i18n.md) for evidence semantics and adapter limits.

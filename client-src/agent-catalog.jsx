@@ -31,11 +31,7 @@ function AgentCatalog() {
                         )}
                     </PrimButton>
                     <span style={{ fontSize: FS.meta, color: T.fg3, marginLeft: 8 }}>
-                        {text(
-                            [row.number ? 'LLVM #' + row.number : null, fmtTime(row.started_at)]
-                                .filter(Boolean)
-                                .join(' · '),
-                        )}
+                        {text(fmtTime(row.started_at))}
                     </span>
                 </div>
             ));
@@ -152,7 +148,7 @@ function AgentCatalog() {
                     {text(roleExecutions(selectedRole.id, 'laep'))}
                 </Card>
             )}
-            <Card title={lang === 'zh' ? 'Pipeline 执行提示词' : 'Pipeline runtime prompts'}>
+            <Card title={lang === 'zh' ? 'LAEP 执行提示词' : 'LAEP runtime prompts'}>
                 <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 8 }}>
                     {text(
                         lang === 'zh'
@@ -182,7 +178,7 @@ function AgentCatalog() {
                             value={prompt.content}
                             open
                         />
-                        {text(roleExecutions(prompt.id, 'pipeline'))}
+                        {text(roleExecutions(prompt.id, 'laep'))}
                     </details>
                 ))}
             </Card>

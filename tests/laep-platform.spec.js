@@ -185,28 +185,6 @@ test('new PatchSet invalidates old review and approval bindings', async () => {
     assert.notEqual(p2.diff_sha256, globalThis.patch.diff_sha256);
     assert.equal(patchsetGate(store.read(), p2.id).ready, false);
 });
-test('sync is idempotent and does not invent PatchSets', async () => {
-    const source = {
-        tickets: {
-            'github-issue:77': {
-                id: 'github-issue:77',
-                number: 77,
-                title: 'LLVM bug',
-                body: 'details',
-                source: 'github-issue',
-                events: [],
-            },
-        },
-        history: [],
-    };
-    const svc = new PlatformService(store, registry, () => source);
-    const before = Object.keys(store.read().patchsets).length;
-    const first = await svc.syncPipelineTickets();
-    const second = await svc.syncPipelineTickets();
-    assert.equal(first.imported, 1);
-    assert.equal(second.imported, 0);
-    assert.equal(Object.keys(store.read().patchsets).length, before);
-});
 test('human checkpoint task can be completed by a human command', async () => {
     const w = await service.createWorkItem({ title: 'human checkpoint test' });
     const { run, tasks } = await service.startRun(w.id, 'llvm.patch-review', 1);
@@ -405,49 +383,6 @@ test('runner without a wired snapshotter degrades to waiting_human with patch_ca
     assert.match(impl.output.patch_capture_error, /snapshot capture/);
 });
 
-test('sync updates imported WorkItems without duplicating external identities', async () => {
-    let source = {
-        tickets: {
-            'github-issue:987654': {
-                id: 'github-issue:987654',
-                number: 987654,
-                title: 'LLVM bug',
-                body: 'details',
-                source: 'github-issue',
-                stage: 'discovered',
-                events: [],
-            },
-        },
-    };
-    const svc = new PlatformService(store, registry, () => source);
-    const first = await svc.syncPipelineTickets();
-    assert.equal(first.imported, 1);
-    const item = Object.values(store.read().work_items).find(
-        (x) => x.dedupe_key === 'pipeline:github-issue:987654',
-    );
-    source = {
-        tickets: {
-            'github-issue:987654': {
-                id: 'github-issue:987654',
-                number: 987654,
-                title: 'Updated LLVM bug',
-                body: 'updated details',
-                source: 'github-issue',
-                stage: 'needs_human',
-                events: [{ type: 'rescue_requested' }],
-            },
-        },
-    };
-    const second = await svc.syncPipelineTickets();
-    assert.equal(second.updated, 1);
-    assert.equal(
-        Object.values(store.read().work_items).filter(
-            (x) => x.dedupe_key === 'pipeline:github-issue:987654',
-        ).length,
-        1,
-    );
-    assert.equal((await svc.getWorkItem(item.id)).title, 'Updated LLVM bug');
-});
 test('task claim is atomic and expired worker leases are recovered', async () => {
     const w = await service.createWorkItem({ title: 'lease recovery' });
     const { run, tasks } = await service.startRun(w.id, 'llvm.patch-review', 1);
@@ -538,7 +473,7 @@ test('task Session IDs are registered against their WorkItem and Run', async () 
     assert.equal(row.run_id, run.id);
     assert.equal(row.task_id, t.id);
 });
-test('session read models live behind the service interface (platform-only without pipeline IO)', async () => {
+test('session read models live behind the LAEP service interface', async () => {
     const w = await service.createWorkItem({ title: 'session read model' });
     const { run, tasks } = await service.startRun(w.id, 'llvm.patch-review', 1);
     const t = tasks[0];

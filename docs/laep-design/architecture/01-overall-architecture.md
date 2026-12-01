@@ -5,11 +5,9 @@
 ```mermaid
 flowchart TB
   subgraph Sources[来源与触发层]
-    GH[GitHub Issues / PR]
-    GL[Internal GitLab]
-    IN[Internal Inbox / UI]
-    CI[CI / Test / Benchmark]
-    SCH[Schedule / Webhook]
+    OP[Operator / API]
+    GL[GitLab read integration]
+    SCH[LAEP Schedule]
   end
   subgraph Product[产品与 API 层]
     UI[Engineering Console]
@@ -46,7 +44,9 @@ flowchart TB
     KB[LLVM Knowledge Index]
     OBS[Logs / Metrics / Traces]
   end
-  Sources --> API
+  OP --> API
+  GL --> API
+  SCH --> API
   UI --> API
   API --> CMD
   API --> QRY
@@ -62,7 +62,7 @@ flowchart TB
   TOOLS --> WT
   TOOLS --> BUILD
   GATE --> ORCH
-  OUT --> Sources
+  OUT --> API
   WI --> DB
   EVT --> DB
   TASK --> DB
@@ -78,13 +78,13 @@ flowchart TB
 
 ### L1 — Source & Integration
 
-负责发现外部事实并转换成平台输入：GitHub Issue/PR、内部 GitLab MR/Notes/Pipeline、内部需求 Inbox、CI/Benchmark 告警、定时任务和 Webhook。
+当前入口由操作员、HTTP API、DSH 工具和 LAEP Schedule 提供。GitHub 上游自动化只读；GitLab 集成仅读取项目和 Merge Request。
 
-约束：Connector 只负责采集和规范化事实，不直接写领域状态。现有 `pipeline/sources/` 的“只产 facts”原则保留。
+未来增加外部来源时，Connector 只负责采集和规范化事实，不直接写领域状态。
 
 ### L2 — Product/API
 
-提供 UI、外部 Webhook 接收、命令 API、查询 API、权限校验、分页过滤和实时更新。UI 不直接访问 Harness，也不直接修改 JSON/数据库。
+提供命令 API、查询 API、权限校验、分页过滤和实时更新。UI 不直接访问 Harness，也不直接修改 JSON/数据库。
 
 ### L3 — Domain & Workflow Orchestration
 
@@ -136,10 +136,10 @@ src/
   team/                    # Role Registry、Skill Catalog、Prompt Registry
   runtime/                 # Harness Adapter、Session Adapter、Model Router
   capabilities/            # git、github、gitlab、build、lit、benchmark、docs
-  connectors/              # GitHub/GitLab/Inbox/CI/Webhook
-  persistence/             # repositories、event store、outbox、migrations
+  connectors/              # optional source integrations
+  persistence/             # repositories、event store、outbox
   knowledge/               # source index、docs、retrieval、curation
-  api/                     # HTTP routes、webhook、auth
+  api/                     # HTTP routes、auth
   ui/                      # DSH host client or separate frontend
   observability/           # structured logs、metrics、traces、cost
 ```
@@ -153,13 +153,13 @@ src/
 3. `infrastructure` 实现 repository/runtime/tool interfaces。
 4. `ui` 只调用 API。
 5. Agent 通过 Capability Gateway 使用工具，不持有全局凭据。
-6. 所有远程写操作经 Outbox；外部系统回调先入 Inbox/Event Log，再触发领域命令。
+6. 未来的远程写操作经 Outbox；外部输入先规范化，再通过应用命令改变领域状态。
 
 ## 6. 数据与持久化演进
 
 ### V0
 
-保留现有 JSON state/effects 文件，先抽象 Repository 接口；严格保证单写者、锁、原子写、schema version、备份和恢复测试。避免在一个 JSON 大文件中继续堆叠 Patch/Review/Task 全量历史。
+当前 LAEP 使用带锁和原子替换的 JSON store。严格保证单写者、schema version、备份和恢复。避免在一个 JSON 大文件中继续堆叠 Patch/Review/Task 全量历史。
 
 ### V1
 
@@ -177,7 +177,7 @@ Event append 与业务更新必须在同一数据库事务内；Outbox 行与领
 
 建议先采用模块化单体 + 独立执行 Worker：
 
-- `control-plane`：API、状态机、Scheduler、UI API、Webhook。
+- `control-plane`：API、状态机、Scheduler、UI API。
 - `worker-agent`：Harness Session 执行与工具调用。
 - `worker-build`：LLVM 构建和测试，独立容器/虚拟机，资源限额。
 - `worker-review`：只读源码与 Patch Review。

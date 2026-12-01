@@ -53,16 +53,9 @@ const STATIC_EN = {
     '载入中…': 'Loading…',
     复制为新版本: 'Fork as new version',
     校验并发布: 'Validate and publish',
-    保存模型路由: 'Save model routing',
-    保存通知配置: 'Save notification settings',
     保存连接配置: 'Save connection settings',
     测试连接: 'Test connection',
     '安全保存 Token': 'Save token securely',
-    立即扫描上游: 'Scan upstream now',
-    手动推进流水线: 'Advance pipeline',
-    恢复自动处理: 'Resume automation',
-    暂停自动处理: 'Pause automation',
-    '导入 LAEP 工单': 'Import into LAEP',
     新建工程工单: 'New work item',
     创建工单: 'Create work item',
     取消: 'Cancel',
@@ -184,52 +177,16 @@ const STATIC_EN = {
     '当前 Token：': 'Current token: ',
     未配置: 'Not configured',
     '更新 Personal Access Token': 'Update Personal Access Token',
-    'Webhook Secret 已生成，请立即复制并粘贴到 GitLab':
-        'Webhook secret generated. Copy it now and paste it into GitLab.',
-    '生成 / 轮换 Secret': 'Generate / rotate secret',
-    'Secret 已复制': 'Secret copied',
-    '复制 Secret': 'Copy secret',
-    'Webhook 接收端沿用 Pipeline 的签名校验、事件去重和投递记录。Secret 仅在生成时明文返回一次。':
-        'The webhook receiver reuses pipeline signature validation, event deduplication and delivery records. The secret is shown in plaintext only once.',
-    'GitLab 项目数据已刷新': 'GitLab project data refreshed',
+    'GitLab 数据已刷新': 'GitLab data refreshed',
     '刷新 GitLab 数据': 'Refresh GitLab data',
-    '在 GitLab 自动注册 / 更新 Webhook': 'Register / update webhook in GitLab',
-    发送测试: 'Send test',
-    '确认删除 GitLab Webhook？': 'Delete this GitLab webhook?',
-    删除: 'Delete',
-    连接测试: 'Connection test',
-    // GitLab 审阅平台 tab：角色概览 + 使用点卡，文案与 pipeline/gitlab.js、
-    // pipeline/webhook.js 的实现同步维护（ai/* 前缀、payload 信号原则、main 同步）。
-    'GitLab 在流水线中的角色': 'The role of GitLab in the pipeline',
-    '内部 GitLab 是修复代码的 MR 审阅平台：GitHub 上游对自动化只读，Agent 的修复以 ai/* 分支推送到内部 GitLab 并自动创建 MR，人工审阅评论驱动下一轮修订。':
-        'The internal GitLab is the MR review platform for fix code: the GitHub upstream is read-only for automation; agent fixes are pushed as ai/* branches and MRs are created automatically; human review comments drive the next revision round.',
-    'GitHub issue → Agent 修复 → 推送 ai/* 分支 → 自动创建 MR → 审阅人评论 → Webhook / 轮询感知 → 修订再推（循环）→ 人工合并':
-        'GitHub issue → agent fix → push ai/* branch → create MR automatically → reviewer comments → webhook / polling → revise and re-push (loop) → human merge',
-    '流水线在哪些环节使用 GitLab': 'Where the pipeline uses GitLab',
-    发布: 'Publish',
-    审阅: 'Review',
-    收尾: 'Close-out',
-    同步: 'Sync',
-    写: 'write',
-    '读+信号': 'read + signal',
-    '推送 ai/* 分支（仅允许 ai/ 前缀）+ 按下方 Target Branch 创建 MR；写操作走 Pipeline 写前队列。':
-        'Pushes ai/* branches (ai/ prefix enforced) and creates MRs against the Target Branch below; writes go through the Pipeline write-ahead queue.',
-    '轮询 MR 评论，并经下方 Webhook 接收 note / MR 事件；payload 仅作「有新审阅意见」信号，内容以 API 重读为准；系统与 CI 自身评论被过滤。':
-        'Polls MR notes and receives note / MR events via the webhook below; payloads only signal "fresh review input" — content is re-read via the API; system notes and the CI account\'s own comments are filtered out.',
-    '关闭 MR 并附原因评论。': 'Closes the MR with a reason comment.',
-    '本机 fetch 上游 main 后 force-push 到 GitLab main，使其恒等于 GitHub 上游。':
-        'Fetches the upstream main locally, then force-pushes it to the GitLab main so it always mirrors the GitHub upstream.',
-    'GitHub 上游保持只读；所有对 GitLab 的远程写操作受 Pipeline 写前队列与配置策略约束。':
-        'The GitHub upstream stays read-only; all remote GitLab writes are governed by the Pipeline write-ahead queue and configuration policy.',
-    'GitLab 连接 · 内部审阅平台': 'GitLab connection · internal review platform',
-    '凭据与 Webhook Secret': 'Credentials & webhook secret',
-    '项目 Webhook 与 MR 列表': 'Project webhooks & MR list',
-    '内部 GitLab 站点地址': 'Internal GitLab site URL',
-    '修复 MR 所在项目': 'Project hosting the fix MRs',
-    '修复 MR 的目标分支': 'Target branch for fix MRs',
-    'GitLab 在 MR / 评论事件时回调此地址': 'GitLab calls this URL on MR / note events',
-    'PAT 需具备 api + write_repository 权限；保存至 ~/.llvm-pipeline-gitlab-token（0600），界面仅显示掩码。':
-        'The PAT needs api + write_repository scopes; it is saved to ~/.llvm-pipeline-gitlab-token (0600) and only shown masked.',
+    'GitLab 项目连接': 'GitLab project connection',
+    '用于读取项目和 Merge Request': 'Used to read projects and Merge Requests',
+    可访问项目: 'Accessible projects',
+    'Merge Requests': 'Merge Requests',
+    '没有已加载的 Merge Request。': 'No Merge Requests loaded.',
+    '需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。':
+        'Token needs project and Merge Request read access. It is saved to ~/.laep-gitlab-token (0600) and only shown masked.',
+    'GitLab 连接测试': 'GitLab connection test',
     '服务端执行 · 浏览器关闭不影响调度':
         'Server-side execution · schedules continue when the browser closes',
     编辑: 'Edit',
@@ -241,16 +198,17 @@ const STATIC_EN = {
     '上次：': 'Previous: ',
     从未执行: 'Never run',
     '结果：': 'Result: ',
-    '暂无调度。可直接绑定 LAEP Workflow，也可使用 Pipeline / DSH 兼容目标。':
-        'No schedules. Bind a LAEP workflow or use a Pipeline / DSH compatibility target.',
+    '暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。':
+        'No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools.',
     新建调度: 'Create schedule',
     任务名称: 'Task name',
     调度目标: 'Schedule target',
     'LAEP Workflow（推荐）': 'LAEP Workflow (recommended)',
-    'Pipeline：扫描 LLVM Issue': 'Pipeline: scan LLVM issues',
-    'Pipeline：推进一步': 'Pipeline: advance one step',
-    '兼容：DSH Schedule Task': 'Compatibility: DSH Schedule Task',
-    'DSH Task ID（仅兼容目标需要）': 'DSH Task ID (compatibility target only)',
+    'DSH Schedule Task': 'DSH Schedule Task',
+    'DSH Task ID': 'DSH Task ID',
+    'DSH Schedule Task ID': 'DSH Schedule Task ID',
+    '选择会调用 laep_run_next_scheduled_task 的 DSH 任务':
+        'Choose a DSH task that calls laep_run_next_scheduled_task.',
     自动生成工单标题: 'Generated work item title',
     默认使用调度名称: 'Defaults to schedule name',
     调度类型: 'Schedule type',
@@ -275,8 +233,7 @@ const STATIC_EN = {
     '暂无 Workflow Run。': 'No Workflow Runs.',
     调度执行历史: 'Schedule execution history',
     '暂无调度执行记录。': 'No schedule execution records.',
-    '统计基于 LAEP 持久化数据；Pipeline 工单在完成同步前不纳入所有指标。':
-        'Metrics use persisted LAEP data. Pipeline tickets are excluded until synchronization completes.',
+    '统计基于 LAEP 持久化数据。': 'Metrics use persisted LAEP data.',
     重试: 'Retry',
     如何阅读可观测性数据: 'How to read observability data',
     'Domain Events · 状态事实': 'Domain events · State facts',
@@ -297,20 +254,17 @@ const STATIC_EN = {
     '只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。':
         'Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.',
     留空禁用: 'Leave empty to disable',
-    '允许定时任务扫描 LLVM 上游': 'Allow scheduled scans of upstream LLVM',
     关闭: 'Disable',
     开启: 'Enable',
     '允许定时任务创建并启动 AI 修复 Workflow':
         'Allow schedules to create and start AI-fix workflows',
-    '手动触发不受自动化开关限制。Pipeline 暂停状态：':
-        'Manual triggers bypass automation switches. Pipeline state: ',
-    '恢复 Pipeline': 'Resume pipeline',
-    '暂停 Pipeline': 'Pause pipeline',
     '待处理：': 'Pending: ',
     'Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。':
         'Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.',
-    'Agent 执行只允许通过 DSH Harness Tool Context。HTTP API 不执行 Agent。GitHub 上游保持只读；远程 GitLab 写操作仍受现有 Pipeline 写前队列和配置策略约束。':
-        'Agent execution is only allowed through the DSH Harness tool context. HTTP APIs do not execute Agents. GitHub upstream remains read-only; GitLab writes remain governed by the Pipeline write-ahead queue and policy.',
+    '此开关只控制自动调度；人工启动的 Workflow 不受影响。':
+        'This switch only controls automatic schedules; manually started Workflows are unaffected.',
+    'Agent 通过 DSH Harness Tool Context 执行；HTTP API 不执行 Agent。GitHub 上游自动化只读。':
+        'Agents run through the DSH Harness tool context; HTTP APIs do not execute Agents. GitHub upstream is read-only for automation.',
     '创建失败：': 'Creation failed: ',
     '例如：LoongArch 某指令选择错误':
         'Example: incorrect instruction selection for a LoongArch opcode',
@@ -320,12 +274,8 @@ const STATIC_EN = {
         'Isolated workspace path (required for implementation; never use the primary checkout; empty means manual handoff)',
     工作流: 'Workflow',
     创建后立即启动: 'Start immediately after creation',
-    'LLVM 上游 Issue · Pipeline': 'Upstream LLVM issues · Pipeline',
-    '上游 ↗': 'Upstream ↗',
-    '尚未发现上游 Issue，或 Pipeline 状态尚未初始化。':
-        'No upstream issues found, or the pipeline has not initialized.',
     '搜索 Issue / WorkItem…': 'Search issues / work items…',
-    '尚无已迁移或新建的 LAEP 工单。': 'No migrated or newly created LAEP work items.',
+    '尚无 LAEP 工程工单。': 'No LAEP work items yet.',
     '暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。':
         'No PatchSets. The issue-fix workflow registers one after implementation completes.',
     '工作流是怎么工作的？': 'How do workflows work?',
@@ -335,7 +285,7 @@ const STATIC_EN = {
     角色定义: 'Role definition',
     '角色目录定义职责与工具权限；它本身不是注入模型的完整提示词。实际执行模板见下方。':
         'The role catalog defines responsibilities and tool permissions; it is not the full prompt injected into the model. See the runtime templates below.',
-    'Pipeline Agent 实际提示词': 'Pipeline Agent runtime prompts',
+    'LAEP Agent 实际提示词': 'LAEP Agent runtime prompts',
     '以下是 gate / worker / checker 运行时加载的原始 Markdown 模板。{{变量}} 会在执行前填充；worker 和 checker 还包含 fix / revise 等模式。':
         'Raw Markdown templates loaded by gate / worker / checker. {{variables}} are filled before execution; worker and checker also include fix / revise modes.',
     有工单等待人工检查点: 'A work item is waiting at a human checkpoint',
@@ -346,10 +296,7 @@ const STATIC_EN = {
     'API 加载失败：': 'API error: ',
     'LAEP 平台': 'LAEP platform',
     'LAEP 统一工单': 'LAEP work items',
-    'Pipeline Agent 会话': 'Pipeline Agent sessions',
-    'Pipeline 历史': 'Pipeline history',
     操作审计: 'Administrative audit',
-    'Pipeline 执行日志（Markdown）': 'Pipeline execution log (Markdown)',
     持久化调度: 'Persisted schedules',
     'Agent 角色目录': 'Agent role catalog',
     '暂无领域事件。': 'No domain events yet.',

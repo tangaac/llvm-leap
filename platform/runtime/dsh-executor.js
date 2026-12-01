@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { redactSessionText } from '../../pipeline/session-evidence.js';
+import { redactSessionText } from './redaction.js';
 import { bindRoleSession, rolePoliciesAvailable } from '../workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
-import { runAgent, roleModelRoute } from '../../pipeline/agents.js';
-import { loadConfig } from '../../pipeline/config.js';
+import { runDshAgent } from './dsh-agent.js';
+import { runtimeConfig } from './runtime-config.js';
 const schema = {
     type: 'object',
     properties: {
@@ -93,8 +93,8 @@ export function laepPromptTemplate() {
 
 // Sole DSH adapter (candidate #2, architecture review 2026-11-30): the
 // speculative platform/runtime/harness-adapter.js is gone. Dependencies are
-// injectable for tests ({runAgent, loadConfig}); defaults are the real
-// pipeline adapters, resolved here — not in the application layer.
+// injectable for callers ({runAgent, loadConfig}); defaults are the LAEP
+// runtime adapters, resolved here — not in the application layer.
 function redactOutput(value) {
     if (typeof value === 'string') return redactSessionText(value);
     if (Array.isArray(value)) return value.map(redactOutput);
@@ -106,8 +106,8 @@ function redactOutput(value) {
 export function dshExecutor(
     exec,
     {
-        runAgent: runAgentFn = runAgent,
-        loadConfig: loadCfg = loadConfig,
+        runAgent: runAgentFn = runDshAgent,
+        mainCheckout = runtimeConfig().mainCheckout,
         writesEnabled = () => process.env.LAEP_ENABLE_AGENT_WRITES === '1',
         policiesAvailable = rolePoliciesAvailable,
     } = {},
@@ -145,7 +145,7 @@ export function dshExecutor(
         const issueKey = !release && /^\d+$/.test(String(workItem.source_ref?.id ?? ''))
             ? workItem.source_ref.id
             : workItem.id;
-        const modelRoute = roleModelRoute(role);
+        const modelRoute = null;
         const evidence = release ? {
             contract_sha256: release.digest,
             preset: roleSpec.preset,
@@ -164,7 +164,7 @@ export function dshExecutor(
                 round: task.attempt_count,
                 ...rendered,
                 schema: release?.schemas[task.task_type] ?? schema,
-                cwd: workspacePath ?? (release ? tmpdir() : loadCfg().mainCheckout),
+                cwd: workspacePath ?? (release ? tmpdir() : mainCheckout),
                 modelRoute,
                 ...(roleSpec ? { roleSession: {
                     preset: roleSpec.preset,
