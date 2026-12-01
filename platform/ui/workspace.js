@@ -1,7 +1,17 @@
-import { badge, duration, empty, escapeHtml as esc, link, metadata, panel, rawData, route } from './components.js';
+import {
+    badge,
+    duration,
+    empty,
+    escapeHtml as esc,
+    link,
+    metadata,
+    panel,
+    rawData,
+    route,
+} from './components.js';
 
 function issueRow(item, { t, date }) {
-  return `<article class="record">
+    return `<article class="record">
     <div>
       <a class="record-title" href="${esc(route('issues', item.id))}">${esc(item.title)}</a>
       ${metadata(item.source_ref?.id ? '#' + item.source_ref.id : item.id, t(item.kind), t(item.priority), date(item.updated_at))}
@@ -11,183 +21,250 @@ function issueRow(item, { t, date }) {
 }
 
 function runRow(run, titles, locale, showTasks = false) {
-  const { t, date } = locale;
-  return `<article class="record">
+    const { t, date } = locale;
+    return `<article class="record">
     <div>
       <a class="record-title" href="${esc(route('issues', run.work_item_id))}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
       ${metadata(run.workflow_id + '@v' + run.workflow_version, date(run.updated_at || run.created_at))}
-      ${showTasks && run.tasks?.length ? `<ul class="task-summary">${run.tasks.map(task =>
-        `<li>${esc(task.title)} ${badge(task.status, t)}</li>`).join('')}</ul>` : ''}
+      ${
+          showTasks && run.tasks?.length
+              ? `<ul class="task-summary">${run.tasks
+                    .map((task) => `<li>${esc(task.title)} ${badge(task.status, t)}</li>`)
+                    .join('')}</ul>`
+              : ''
+      }
     </div>
     ${badge(run.status, t)}
   </article>`;
 }
 
 export async function overview({ api, locale }) {
-  const { t, number } = locale;
-  const [center, waiting] = await Promise.all([
-    api('command-center'),
-    api('runs?status=waiting_human&limit=5'),
-  ]);
-  const counts = center.counts;
-  const titles = new Map(center.work_items.map(item => [item.id, item.title]));
-  const metrics = [
-    ['items', counts.work_items, 'issues'],
-    ['runs', counts.runs, 'runs'],
-    ['running', counts.running, 'runs', 'running'],
-    ['patchsets', counts.patchsets, 'patches'],
-  ];
+    const { t, number } = locale;
+    const [center, waiting] = await Promise.all([
+        api('command-center'),
+        api('runs?status=waiting_human&limit=5'),
+    ]);
+    const counts = center.counts;
+    const titles = new Map(center.work_items.map((item) => [item.id, item.title]));
+    const metrics = [
+        ['items', counts.work_items, 'issues'],
+        ['runs', counts.runs, 'runs'],
+        ['running', counts.running, 'runs', 'running'],
+        ['patchsets', counts.patchsets, 'patches'],
+    ];
 
-  return `
+    return `
     <div class="overview-strip">
-      <div class="metrics">${metrics.map(([label, value, page, filter]) => `
+      <div class="metrics">${metrics
+          .map(
+              ([label, value, page, filter]) => `
         <a class="metric" href="${route(page, ...(filter ? [filter] : []))}">
           <span>${esc(t(label))}</span><strong>${number(value ?? 0)}</strong>
-        </a>`).join('')}
+        </a>`,
+          )
+          .join('')}
       </div>
       <p class="connection"><span aria-hidden="true"></span>${esc(t('healthy'))}</p>
     </div>
     <section class="attention-panel">
-      ${panel(t('waiting'), waiting.map(run => runRow(run, titles, locale)).join('') || empty(t('noWaiting')), {
-        count: counts.waiting_human,
-        action: counts.waiting_human ? link('runs', t('allRuns'), 'waiting_human') : '',
-      })}
+      ${panel(
+          t('waiting'),
+          waiting.map((run) => runRow(run, titles, locale)).join('') || empty(t('noWaiting')),
+          {
+              count: counts.waiting_human,
+              action: counts.waiting_human ? link('runs', t('allRuns'), 'waiting_human') : '',
+          },
+      )}
     </section>
     <div class="columns">
-      ${panel(t('latestRuns'), center.runs.slice(0, 8).map(run => runRow(run, titles, locale)).join('') || empty(t('noRuns')))}
-      ${panel(t('items'), center.work_items.slice(0, 8).map(item => issueRow(item, locale)).join('') || empty(t('noItems')))}
+      ${panel(
+          t('latestRuns'),
+          center.runs
+              .slice(0, 8)
+              .map((run) => runRow(run, titles, locale))
+              .join('') || empty(t('noRuns')),
+      )}
+      ${panel(
+          t('items'),
+          center.work_items
+              .slice(0, 8)
+              .map((item) => issueRow(item, locale))
+              .join('') || empty(t('noItems')),
+      )}
     </div>
     ${panel(t('recent'), eventRows(center.events.slice(0, 10), locale))}
   `;
 }
 
 export async function issues({ api, locale, filters }) {
-  const { t } = locale;
-  const items = await api('work-items?limit=500');
-  const statuses = ['new', 'accepted', 'active', 'blocked', 'done', 'cancelled', 'archived'];
-  return {
-    html: `<div class="filter-bar">
+    const { t } = locale;
+    const items = await api('work-items?limit=500');
+    const statuses = ['new', 'accepted', 'active', 'blocked', 'done', 'cancelled', 'archived'];
+    return {
+        html: `<div class="filter-bar">
       <label>${esc(t('search'))}<input id="issue-query" type="search" value="${esc(filters.query)}"></label>
       <label>${esc(t('status'))}<select id="issue-status">
         <option value="">${esc(t('all'))}</option>
-        ${statuses.map(value => `<option value="${value}" ${filters.status === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}
+        ${statuses.map((value) => `<option value="${value}" ${filters.status === value ? 'selected' : ''}>${esc(t(value))}</option>`).join('')}
       </select></label>
       <p id="issue-count" class="filter-count" role="status"></p>
     </div>
     ${panel(t('items'), '<div id="issue-list"></div>')}`,
-    mount(root) {
-      const list = root.querySelector('#issue-list');
-      const count = root.querySelector('#issue-count');
-      function applyFilters() {
-        const query = filters.query.trim().toLowerCase();
-        const matches = items.filter(item =>
-          (!filters.status || item.status === filters.status) &&
-          (!query || [item.title, item.description, item.id, item.source_ref?.id].join(' ').toLowerCase().includes(query))
-        );
-        count.textContent = `${locale.number(matches.length)} / ${locale.number(items.length)}`;
-        list.innerHTML = matches.map(item => issueRow(item, locale)).join('') ||
-          empty(t(items.length ? 'noMatches' : 'noItems'));
-      }
-      root.querySelector('#issue-query').addEventListener('input', event => {
-        filters.query = event.target.value;
-        applyFilters();
-      });
-      root.querySelector('#issue-status').addEventListener('change', event => {
-        filters.status = event.target.value;
-        applyFilters();
-      });
-      applyFilters();
-    },
-  };
+        mount(root) {
+            const list = root.querySelector('#issue-list');
+            const count = root.querySelector('#issue-count');
+            function applyFilters() {
+                const query = filters.query.trim().toLowerCase();
+                const matches = items.filter(
+                    (item) =>
+                        (!filters.status || item.status === filters.status) &&
+                        (!query ||
+                            [item.title, item.description, item.id, item.source_ref?.id]
+                                .join(' ')
+                                .toLowerCase()
+                                .includes(query)),
+                );
+                count.textContent = `${locale.number(matches.length)} / ${locale.number(items.length)}`;
+                list.innerHTML =
+                    matches.map((item) => issueRow(item, locale)).join('') ||
+                    empty(t(items.length ? 'noMatches' : 'noItems'));
+            }
+            root.querySelector('#issue-query').addEventListener('input', (event) => {
+                filters.query = event.target.value;
+                applyFilters();
+            });
+            root.querySelector('#issue-status').addEventListener('change', (event) => {
+                filters.status = event.target.value;
+                applyFilters();
+            });
+            applyFilters();
+        },
+    };
 }
 
 export async function runs({ api, locale, parts }) {
-  const { t } = locale;
-  const filter = ['waiting_human', 'running'].includes(parts[0]) ? parts[0] : '';
-  const query = filter ? '&status=' + filter : '';
-  const [items, rows] = await Promise.all([
-    api('work-items?limit=500'),
-    api('runs?limit=300' + query),
-  ]);
-  const titles = new Map(items.map(item => [item.id, item.title]));
-  return panel(filter ? t(filter) : t('runs'), rows.map(run => runRow(run, titles, locale, true)).join('') || empty(t(filter === 'waiting_human' ? 'noWaiting' : 'noRuns')), {
-    count: rows.length,
-    action: filter ? link('runs', t('allRuns')) : '',
-  });
+    const { t } = locale;
+    const filter = ['waiting_human', 'running'].includes(parts[0]) ? parts[0] : '';
+    const query = filter ? '&status=' + filter : '';
+    const [items, rows] = await Promise.all([
+        api('work-items?limit=500'),
+        api('runs?limit=300' + query),
+    ]);
+    const titles = new Map(items.map((item) => [item.id, item.title]));
+    return panel(
+        filter ? t(filter) : t('runs'),
+        rows.map((run) => runRow(run, titles, locale, true)).join('') ||
+            empty(t(filter === 'waiting_human' ? 'noWaiting' : 'noRuns')),
+        {
+            count: rows.length,
+            action: filter ? link('runs', t('allRuns')) : '',
+        },
+    );
 }
 
 export function eventRows(events, { t, date }) {
-  return events.map(event => `<article class="record event">
+    return (
+        events
+            .map(
+                (event) => `<article class="record event">
     <div>
       <strong>${esc(event.type)}</strong>
       ${metadata(event.aggregate_id, date(event.occurred_at || event.at))}
       ${rawData(event.payload ?? event.data ?? event, t('details'))}
     </div>
-  </article>`).join('') || empty(t('noHistory'));
+  </article>`,
+            )
+            .join('') || empty(t('noHistory'))
+    );
 }
 
 function patchRow(patch, { t }, showFiles = false) {
-  const files = patch.changed_files ?? [];
-  return `<article class="record">
+    const files = patch.changed_files ?? [];
+    return `<article class="record">
     <div>
       <strong>PatchSet #${esc(patch.sequence)}</strong>
       ${metadata(patch.branch || t('noBranch'), `${files.length} ${t('files')}`, `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}
       ${metadata(`${patch.base_commit_sha ?? '—'} → ${patch.head_commit_sha ?? '—'}`)}
-      ${showFiles && files.length ? rawData(files.map(file => typeof file === 'string' ? file : file.new_path || file.path || file.old_path).join('\n'), t('files')) : ''}
+      ${showFiles && files.length ? rawData(files.map((file) => (typeof file === 'string' ? file : file.new_path || file.path || file.old_path)).join('\n'), t('files')) : ''}
     </div>
     ${link('patches', t('diff'), patch.id)}
   </article>`;
 }
 
 export async function patches({ api, locale }) {
-  const center = await api('command-center');
-  const patches = center.patchsets ?? [];
-  return panel(locale.t('patches'), patches.map(patch => patchRow(patch, locale)).join('') ||
-    empty(locale.t('noPatches')), { count: patches.length });
+    const center = await api('command-center');
+    const patches = center.patchsets ?? [];
+    return panel(
+        locale.t('patches'),
+        patches.map((patch) => patchRow(patch, locale)).join('') || empty(locale.t('noPatches')),
+        { count: patches.length },
+    );
 }
 
 function dependencyGraph(tasks, t) {
-  if (!tasks.length) return '';
-  const byId = new Map(tasks.map(task => [task.id, task]));
-  const positions = new Map(), ranks = new Map(), rows = [];
-  function rank(task) {
-    if (!ranks.has(task.id)) {
-      const parents = (task.depends_on ?? []).map(id => byId.get(id)).filter(Boolean);
-      ranks.set(task.id, parents.length ? Math.max(...parents.map(rank)) + 1 : 0);
+    if (!tasks.length) return '';
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const positions = new Map(),
+        ranks = new Map(),
+        rows = [];
+    function rank(task) {
+        if (!ranks.has(task.id)) {
+            const parents = (task.depends_on ?? []).map((id) => byId.get(id)).filter(Boolean);
+            ranks.set(task.id, parents.length ? Math.max(...parents.map(rank)) + 1 : 0);
+        }
+        return ranks.get(task.id);
     }
-    return ranks.get(task.id);
-  }
-  const width = 174, height = 80, gap = 28, rowGap = 11, inset = 5;
-  for (const task of tasks) {
-    const col = rank(task), row = rows[col] ?? 0;
-    rows[col] = row + 1;
-    positions.set(task.id, { x: inset + col * (width + gap), y: inset + row * (height + rowGap) });
-  }
-  const totalWidth = rows.length * (width + gap) - gap + inset * 2;
-  const totalHeight = Math.max(...rows) * (height + rowGap) - rowGap + inset * 2;
-  const lines = tasks.flatMap(task => (task.depends_on ?? []).flatMap(id => {
-    const from = positions.get(id);
-    if (!from) return [];
-    const to = positions.get(task.id);
-    const x = from.x + width, y = from.y + height / 2, endY = to.y + height / 2, bend = x + gap / 2;
-    const line = rank(task) - rank(byId.get(id)) > 1
-      ? `M${x} ${y} H${bend} V2 H${to.x - 8} V${endY} H${to.x}`
-      : `M${x} ${y} H${bend} V${endY} H${to.x}`;
-    return [`<path d="${line} m-5 -4 l5 4 -5 4"></path>`];
-  })).join('');
-  return `<div class="dependency-graph" tabindex="0" aria-label="${esc(t('dependencyGraph'))}">
+    const width = 174,
+        height = 80,
+        gap = 28,
+        rowGap = 11,
+        inset = 5;
+    for (const task of tasks) {
+        const col = rank(task),
+            row = rows[col] ?? 0;
+        rows[col] = row + 1;
+        positions.set(task.id, {
+            x: inset + col * (width + gap),
+            y: inset + row * (height + rowGap),
+        });
+    }
+    const totalWidth = rows.length * (width + gap) - gap + inset * 2;
+    const totalHeight = Math.max(...rows) * (height + rowGap) - rowGap + inset * 2;
+    const lines = tasks
+        .flatMap((task) =>
+            (task.depends_on ?? []).flatMap((id) => {
+                const from = positions.get(id);
+                if (!from) return [];
+                const to = positions.get(task.id);
+                const x = from.x + width,
+                    y = from.y + height / 2,
+                    endY = to.y + height / 2,
+                    bend = x + gap / 2;
+                const line =
+                    rank(task) - rank(byId.get(id)) > 1
+                        ? `M${x} ${y} H${bend} V2 H${to.x - 8} V${endY} H${to.x}`
+                        : `M${x} ${y} H${bend} V${endY} H${to.x}`;
+                return [`<path d="${line} m-5 -4 l5 4 -5 4"></path>`];
+            }),
+        )
+        .join('');
+    return `<div class="dependency-graph" tabindex="0" aria-label="${esc(t('dependencyGraph'))}">
     <div class="graph-canvas" style="width:${totalWidth}px;height:${totalHeight}px">
       <svg width="${totalWidth}" height="${totalHeight}" aria-hidden="true">${lines}</svg>
-      ${tasks.map(task => {
-        const { x, y } = positions.get(task.id);
-        return `<button type="button" data-task-link="${esc(task.id)}" title="${esc(task.title)}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
+      ${tasks
+          .map((task) => {
+              const { x, y } = positions.get(task.id);
+              return `<button type="button" data-task-link="${esc(task.id)}" title="${esc(task.title)}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
           <strong>${esc(task.title)}</strong>${badge(task.status, t)}</button>`;
-      }).join('')}
+          })
+          .join('')}
     </div></div>`;
 }
 
 function attemptRows(task, { t, date }) {
-  return (task.attempts ?? []).map(attempt => `<details class="attempt">
+    return (task.attempts ?? [])
+        .map(
+            (attempt) => `<details class="attempt">
     <summary><strong>${esc(t('attempt'))} ${esc(attempt.number)}</strong>
       ${badge(attempt.status, t)} ${esc(duration(attempt.duration_ms, t))}
       ${attempt.retry_scheduled ? `<small>${esc(t('retryScheduled'))}</small>` : ''}</summary>
@@ -195,45 +272,58 @@ function attemptRows(task, { t, date }) {
     ${attempt.input_summary ? rawData(attempt.input_summary, t('inputSummary')) : ''}
     ${attempt.output != null || attempt.error ? rawData(attempt.output ?? attempt.error, t('outcome')) : ''}
     ${attempt.session_id ? link('sessions', t('promptAndConversation'), attempt.session_id, 'laep') : ''}
-  </details>`).join('');
+  </details>`,
+        )
+        .join('');
 }
 
 function runSteps(run, locale) {
-  const { t } = locale;
-  const tasks = run.tasks ?? [];
-  const titles = new Map(tasks.map(task => [task.id, task.title]));
-  return `<section class="run-steps">
+    const { t } = locale;
+    const tasks = run.tasks ?? [];
+    const titles = new Map(tasks.map((task) => [task.id, task.title]));
+    return `<section class="run-steps">
     <header class="record"><div><strong>${esc(run.workflow_id)}@v${esc(run.workflow_version)}</strong>${metadata(run.id)}</div>${badge(run.status, t)}</header>
     ${dependencyGraph(tasks, t)}
-    <ol class="steps" aria-label="${esc(t('taskTimeline'))}">${tasks.map(task => `<li>
+    <ol class="steps" aria-label="${esc(t('taskTimeline'))}">${tasks
+        .map(
+            (task) => `<li>
       <details id="timeline-${esc(task.id)}" class="task-timeline">
         <summary><strong>${esc(task.title)}</strong> ${badge(task.status, t)}</summary>
         ${metadata(task.owner_role, task.task_type)}
-        ${task.depends_on?.length ? metadata(`${t('depends')}: ${task.depends_on.map(id => titles.get(id) ?? id).join(', ')}`) : ''}
+        ${task.depends_on?.length ? metadata(`${t('depends')}: ${task.depends_on.map((id) => titles.get(id) ?? id).join(', ')}`) : ''}
         ${attemptRows(task, locale) || (task.session_id ? link('sessions', t('promptAndConversation'), task.session_id, 'laep') : `<p class="muted">${esc(t('noAttempts'))}</p>`)}
       </details>
-    </li>`).join('')}</ol>
+    </li>`,
+        )
+        .join('')}</ol>
   </section>`;
 }
 
 export async function issueDetail({ api, locale, parts }) {
-  const { t, date, lang } = locale;
-  const item = await api('work-items/' + encodeURIComponent(parts[0]));
-  const external = item.source_ref?.id;
-  let pipeline;
-  if (/^\d+$/.test(String(external ?? ''))) {
-    try {
-      pipeline = await api('pipeline/issues/' + external);
-    } catch (error) {
-      if (error.name === 'AbortError') throw error;
+    const { t, date, lang } = locale;
+    const item = await api('work-items/' + encodeURIComponent(parts[0]));
+    const external = item.source_ref?.id;
+    let pipeline;
+    if (/^\d+$/.test(String(external ?? ''))) {
+        try {
+            pipeline = await api('pipeline/issues/' + external);
+        } catch (error) {
+            if (error.name === 'AbortError') throw error;
+        }
     }
-  }
-  const sessionIds = new Set((item.sessions ?? []).map(session => session.id));
-  const sessions = [...(item.sessions ?? []), ...(pipeline?.role_sessions ?? []).filter(session => !sessionIds.has(session.id)).map(session => ({
-    ...session, source: 'pipeline', number: pipeline.number || external,
-  }))];
+    const sessionIds = new Set((item.sessions ?? []).map((session) => session.id));
+    const sessions = [
+        ...(item.sessions ?? []),
+        ...(pipeline?.role_sessions ?? [])
+            .filter((session) => !sessionIds.has(session.id))
+            .map((session) => ({
+                ...session,
+                source: 'pipeline',
+                number: pipeline.number || external,
+            })),
+    ];
 
-  const html = `<div class="back-row">${link('issues', t('back'))}</div>
+    const html = `<div class="back-row">${link('issues', t('back'))}</div>
     <section class="panel issue-heading">
       <header class="step-heading"><h2>${esc(item.title)}</h2>${badge(item.status, t)}</header>
       ${metadata(item.id, t(item.kind), t(item.priority), 'v' + item.version)}
@@ -242,52 +332,88 @@ export async function issueDetail({ api, locale, parts }) {
     </section>
     <div class="columns detail-columns">
       <div>
-        ${panel(t('flow'), (item.runs ?? []).map(run => runSteps(run, locale)).join('') || empty(t('noRuns')))}
+        ${panel(t('flow'), (item.runs ?? []).map((run) => runSteps(run, locale)).join('') || empty(t('noRuns')))}
         ${panel(t('history'), eventRows(item.events ?? [], locale))}
-        ${pipeline ? panel(lang === 'zh' ? 'Pipeline 状态历史' : 'Pipeline history',
-          badge(pipeline.stage, t) + eventRows([...(pipeline.events ?? [])].reverse(), locale) +
-          (pipeline.log ? rawData(pipeline.log, lang === 'zh' ? '完整 Pipeline 日志' : 'Full pipeline log') : '')) : ''}
+        ${
+            pipeline
+                ? panel(
+                      lang === 'zh' ? 'Pipeline 状态历史' : 'Pipeline history',
+                      badge(pipeline.stage, t) +
+                          eventRows([...(pipeline.events ?? [])].reverse(), locale) +
+                          (pipeline.log
+                              ? rawData(
+                                    pipeline.log,
+                                    lang === 'zh' ? '完整 Pipeline 日志' : 'Full pipeline log',
+                                )
+                              : ''),
+                  )
+                : ''
+        }
       </div>
       <div>
-        ${panel(t('relatedSessions'), sessions.map(session => `<article class="record">
+        ${panel(
+            t('relatedSessions'),
+            sessions
+                .map(
+                    (session) => `<article class="record">
           <div><strong>${esc(session.agent_role || session.id)}</strong>${metadata(session.id)}${badge(session.status, t)}</div>
           ${link('sessions', t('conversation'), session.id, session.source || 'laep', session.number ?? '')}
-        </article>`).join('') || empty(t('noSessions')))}
-        ${panel(t('changes'), (item.patchsets ?? []).map(patch => patchRow(patch, locale, true)).join('') || empty(t('noPatches')))}
+        </article>`,
+                )
+                .join('') || empty(t('noSessions')),
+        )}
+        ${panel(t('changes'), (item.patchsets ?? []).map((patch) => patchRow(patch, locale, true)).join('') || empty(t('noPatches')))}
       </div>
     </div>`;
-  return {
-    html,
-    mount(root) {
-      root.querySelectorAll('[data-task-link]').forEach(button => button.addEventListener('click', () => {
-        const detail = document.getElementById('timeline-' + button.dataset.taskLink);
-        if (!detail) return;
-        detail.open = true;
-        detail.querySelector('summary').focus();
-        detail.scrollIntoView({ block: 'nearest' });
-      }));
-    },
-  };
-
+    return {
+        html,
+        mount(root) {
+            root.querySelectorAll('[data-task-link]').forEach((button) =>
+                button.addEventListener('click', () => {
+                    const detail = document.getElementById('timeline-' + button.dataset.taskLink);
+                    if (!detail) return;
+                    detail.open = true;
+                    detail.querySelector('summary').focus();
+                    detail.scrollIntoView({ block: 'nearest' });
+                }),
+            );
+        },
+    };
 }
 
 export async function patchDetail({ api, locale, parts }) {
-  const { t } = locale;
-  const patch = await api('patchsets/' + encodeURIComponent(parts[0]));
-  const files = [];
-  let file;
-  for (const line of String(patch.diff ?? '').split('\n')) {
-    const match = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-    if (match || !file) {
-      file = { name: match?.[2] ?? t('diffMetadata'), lines: [] };
-      files.push(file);
+    const { t } = locale;
+    const patch = await api('patchsets/' + encodeURIComponent(parts[0]));
+    const files = [];
+    let file;
+    for (const line of String(patch.diff ?? '').split('\n')) {
+        const match = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
+        if (match || !file) {
+            file = { name: match?.[2] ?? t('diffMetadata'), lines: [] };
+            files.push(file);
+        }
+        const tone = /^\+[^+]|^\+$/.test(line)
+            ? 'add'
+            : /^-[^-]|^-$/.test(line)
+              ? 'remove'
+              : line.startsWith('@@')
+                ? 'hunk'
+                : '';
+        file.lines.push(`<span class="${tone}">${esc(line || ' ')}</span>`);
     }
-    const tone = /^\+[^+]|^\+$/.test(line) ? 'add'
-      : /^-[^-]|^-$/.test(line) ? 'remove' : line.startsWith('@@') ? 'hunk' : '';
-    file.lines.push(`<span class="${tone}">${esc(line || ' ')}</span>`);
-  }
-  return `<div class="back-row">${link('patches', t('patches'))}</div>` +
-    panel('PatchSet #' + patch.sequence, patch.diff ? files.map(entry =>
-      `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`
-    ).join('') : empty(t('noDiff')), { description: patch.branch || t('noBranch') });
+    return (
+        `<div class="back-row">${link('patches', t('patches'))}</div>` +
+        panel(
+            'PatchSet #' + patch.sequence,
+            patch.diff
+                ? files
+                      .map(
+                          (entry) =>
+                              `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`,
+                      )
+                      .join('')
+                : empty(t('noDiff')),
+            { description: patch.branch || t('noBranch') },
+        )
+    );
 }

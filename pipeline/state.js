@@ -14,35 +14,46 @@
 // v1/v2 upgrade path was retired when the ticket store was reset (2026-11-30).
 // v4 (design-v3 step 2): the stored `stage` field is GONE — stageOf(rec) in stage.js
 // is the only stage definition; migration strips it from every record.
-import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, appendFileSync } from 'node:fs'
-import path from 'node:path'
-import { config, stateFile, issueDir } from './config.js'
-import { stageOf } from './stage.js'
+import {
+    mkdirSync,
+    readFileSync,
+    writeFileSync,
+    renameSync,
+    existsSync,
+    appendFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import { config, stateFile, issueDir } from './config.js';
+import { stageOf } from './stage.js';
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 4;
 
 function migrateState(parsed) {
-  const v = Number(parsed?.schema_version ?? 0)
-  if (v > SCHEMA_VERSION) {
-    throw new Error(`pipeline-state.json schema_version ${v} is newer than this plugin supports (${SCHEMA_VERSION}); upgrade dsh-llvm-issue-workflow first`)
-  }
-  if (v < 3) {
-    throw new Error(`pipeline-state.json schema_version ${v} predates the composite-id ticket store and is no longer migrated; archive the file and delete it to start fresh`)
-  }
-  const next = { version: 1, tickets: {}, history: [], ...parsed }
-  // → v4 (design-v3 step 2): stored stages leave the file; stageOf derives them.
-  for (const rec of Object.values(next.tickets)) delete rec.stage
-  delete next.stage_shadow // v3 shadow scaffolding, removed with the stored stage
-  next.schema_version = SCHEMA_VERSION
-  return next
+    const v = Number(parsed?.schema_version ?? 0);
+    if (v > SCHEMA_VERSION) {
+        throw new Error(
+            `pipeline-state.json schema_version ${v} is newer than this plugin supports (${SCHEMA_VERSION}); upgrade dsh-llvm-issue-workflow first`,
+        );
+    }
+    if (v < 3) {
+        throw new Error(
+            `pipeline-state.json schema_version ${v} predates the composite-id ticket store and is no longer migrated; archive the file and delete it to start fresh`,
+        );
+    }
+    const next = { version: 1, tickets: {}, history: [], ...parsed };
+    // → v4 (design-v3 step 2): stored stages leave the file; stageOf derives them.
+    for (const rec of Object.values(next.tickets)) delete rec.stage;
+    delete next.stage_shadow; // v3 shadow scaffolding, removed with the stored stage
+    next.schema_version = SCHEMA_VERSION;
+    return next;
 }
 
 // @internal exported for tests/migration.spec.js (loadState is disk-backed; the
 // migration itself is pure and tested directly).
-export { migrateState }
+export { migrateState };
 
 function freshState() {
-  return { schema_version: SCHEMA_VERSION, version: 1, tickets: {}, history: [] }
+    return { schema_version: SCHEMA_VERSION, version: 1, tickets: {}, history: [] };
 }
 
 // Corrupt-file quarantine: rename the unreadable file aside and fail loudly.
@@ -50,74 +61,81 @@ function freshState() {
 // overwrite the real state file — every ticket forgotten while worktrees, MRs
 // and branches survive (2026-11-27).
 function quarantineStateFile() {
-  try {
-    const to = `${stateFile()}.corrupt-${Date.now()}`
-    renameSync(stateFile(), to)
-    return to
-  } catch { return null }
+    try {
+        const to = `${stateFile()}.corrupt-${Date.now()}`;
+        renameSync(stateFile(), to);
+        return to;
+    } catch {
+        return null;
+    }
 }
 
 export function loadState() {
-  let raw
-  try {
-    raw = readFileSync(stateFile(), 'utf8')
-  } catch (err) {
-    if (err?.code === 'ENOENT') return freshState() // first run — legitimately empty
-    throw err // unreadable (permissions, ...) — fail loudly, never silently wipe
-  }
-  let parsed
-  try {
-    parsed = JSON.parse(raw)
-  } catch (err) {
-    const quarantined = quarantineStateFile()
-    throw new Error(`pipeline-state.json is corrupt (${err.message}); quarantined to ${quarantined ?? '(rename failed — inspect manually)'}. Fix or remove it, then retry.`)
-  }
-  return migrateState(parsed)
+    let raw;
+    try {
+        raw = readFileSync(stateFile(), 'utf8');
+    } catch (err) {
+        if (err?.code === 'ENOENT') return freshState(); // first run — legitimately empty
+        throw err; // unreadable (permissions, ...) — fail loudly, never silently wipe
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(raw);
+    } catch (err) {
+        const quarantined = quarantineStateFile();
+        throw new Error(
+            `pipeline-state.json is corrupt (${err.message}); quarantined to ${quarantined ?? '(rename failed — inspect manually)'}. Fix or remove it, then retry.`,
+        );
+    }
+    return migrateState(parsed);
 }
 
 export function saveState(state) {
-  state.schema_version = SCHEMA_VERSION
-  mkdirSync(config.pipelineHome, { recursive: true })
-  const tmp = stateFile() + '.tmp'
-  writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n')
-  renameSync(tmp, stateFile())
+    state.schema_version = SCHEMA_VERSION;
+    mkdirSync(config.pipelineHome, { recursive: true });
+    const tmp = stateFile() + '.tmp';
+    writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n');
+    renameSync(tmp, stateFile());
 }
 
 export function logEvent(state, type, detail) {
-  state.history = [...(state.history ?? []), { at: new Date().toISOString(), type, detail }].slice(-500)
+    state.history = [
+        ...(state.history ?? []),
+        { at: new Date().toISOString(), type, detail },
+    ].slice(-500);
 }
 
 // --- Per-issue artifact directory (file IO, not state — stays here by design) ----
 
 export function ensureIssueDir(number) {
-  const dir = issueDir(number)
-  mkdirSync(dir, { recursive: true })
-  return dir
+    const dir = issueDir(number);
+    mkdirSync(dir, { recursive: true });
+    return dir;
 }
 
 export function appendIssueLog(number, text) {
-  const dir = ensureIssueDir(number)
-  appendFileSync(path.join(dir, 'log.md'), `\n## ${new Date().toISOString()}\n${text}\n`)
+    const dir = ensureIssueDir(number);
+    appendFileSync(path.join(dir, 'log.md'), `\n## ${new Date().toISOString()}\n${text}\n`);
 }
 
 export function readIssueFile(number, name) {
-  const p = path.join(issueDir(number), name)
-  return existsSync(p) ? readFileSync(p, 'utf8') : null
+    const p = path.join(issueDir(number), name);
+    return existsSync(p) ? readFileSync(p, 'utf8') : null;
 }
 
 export function writeIssueFile(number, name, content) {
-  const dir = ensureIssueDir(number)
-  const p = path.join(dir, name)
-  writeFileSync(p, typeof content === 'string' ? content : JSON.stringify(content, null, 2))
-  return p
+    const dir = ensureIssueDir(number);
+    const p = path.join(dir, name);
+    writeFileSync(p, typeof content === 'string' ? content : JSON.stringify(content, null, 2));
+    return p;
 }
 
 // --- Read helpers over the v3 shape ----------------------------------------------
 
 // Serial queue: at most one ticket in an active stage at any time (agreed Q10).
 // Reads the derived stage (design-v3 step 2).
-export const ACTIVE_STAGES = ['triaging', 'fixing', 'revising', 'publishing']
+export const ACTIVE_STAGES = ['triaging', 'fixing', 'revising', 'publishing'];
 
 export function findActiveTicket(state) {
-  return Object.values(state.tickets).find(i => ACTIVE_STAGES.includes(stageOf(i))) ?? null
+    return Object.values(state.tickets).find((i) => ACTIVE_STAGES.includes(stageOf(i))) ?? null;
 }

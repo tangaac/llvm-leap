@@ -18,55 +18,57 @@
 // step-2 vocabulary — renames land with the UI changes of step 3/4):
 //   discovered | triaging | fixing | publishing | pr_open | revising
 //   needs_human | fix_failed | triage_error | ready_observe | skipped | superseded
-const TRANSITIONS = new Map(Object.entries({
-  // terminal / superseded
-  superseded_issue_closed: 'superseded',
-  superseded_duplicate_pr: 'superseded',
-  // waiting for the human
-  auto_fix_exhausted: 'needs_human',
-  auto_triage_exhausted: 'needs_human', // bounded gate retry spent (plan.js), 2026-11-28
-  mr_closed_manually: 'needs_human',
-  revision_noop: 'needs_human',
-  rescue_failed: 'needs_human',
-  publish_zero_diff: 'needs_human', // checker approved an empty diff — nothing to publish (2026-11-27)
-  // rescue cycle (Q20-A)
-  rescue_passed: 'publishing',
-  rescue_started: 'fixing',
-  // observe parking (L5)
-  publish_observed: 'ready_observe',
-  // gate cycle
-  retriage_queued: 'discovered',
-  triage_started: 'triaging',
-  triage_skipped: 'skipped',
-  triage_error: 'triage_error',
-  triage_accepted: 'fixing',
-  // MR cycle
-  mr_created: 'pr_open',
-  mr_adopted: 'pr_open',
-  mr_merged: 'merged', // internal MR merged: the human files the upstream PR (terminal)
-  revision_started: 'revising',
-  revision_pushed: 'pr_open',
-  revision_error: 'pr_open',
-  revision_agent_failed: 'pr_open',
-  revision_tests_failed: 'pr_open',
-  mr_create_failed: 'publishing',
-  // worker cycle
-  fix_started: 'fixing',
-  fix_finished: rec => (rec.last_fix ? 'publishing' : 'fix_failed'), // ambiguous event, last_fix disambiguates
-  fix_error: 'fix_failed',
-  worktree_error: 'fix_failed',
-  discovered: 'discovered',
-}))
+const TRANSITIONS = new Map(
+    Object.entries({
+        // terminal / superseded
+        superseded_issue_closed: 'superseded',
+        superseded_duplicate_pr: 'superseded',
+        // waiting for the human
+        auto_fix_exhausted: 'needs_human',
+        auto_triage_exhausted: 'needs_human', // bounded gate retry spent (plan.js), 2026-11-28
+        mr_closed_manually: 'needs_human',
+        revision_noop: 'needs_human',
+        rescue_failed: 'needs_human',
+        publish_zero_diff: 'needs_human', // checker approved an empty diff — nothing to publish (2026-11-27)
+        // rescue cycle (Q20-A)
+        rescue_passed: 'publishing',
+        rescue_started: 'fixing',
+        // observe parking (L5)
+        publish_observed: 'ready_observe',
+        // gate cycle
+        retriage_queued: 'discovered',
+        triage_started: 'triaging',
+        triage_skipped: 'skipped',
+        triage_error: 'triage_error',
+        triage_accepted: 'fixing',
+        // MR cycle
+        mr_created: 'pr_open',
+        mr_adopted: 'pr_open',
+        mr_merged: 'merged', // internal MR merged: the human files the upstream PR (terminal)
+        revision_started: 'revising',
+        revision_pushed: 'pr_open',
+        revision_error: 'pr_open',
+        revision_agent_failed: 'pr_open',
+        revision_tests_failed: 'pr_open',
+        mr_create_failed: 'publishing',
+        // worker cycle
+        fix_started: 'fixing',
+        fix_finished: (rec) => (rec.last_fix ? 'publishing' : 'fix_failed'), // ambiguous event, last_fix disambiguates
+        fix_error: 'fix_failed',
+        worktree_error: 'fix_failed',
+        discovered: 'discovered',
+    }),
+);
 
 // Pure: derive the stage from the record's facts. Reads no stored stage.
 export function stageOf(rec) {
-  const events = rec.events ?? []
-  for (let i = events.length - 1; i >= 0; i--) {
-    const row = TRANSITIONS.get(events[i]?.type)
-    if (row !== undefined) return typeof row === 'function' ? row(rec) : row
-  }
-  // No transition event (hand-built records): fall back to the triage verdict.
-  if (rec.triage?.verdict === 'skip') return 'skipped'
-  if (rec.triage?.verdict === 'accept') return 'fixing'
-  return 'discovered'
+    const events = rec.events ?? [];
+    for (let i = events.length - 1; i >= 0; i--) {
+        const row = TRANSITIONS.get(events[i]?.type);
+        if (row !== undefined) return typeof row === 'function' ? row(rec) : row;
+    }
+    // No transition event (hand-built records): fall back to the triage verdict.
+    if (rec.triage?.verdict === 'skip') return 'skipped';
+    if (rec.triage?.verdict === 'accept') return 'fixing';
+    return 'discovered';
 }

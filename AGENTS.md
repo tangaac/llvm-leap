@@ -11,7 +11,6 @@
 5. **远程副作用必须走写前队列**（`effects.js`），handler 幂等；通知类走一次性守卫，同一条绝不发两遍。
 6. **测试隔离**：`LLVM_PIPELINE_HOME` 指向 `mkdtemp` 临时目录；绝不指向真实 `~/.llvm-pipeline`、真实主检出或真实 DSH home。跑 `npm test`（node --test tests/*.spec.js）全绿才算完成。
 7. **界面改动要实际看过**：截图贴进评审；`node --check client.js`。
-8. **client.js 目前手写**（无构建管线）：保持既有风格（tab 缩进、`h()`、`T.*` token）；构建化是待办不是现状。
-9. **提示词是代码**：`pipeline/prompts/*.md` 改动跑 `tests/modes.spec.js`/`tests/digest.spec.js`（措辞断言）；占位符改名要同步 agents.js 调用点。
-10. **设计决定随 commit 留痕**：重大行为变更在 commit message 写明为什么 / 不做什么 / 代价（原五段设计模板随 docs/ 移除，样例 docs/webhook-design.md 在 git 历史）。
-11. **借鉴有出处**：从外部项目搬的做法在注释/commit message 标注来源（如 `学自 DS-Bot §x.x`，原笔记在 git 历史），便于回溯语境与代价。
+8. **提示词是代码**：`pipeline/prompts/*.md` 改动跑 `tests/modes.spec.js`/`tests/digest.spec.js`（措辞断言）；占位符改名要同步 agents.js 调用点。
+9. **设计决定随 commit 留痕**：重大行为变更在 commit message 写明为什么 / 不做什么 / 代价（原五段设计模板随 docs/ 移除，样例 docs/webhook-design.md 在 git 历史）。
+10. **借鉴有出处**：从外部项目搬的做法在注释/commit message 标注来源（如 `学自 DS-Bot §x.x`，原笔记在 git 历史），便于回溯语境与代价。

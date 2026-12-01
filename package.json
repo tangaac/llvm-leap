@@ -50,5 +50,8 @@
   "license": "MIT",
   "bin": {
     "laep": "./platform/cli.js"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.81.0"
   }
 }

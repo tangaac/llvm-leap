@@ -9,34 +9,39 @@
 //
 // Also owns the deterministic gate reads (issue state + duplicate-PR search, the
 // "no_duplicate_upstream_pr" criterion owner) and the L7 activity reads.
-import { listUpstreamIssues, listUpstreamComments, getUpstreamIssue, findUpstreamFixPRs } from '../github.js'
+import {
+    listUpstreamIssues,
+    listUpstreamComments,
+    getUpstreamIssue,
+    findUpstreamFixPRs,
+} from '../github.js';
 
 export const githubIssues = {
-  name: 'github-issue',
+    name: 'github-issue',
 
-  // Full sweep of open upstream issues matching the watch rules
-  // (labels + title keyword, anonymous REST). Throws on transport failure —
-  // the caller records health and the poll round fails as a whole.
-  async discover() {
-    return listUpstreamIssues() // [{ number, title, url }]
-  },
+    // Full sweep of open upstream issues matching the watch rules
+    // (labels + title keyword, anonymous REST). Throws on transport failure —
+    // the caller records health and the poll round fails as a whole.
+    async discover() {
+        return listUpstreamIssues(); // [{ number, title, url }]
+    },
 
-  // Deterministic gate read: the issue's current state (open/closed).
-  async issueState(number) {
-    return getUpstreamIssue(number)
-  },
+    // Deterministic gate read: the issue's current state (open/closed).
+    async issueState(number) {
+        return getUpstreamIssue(number);
+    },
 
-  // Deterministic gate read: upstream PRs referencing this issue
-  // ({ byIssue: [...referencing by number], byTitle: [...by title keywords] }).
-  async fixPRs(number) {
-    return findUpstreamFixPRs(number)
-  },
+    // Deterministic gate read: upstream PRs referencing this issue
+    // ({ byIssue: [...referencing by number], byTitle: [...by title keywords] }).
+    async fixPRs(number) {
+        return findUpstreamFixPRs(number);
+    },
 
-  // L7: fresh upstream comments on a parked ticket since `since`
-  // (rec.last_upstream_comment_check ?? rec.updated_at — caller stamps the check).
-  async commentsSince(rec) {
-    const since = rec.last_upstream_comment_check ?? rec.updated_at
-    const comments = await listUpstreamComments(rec.number, since)
-    return { since, comments }
-  },
-}
+    // L7: fresh upstream comments on a parked ticket since `since`
+    // (rec.last_upstream_comment_check ?? rec.updated_at — caller stamps the check).
+    async commentsSince(rec) {
+        const since = rec.last_upstream_comment_check ?? rec.updated_at;
+        const comments = await listUpstreamComments(rec.number, since);
+        return { since, comments };
+    },
+};
