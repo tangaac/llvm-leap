@@ -1,16 +1,41 @@
-# AGENTS.md — AI 协作者硬规则
+# AGENTS.md — LAEP 工程协作规范
 
-学自 DS-Bot `AGENTS.md`（原借鉴笔记 docs/dsbot-lessons.md 已移除，见 git 历史）。这些是**必须**条款：AI agent（人亦同）改动本仓库前先读，评审照此核对。
+适用于整个仓库。修改前先确认受影响的用户入口、数据和运行环境。新增能力优先进入 LAEP 平台层，按可独立交付的步骤演进。旧流水线继续为现有工单和集成提供兼容入口。
 
-## 硬规则
+## 1. 宿主与执行器
 
-1. **不打补丁 DSH**。只用缝：`slots`、`defineTool`、`subagents`、`client-ui-primitives`、`--dsw-alias-*`。遇到 DSH 缺失/损坏的能力：在 commit message 里记录（限制/做法/代价/清理计划，原让步总账 docs/dsh-concessions.md 在 git 历史），绝不 monkey-patch 宿主。
-2. **上游 GitHub 只读**。机器永不向上游发评论、关 issue、开 PR；上游写动作只能由人做。
-3. **无秘密**。token/secret 走 env 或 `~/.llvm-pipeline-*-token/secret`（0600）；不进仓库、不进日志、不进邮件/IM 正文、不进会话档案。
-4. **状态只经 engine 写**。`pipeline-state.json` 的写路径只有 `pipeline/engine.js` 事务（`withTx` / `applyCommand`）；tools/ui/planner 不直接 `saveState`。stage 永远是派生值（`stageOf`），写 stage 字段是 bug。
-5. **远程副作用必须走写前队列**（`effects.js`），handler 幂等；通知类走一次性守卫，同一条绝不发两遍。
-6. **测试隔离**：`LLVM_PIPELINE_HOME` 指向 `mkdtemp` 临时目录；绝不指向真实 `~/.llvm-pipeline`、真实主检出或真实 DSH home。跑 `npm test`（node --test tests/*.spec.js）全绿才算完成。
-7. **界面改动要实际看过**：截图贴进评审；`node --check client.js`。
-8. **提示词是代码**：`pipeline/prompts/*.md` 改动跑 `tests/modes.spec.js`/`tests/digest.spec.js`（措辞断言）；占位符改名要同步 agents.js 调用点。
-9. **设计决定随 commit 留痕**：重大行为变更在 commit message 写明为什么 / 不做什么 / 代价（原五段设计模板随 docs/ 移除，样例 docs/webhook-design.md 在 git 历史）。
-10. **借鉴有出处**：从外部项目搬的做法在注释/commit message 标注来源（如 `学自 DS-Bot §x.x`，原笔记在 git 历史），便于回溯语境与代价。
+- 通过 DSH 支持的扩展接口接入宿主，例如 `slots`、`defineTool`、`subagents`、`webServer` 和 UI primitives。禁止修改或 monkey-patch DSH 宿主。宿主能力受限时，在变更说明记录限制、降级方式及移除条件。
+- HTTP 接口、DSH 工具和调度入口共享应用服务与校验规则。工具注册、模型调用和工作区准备放在适配器层，工作流、状态迁移和审批规则由平台掌管。
+- Agent 执行使用 DSH 上下文。嵌入式 HTTP 调度执行默认关闭，由操作者显式设置 `LAEP_ENABLE_HTTP_EXECUTION=1` 后启用。需要接入另一种执行器时，沿现有注入点验证会话标识、取消、超时、权限和结构化输出，再确定公共接口。
+
+## 2. 远程操作与凭据
+
+- 上游 LLVM GitHub 对自动化只读。发评论、关闭工单、推分支和创建 PR 等写操作由人执行。
+- 内部 GitLab 自动发布及自动通知先持久化投递意图，再执行远程操作。处理器必须可重试和去重，同一通知沿用一次性守卫。操作者显式发起的 GitLab 集成管理通过现有管理入口执行，并保留权限校验与审计。
+- Pipeline 的投递走 `pipeline/effects.js`，LAEP 的异步投递走事务内登记的 Outbox。维持 [ADR-001](docs/laep-design/adr/ADR-001-legacy-effects-vs-laep-outbox.md) 规定的边界。LAEP Outbox 不直接执行 GitHub 或 GitLab 写操作。
+- 凭据通过环境变量或权限为 `0600` 的专用文件提供。禁止在仓库、日志、会话档案、导出、通知或普通工具返回中记录明文凭据。凭据生成后的首次展示仅通过受保护的配置入口。为调试或评审保存的提示词和轨迹须在落盘前脱敏。
+
+## 3. 状态、执行与审批
+
+- `pipeline-state.json` 的业务写入统一经过 `pipeline/engine.js` 的 `withTx`。复用 `applyCommand` 做内存转换，通过 `stageOf` 派生工单阶段。工具、UI 和 planner 不直接保存流水线状态。
+- LAEP 状态通过应用服务和 `store.transaction` 更新。领域状态、事件及相关投递意图一起提交。改变持久化数据时覆盖历史记录读取、迁移、重试及部分失败。
+- 工作流定义按版本发布。任务使用独立尝试标识和租约，迟到结果不得覆盖新尝试或已取消运行。Agent 的代码写入须显式启用，并限定于本次尝试的隔离工作区。
+- 审查、验证证据和维护者审批绑定到同一不可变 PatchSet。补丁变化后重新确认质量门。`llvm.issue-fix` 的维护者审批须经过授权的操作入口及应用服务校验。
+
+## 4. 前端与构建
+
+- 允许按模块引入 React 组件、TypeScript、模块化样式或构建工具。优先从一个可独立交付的界面或共享契约开始，在本次交付中提供可复现的构建和启动方式。
+- 涉及构建迁移时，验证 DSH 客户端入口、宿主主题与 primitives 接入、npm 打包产物，以及受影响的独立控制台入口。两套界面复用 API 契约和领域语义，UI 根据各自运行环境实现。
+- 界面改动须在受影响的入口实际查看，并在交付或评审中附上截图。验证变更涉及的关键操作、空态和失败态。改动 `client.js` 时运行 `node --check client.js`，引入构建后同时运行对应构建检查。
+
+## 5. 提示词、可观测性与评测
+
+- Markdown 模板、代码内组装逻辑、变量注入和结构化输出 schema 都属于执行契约。变更时同步调用点与校验，验证实际发送的内容。修改 `pipeline/prompts/*.md` 时覆盖 `tests/modes.spec.js` 和 `tests/digest.spec.js`。
+- 执行记录按运行、任务、尝试和会话关联。有调用标识时配对工具调用及结果。时长、用量和费用注明来源，缺失数据明确标记。提示词证据保存来源、版本和脱敏后的实际输入。
+- 影响模型判断或代码修复质量的改动，优先用固定基线的离线回放比较前后结果。按改动选择 Gate 分类、补丁验证通过率或 Checker 误报率，记录输入快照、提示词版本、模型和判定依据。
+
+## 6. 验证与决策记录
+
+- 测试使用 `mkdtemp` 创建的临时目录隔离 `LLVM_PIPELINE_HOME`、`LAEP_HOME`、LLVM 检出及 DSH 数据，使用模拟外部服务与测试凭据。代码改动须通过 `npm test`，并检查受影响的正常入口。
+- 重大行为变更在提交或评审说明中记录动机、影响范围、兼容成本和验证结果。涉及长期架构边界或数据迁移的决策，记录在相关 ADR 中，写明迁移和回退条件。
+- 借鉴外部项目时，在注释、提交或评审中注明可追溯来源。旧版规则借鉴了 DS-Bot 的 `AGENTS.md`。
