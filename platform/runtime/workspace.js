@@ -19,7 +19,7 @@
 // 头注）：基线同步 ensureUpstreamSynced 由 runtime.js 在调用 ensureWorkspace
 // 之前完成，这里只消费基线 ref。
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { audit } from '../application/store.js';
 
@@ -30,6 +30,22 @@ const git = (args, opts = {}) =>
         timeout: opts.timeoutMs ?? 60_000,
         maxBuffer: 16 * 1024 * 1024,
     });
+
+// macOS may report /private/var/... from Git even when the caller used the
+// equivalent /var/... path. Canonicalize existing paths (or a missing leaf's
+// parent) before comparing Git output with persisted references.
+function canonicalPath(value) {
+    const absolute = path.resolve(String(value ?? ''));
+    try {
+        return realpathSync.native(absolute);
+    } catch {
+        try {
+            return path.join(realpathSync.native(path.dirname(absolute)), path.basename(absolute));
+        } catch {
+            return absolute;
+        }
+    }
+}
 
 // work item id（wi_<hex32>）→ 短工作区名 wi-<前10位hex>。确定性：同 id 永远
 // 得到同 slug，provision 幂等的根基。
@@ -48,12 +64,12 @@ export function worktreeList(mainCheckout) {
     let cur = null;
     for (const line of raw.split('\n')) {
         if (!line) {
-            if (cur) out.push(cur);
+            if (cur) out.push({ ...cur, path: canonicalPath(cur.path) });
             cur = null;
             continue;
         }
         if (line.startsWith('worktree ')) {
-            if (cur) out.push(cur);
+            if (cur) out.push({ ...cur, path: canonicalPath(cur.path) });
             cur = { path: line.slice(9), branch: null, head: null, detached: false, bare: false };
         } else if (line.startsWith('HEAD ')) {
             cur.head = line.slice(5);
@@ -65,7 +81,7 @@ export function worktreeList(mainCheckout) {
             cur.bare = true;
         }
     }
-    if (cur) out.push(cur);
+    if (cur) out.push({ ...cur, path: canonicalPath(cur.path) });
     return out;
 }
 
@@ -86,9 +102,9 @@ export function ensureWorkspace({
     mkdirSync(worktreesRoot, { recursive: true });
     const dir = path.join(worktreesRoot, slug);
     const branch = `ai/laep-${slug}`;
-    const want = path.resolve(dir);
+    const want = canonicalPath(dir);
 
-    const referenced = new Set(referencedPaths.map((p) => path.resolve(p)));
+    const referenced = new Set(referencedPaths.map(canonicalPath));
     if (referenced.has(want))
         throw new Error(`workspace ${dir} is already referenced by another work item; refusing to reuse`);
 
@@ -131,7 +147,10 @@ export function auditWorktrees({
     graceDays = 7,
     referencedMap = {},
 }) {
-    const rootAbs = path.resolve(worktreesRoot);
+    const rootAbs = canonicalPath(worktreesRoot);
+    const canonicalReferences = new Map(
+        Object.entries(referencedMap).map(([p, id]) => [canonicalPath(p), id]),
+    );
     const listed = worktreeList(mainCheckout).filter((x) => !x.bare);
     const now = Date.now();
     const graceMs = Math.max(0, graceDays) * 24 * 60 * 60 * 1000;
@@ -139,9 +158,9 @@ export function auditWorktrees({
     const rows = [];
     const seenOrphan = {};
     for (const entry of listed) {
-        const abs = path.resolve(entry.path);
+        const abs = entry.path;
         const inRoot = abs.startsWith(rootAbs + path.sep);
-        const refBy = referencedMap[abs] ?? null;
+        const refBy = canonicalReferences.get(abs) ?? null;
         let dirty = false;
         try {
             dirty = git(['status', '--porcelain'], { cwd: abs }).trim() !== '';
@@ -234,16 +253,19 @@ export function reclaimWorktree({
     graceDays = 7,
     target,
 }) {
-    const rootAbs = path.resolve(worktreesRoot);
-    const abs = path.resolve(String(target ?? ''));
+    const rootAbs = canonicalPath(worktreesRoot);
+    const abs = canonicalPath(target);
+    const canonicalReferences = new Map(
+        Object.entries(referencedMap).map(([p, id]) => [canonicalPath(p), id]),
+    );
     const fail = (reason, detail) => ({ ok: false, path: abs, reason, ...(detail ? { detail } : {}) });
 
     if (!abs.startsWith(rootAbs + path.sep))
         return fail('outside_worktrees_root', { detail: rootAbs });
-    const listed = worktreeList(mainCheckout).find((x) => path.resolve(x.path) === abs);
+    const listed = worktreeList(mainCheckout).find((x) => x.path === abs);
     if (!listed) return fail('not_a_linked_worktree');
     if (listed.bare) return fail('bare_worktree');
-    const refBy = referencedMap[abs] ?? null;
+    const refBy = canonicalReferences.get(abs) ?? null;
     if (refBy) return fail('referenced', { detail: refBy });
     let dirty = false;
     try {

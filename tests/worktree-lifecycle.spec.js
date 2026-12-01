@@ -3,7 +3,7 @@
 // 「合法 linked ai/ worktree 但 state 断档」的崩溃恢复；dirty 永不自动回收（Q11）。
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -48,6 +48,7 @@ after(() => {
 });
 
 const referencedOf = (map) => map; // {absPath: 'work_item:wi_x'} 形状
+const canonicalPath = (value) => realpathSync.native(value);
 
 test('workspaceSlug: deterministic wi-<hex10> from wi_ ids', () => {
     assert.equal(workspaceSlug('wi_1d287368d4b742a9951163637cb6403b'), 'wi-1d287368d4');
@@ -137,19 +138,19 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
         referencedMap,
     });
     const byPath = new Map(audit.entries.map((e) => [e.path, e]));
-    const refA = byPath.get(path.resolve(wsA));
+    const refA = byPath.get(canonicalPath(wsA));
     assert.equal(refA.status, 'referenced');
     assert.equal(refA.referenced_by, 'work_item:wi_aabbccdd11223344');
     assert.equal(refA.reclaimable, false);
 
-    const dirty = byPath.get(path.resolve(dirtyTree));
+    const dirty = byPath.get(canonicalPath(dirtyTree));
     assert.equal(dirty.status, 'orphan_dirty');
     assert.equal(dirty.dirty, true);
     assert.equal(dirty.reclaimable, false);
 
     // 主检出本身也在 worktree list 里：不在 worktreesRoot 下 → outside（不算
     // 孤儿、不记首见、永不回收）
-    const mainRow = byPath.get(path.resolve(MAIN));
+    const mainRow = byPath.get(canonicalPath(MAIN));
     assert.equal(mainRow.status, 'outside');
     assert.equal(mainRow.in_root, false);
     assert.equal(mainRow.reclaimable, false);
@@ -162,6 +163,7 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
     // 宽限期：首见=now → 7 天后可回收，现在拒
     const clean = path.join(WTROOT, 'wi_cleanorphan');
     ensureWorkspace({ mainCheckout: MAIN, worktreesRoot: WTROOT, slug: 'wi_cleanorphan' });
+    const cleanAbs = canonicalPath(clean);
     const audit2 = auditWorktrees({
         store,
         mainCheckout: MAIN,
@@ -169,7 +171,7 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
         graceDays: 7,
         referencedMap,
     });
-    const cleanRow = audit2.entries.find((e) => e.path === path.resolve(clean));
+    const cleanRow = audit2.entries.find((e) => e.path === cleanAbs);
     assert.equal(cleanRow.status, 'orphan');
     assert.equal(cleanRow.reclaimable, false);
     assert.ok(cleanRow.grace_remaining_days >= 1, 'grace window not elapsed');
@@ -177,7 +179,7 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
     // 时间伪造：首见推到 8 天前 → reclaimable
     const eightDaysAgo = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
     store.transaction((s) => {
-        s.worktree_orphans[path.resolve(clean)] = {
+        s.worktree_orphans[cleanAbs] = {
             first_seen_at: eightDaysAgo,
             dirty: false,
         };
@@ -190,7 +192,7 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
         referencedMap,
     });
     assert.equal(
-        audit3.entries.find((e) => e.path === path.resolve(clean)).reclaimable,
+        audit3.entries.find((e) => e.path === cleanAbs).reclaimable,
         true,
     );
 
@@ -261,7 +263,7 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
         git(['branch', '--list', 'ai/laep-wi_cleanorphan'], MAIN).trim() !== '',
         'branch is kept (artifacts audit trail)',
     );
-    assert.equal(store.read().worktree_orphans[path.resolve(clean)], undefined);
+    assert.equal(store.read().worktree_orphans[cleanAbs], undefined);
 
     // 非 worktree 路径拒
     const ref6 = reclaimWorktree({
@@ -278,7 +280,7 @@ test('auditWorktrees: referenced / orphan / orphan_dirty classification + grace'
 
 test('worktreeList: porcelain entries include main checkout and provisioned trees', () => {
     const list = worktreeList(MAIN);
-    assert.ok(list.some((x) => path.resolve(x.path) === path.resolve(MAIN)));
+    assert.ok(list.some((x) => x.path === canonicalPath(MAIN)));
     assert.ok(list.some((x) => x.branch === 'ai/laep-wi-aabbccdd11'));
 });
 
