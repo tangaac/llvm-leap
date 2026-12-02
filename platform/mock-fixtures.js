@@ -6,50 +6,58 @@ import { KnowledgeService } from './application/knowledge.js';
 import { PersistentScheduler } from './application/scheduler.js';
 import { WorkflowRegistry } from './workflows/registry.js';
 
-const MARKER = 'laep-debug-fixtures-v1';
+const MARKER = 'laep-debug-fixtures-v2';
+// 同一 LAEP_HOME 重复播种时，旧版本种子留下的运行仍要收敛（Outbox 投递），
+// 因此按家族前缀识别调试种子，而不是硬编码某一个版本号。
+const isDebugFixtureRun = (run) =>
+    /^laep-debug-fixtures-v\d+$/.test(String(run.config_snapshot?.fixture ?? ''));
 const sha = (n) => String(n).repeat(40);
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const future = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 
+// 场景的任务状态按 v3 执行契约的 6 个任务顺序排列：
+// triage → implementation → verification → independent_review → delivery → human_checkpoint。
+// 数组长度必须覆盖工作流的全部任务，少一个就会把 undefined 写进 task.status
+// （非法领域状态，界面显示为"未知"）。第 6 个任务是维护者检查点。
 const scenarios = [
     {
         key: 'queued', kind: 'bug', priority: 'P1', workflow: 'llvm.issue-fix',
         title: '[MOCK][QUEUED] LSX fperm 选择逻辑回归', itemStatus: 'accepted', runStatus: 'queued',
-        taskStates: ['pending', 'pending', 'pending', 'pending', 'pending'],
+        taskStates: ['pending', 'pending', 'pending', 'pending', 'pending', 'pending'],
         dispatch: 'ready',
     },
     {
         key: 'active', kind: 'performance', priority: 'P2', workflow: 'llvm.issue-fix',
         title: '[MOCK][ACTIVE] LoongArch 向量循环吞吐退化', itemStatus: 'active', runStatus: 'running',
-        taskStates: ['succeeded', 'running', 'pending', 'pending', 'pending'],
+        taskStates: ['succeeded', 'running', 'pending', 'pending', 'pending', 'pending'],
         activeTask: 1, dispatch: 'ready',
     },
     {
         key: 'approval', kind: 'bug', priority: 'P0', workflow: 'llvm.issue-fix',
         title: '[MOCK][APPROVAL] 原子指令序列修复待维护者确认', itemStatus: 'blocked', runStatus: 'waiting_human',
-        taskStates: ['succeeded', 'succeeded', 'succeeded', 'succeeded', 'waiting_human'],
+        taskStates: ['succeeded', 'succeeded', 'succeeded', 'succeeded', 'succeeded', 'waiting_human'],
         patch: 'passed-accepted', dispatch: 'ready',
     },
     {
         key: 'failed', kind: 'bug', priority: 'P1', workflow: 'llvm.issue-fix',
         title: '[MOCK][FAILED] 汇编器别名测试失败', itemStatus: 'blocked', runStatus: 'failed',
-        taskStates: ['succeeded', 'failed', 'pending', 'pending', 'pending'],
+        taskStates: ['succeeded', 'failed', 'pending', 'pending', 'pending', 'pending'],
         failTask: 1, dispatch: 'ready',
     },
     {
         key: 'paused', kind: 'tech_debt', priority: 'P3', workflow: 'llvm.issue-fix',
         title: '[MOCK][PAUSED] TableGen 描述整理已暂停', itemStatus: 'active', runStatus: 'paused',
-        taskStates: ['succeeded', 'pending', 'pending', 'pending', 'pending'], dispatch: 'ready',
+        taskStates: ['succeeded', 'pending', 'pending', 'pending', 'pending', 'pending'], dispatch: 'ready',
     },
     {
         key: 'cancelled', kind: 'research', priority: 'P3', workflow: 'llvm.issue-fix',
         title: '[MOCK][CANCELLED] 旧 ABI 兼容性调查已取消', itemStatus: 'cancelled', runStatus: 'cancelled',
-        taskStates: ['cancelled', 'cancelled', 'cancelled', 'cancelled', 'cancelled'], dispatch: 'ready',
+        taskStates: ['cancelled', 'cancelled', 'cancelled', 'cancelled', 'cancelled', 'cancelled'], dispatch: 'ready',
     },
     {
         key: 'retry', kind: 'ci_failure', priority: 'P1', workflow: 'llvm.issue-fix',
         title: '[MOCK][RETRY] LoongArch 构建节点间歇性失败，等待重试', itemStatus: 'active', runStatus: 'queued',
-        taskStates: ['succeeded', 'pending', 'pending', 'pending', 'pending'], retryTask: 1, dispatch: 'ready',
+        taskStates: ['succeeded', 'pending', 'pending', 'pending', 'pending', 'pending'], retryTask: 1, dispatch: 'ready',
     },
     {
         key: 'review', kind: 'review', priority: 'P1', workflow: 'llvm.patch-review',
@@ -130,8 +138,14 @@ export async function seedMockFixtures(home) {
     }
 
     for (const { spec, item, run, tasks } of created) {
+        // 幂等：同一运行已有 PatchSet 就复用最新一个，不再重复创建；否则重复
+        // 播种会让补丁集、质检与评审记录成倍增长（README 承诺播种幂等）。
+        const existingPatch = Object.values(store.read().patchsets ?? {})
+            .filter((p) => p.run_id === run.id)
+            .sort((a, b) => b.sequence - a.sequence)[0];
         const patch = spec.patch
-            ? await service.createPatchSet({
+            ? existingPatch ??
+              await service.createPatchSet({
                   work_item_id: item.id,
                   run_id: run.id,
                   base_commit_sha: sha(1),
@@ -145,39 +159,48 @@ export async function seedMockFixtures(home) {
                   created_by: 'mock-fixture-seeder',
               })
             : null;
+        const patchState = () => store.read();
+        const hasCheck = (patchsetId) =>
+            Object.values(patchState().quality_checks ?? {}).some((c) => c.patchset_id === patchsetId);
+        const hasReview = (patchsetId) =>
+            Object.values(patchState().reviews ?? {}).some((r) => r.patchset_id === patchsetId);
         if (patch && spec.patch === 'passed-accepted') {
-            await service.recordQualityCheck(patch.id, {
-                check_type: 'llvm-lit', status: 'passed', exit_code: 0,
-                command: 'mock: ninja -C build check-llvm-codegen-loongarch',
-                environment_fingerprint: 'mock-fixture-linux-x64-ninja',
-                summary: 'Mock verification passed with representative evidence.',
-                evidence: [{ command: 'mock: llvm-lit llvm/test/CodeGen/LoongArch', exit_code: 0, output_sha256: 'a'.repeat(64) }],
-            });
-            await service.review(patch.id, {
-                kind: 'ai', reviewer_id: 'mock-independent-reviewer', status: 'accepted',
-                summary: 'Patch is focused and includes a regression test.', findings: [],
-            });
+            if (!hasCheck(patch.id))
+                await service.recordQualityCheck(patch.id, {
+                    check_type: 'llvm-lit', status: 'passed', exit_code: 0,
+                    command: 'mock: ninja -C build check-llvm-codegen-loongarch',
+                    environment_fingerprint: 'mock-fixture-linux-x64-ninja',
+                    summary: 'Mock verification passed with representative evidence.',
+                    evidence: [{ command: 'mock: llvm-lit llvm/test/CodeGen/LoongArch', exit_code: 0, output_sha256: 'a'.repeat(64) }],
+                });
+            if (!hasReview(patch.id))
+                await service.review(patch.id, {
+                    kind: 'ai', reviewer_id: 'mock-independent-reviewer', status: 'accepted',
+                    summary: 'Patch is focused and includes a regression test.', findings: [],
+                });
         }
         if (patch && spec.patch === 'failed-changes-requested') {
-            await service.recordQualityCheck(patch.id, {
-                check_type: 'llvm-lit', status: 'failed', exit_code: 1,
-                command: 'mock: ninja -C build check-llvm-codegen-loongarch',
-                environment_fingerprint: 'mock-fixture-linux-x64-ninja',
-                summary: 'Mock test failure: expected vshuf.b, observed vshuf.h.',
-                evidence: [{ command: 'mock: llvm-lit test/lsx-intrinsic.ll', exit_code: 1, output_sha256: 'b'.repeat(64) }],
-            });
-            await service.review(patch.id, {
-                kind: 'security', reviewer_id: 'mock-security-reviewer', status: 'changes_requested',
-                summary: 'Please fix an incorrect lane-width assumption before approval.',
-                findings: [{
-                    severity: 'high', category: 'correctness',
-                    file_path: `llvm/test/CodeGen/LoongArch/${spec.key}.ll`, line_start: 18, line_end: 21,
-                    title: 'Lane width expectation is inconsistent',
-                    description: 'The test expects a byte shuffle while the implementation emits a halfword shuffle.',
-                    evidence: 'Mock fixture: RUN output contains vshuf.h.',
-                    suggestion: 'Correct the intrinsic operands and add a narrow-lane regression case.', confidence: 0.96,
-                }],
-            });
+            if (!hasCheck(patch.id))
+                await service.recordQualityCheck(patch.id, {
+                    check_type: 'llvm-lit', status: 'failed', exit_code: 1,
+                    command: 'mock: ninja -C build check-llvm-codegen-loongarch',
+                    environment_fingerprint: 'mock-fixture-linux-x64-ninja',
+                    summary: 'Mock test failure: expected vshuf.b, observed vshuf.h.',
+                    evidence: [{ command: 'mock: llvm-lit test/lsx-intrinsic.ll', exit_code: 1, output_sha256: 'b'.repeat(64) }],
+                });
+            if (!hasReview(patch.id))
+                await service.review(patch.id, {
+                    kind: 'security', reviewer_id: 'mock-security-reviewer', status: 'changes_requested',
+                    summary: 'Please fix an incorrect lane-width assumption before approval.',
+                    findings: [{
+                        severity: 'high', category: 'correctness',
+                        file_path: `llvm/test/CodeGen/LoongArch/${spec.key}.ll`, line_start: 18, line_end: 21,
+                        title: 'Lane width expectation is inconsistent',
+                        description: 'The test expects a byte shuffle while the implementation emits a halfword shuffle.',
+                        evidence: 'Mock fixture: RUN output contains vshuf.h.',
+                        suggestion: 'Correct the intrinsic operands and add a narrow-lane regression case.', confidence: 0.96,
+                    }],
+                });
         }
 
         await store.transaction((s) => {
@@ -195,7 +218,9 @@ export async function seedMockFixtures(home) {
             for (let i = 0; i < runTasks.length; i++) {
                 const t = runTasks[i];
                 const from = t.status;
-                t.status = spec.taskStates[i];
+                // 场景数组短于工作流任务数时兜底为 pending：绝不给 task.status
+                // 写入 undefined/null（非法领域状态，界面只能显示"未知"）。
+                t.status = spec.taskStates[i] ?? 'pending';
                 t.updated_at = ago(4 + i);
                 if (t.status === 'succeeded') {
                     t.attempt_count = 1;
@@ -312,7 +337,7 @@ export async function seedMockFixtures(home) {
         addOutbox('schedule-retry', 'schedule.dispatch_requested', 'pending', 1, 'Mock transient dispatch error; retry backoff active.');
         addOutbox('notification-dead', 'notification.send_requested', 'dead', 8, 'Mock terminal delivery error after retry budget.');
         for (const run of Object.values(s.workflow_runs)) {
-            if (run.config_snapshot?.fixture !== MARKER || run.dispatch_status !== 'ready') continue;
+            if (!isDebugFixtureRun(run) || run.dispatch_status !== 'ready') continue;
             const row = s.outbox.find((x) => x.kind === 'workflow.run_requested' && x.payload?.run_id === run.id);
             if (row && row.status !== 'done') {
                 row.status = 'done';
@@ -339,7 +364,7 @@ export async function seedMockFixtures(home) {
         s.mock_fixture_version = MARKER;
         s.automation = { auto_fix_enabled: false };
         emit(s, 'MockFixtureSetSeeded', MARKER, { work_items: 14, scenarios: scenarios.length, schedules: scheduleDefs.length });
-        audit(s, 'mock-fixture-seeder', 'mock.fixture_set.seed', 'fixture_set', MARKER, { version: 1 });
+        audit(s, 'mock-fixture-seeder', 'mock.fixture_set.seed', 'fixture_set', MARKER, { version: 2 });
     });
     return summarize(store.read(), false);
 }

@@ -1,37 +1,41 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, PAD, R, FS, inputStyle } from './styles.js';
+import { T, PAD, FS, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { Pill, PrimButton, Card, EmptyState, PrimInput, Field } from './components.jsx';
+import { Pill, TagChip, PrimButton, Section, EmptyState, PrimInput, Field } from './components.jsx';
 import { useHost } from './host.jsx';
 
 function Knowledge() {
-    const { knowledgeEntries, knowledgeQuery, narrow, setKnowledgeQuery, act, busy } =
-        useWorkspace();
-    const { text } = useLanguage();
+    const { knowledgeEntries, narrow, act, busy } = useWorkspace();
+    const { bi, t } = useLanguage();
     const { api } = useHost();
+    const [query, setQuery] = useState('');
+
     const filtered = knowledgeEntries.filter(
         (x) =>
-            !knowledgeQuery ||
+            !query ||
             `${x.title} ${x.content} ${(x.tags ?? []).join(' ')}`
                 .toLowerCase()
-                .includes(knowledgeQuery.toLowerCase()),
+                .includes(query.toLowerCase()),
     );
+
     return (
         <div
             style={{
                 display: 'grid',
                 gridTemplateColumns: narrow ? '1fr' : 'minmax(0,1.4fr) minmax(280px,.8fr)',
-                gap: 12,
+                gap: 20,
+                alignItems: 'start',
             }}
         >
-            <Card
-                title={['Knowledge Base', filtered.length ? ` (${filtered.length})` : '']}
+            <Section
+                title={t('knowledge')}
+                count={filtered.length}
                 extra={
                     <PrimInput
-                        value={knowledgeQuery}
-                        onChange={(e) => setKnowledgeQuery(e.target.value)}
-                        placeholder="搜索知识条目…"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder={bi('搜索知识条目…', 'Search knowledge entries…')}
                         style={{ maxWidth: 220 }}
                     />
                 }
@@ -39,10 +43,7 @@ function Knowledge() {
                 {filtered.map((k) => (
                     <div
                         key={k.id}
-                        style={{
-                            borderTop: `1px solid ${T.borderSoft}`,
-                            padding: PAD.row,
-                        }}
+                        style={{ borderTop: `1px solid ${T.hairline}`, padding: PAD.row }}
                     >
                         <div
                             style={{
@@ -52,10 +53,10 @@ function Knowledge() {
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <b style={{ fontSize: FS.title }}>{text(k.title)}</b>
+                            <b style={{ fontSize: FS.title }}>{k.title}</b>
                             <Pill s={k.status} />
                             <span style={{ flex: 1 }} />
-                            <span style={{ fontSize: 10, color: T.fg3 }}>{text(k.category)}</span>
+                            <span style={{ fontSize: 10, color: T.fg3 }}>{k.category}</span>
                         </div>
                         <div
                             style={{
@@ -65,68 +66,72 @@ function Knowledge() {
                                 marginTop: 5,
                             }}
                         >
-                            {text(String(k.content).slice(0, 500))}
+                            {String(k.content).slice(0, 500)}
                         </div>
                         <div
                             style={{
                                 display: 'flex',
                                 gap: 5,
                                 flexWrap: 'wrap',
+                                alignItems: 'center',
                                 marginTop: 6,
                             }}
                         >
-                            {(k.tags ?? []).map((t) => (
-                                <span
-                                    key={t}
-                                    style={{
-                                        fontSize: FS.hint,
-                                        color: T.fg3,
-                                        background: T.layer2,
-                                        borderRadius: R.chip,
-                                        padding: '2px 6px',
-                                    }}
-                                >
-                                    {text(t)}
-                                </span>
+                            {(k.tags ?? []).map((tag) => (
+                                <TagChip key={tag} tag={tag} compact />
                             ))}
                             <span style={{ flex: 1 }} />
                             {k.status === 'draft' && (
                                 <PrimButton
                                     onClick={() =>
                                         act('knowledge:approve:' + k.id, () =>
-                                            api('knowledge/' + k.id + '/approve', {
+                                            api(`knowledge/${k.id}/approve`, {
                                                 body: { actor: 'maintainer' },
                                             }),
                                         )
                                     }
                                 >
-                                    {text('批准发布')}
+                                    {bi('批准发布', 'Approve and publish')}
                                 </PrimButton>
                             )}
                             {k.status !== 'archived' && (
                                 <PrimButton
                                     onClick={() => {
-                                        if (confirm('归档该知识条目？'))
+                                        if (
+                                            confirm(
+                                                bi(
+                                                    '归档该知识条目？',
+                                                    'Archive this knowledge entry?',
+                                                ),
+                                            )
+                                        ) {
                                             act('knowledge:archive:' + k.id, () =>
-                                                api('knowledge/' + k.id + '/archive', {
+                                                api(`knowledge/${k.id}/archive`, {
                                                     body: { actor: 'maintainer' },
                                                 }),
                                             );
+                                        }
                                     }}
                                 >
-                                    {text('归档')}
+                                    {bi('归档', 'Archive')}
                                 </PrimButton>
                             )}
                         </div>
                     </div>
                 ))}
-                {filtered.length === 0 && <EmptyState>{text('暂无匹配知识条目。')}</EmptyState>}
-            </Card>
-            <Card title="提交知识条目">
+                {filtered.length === 0 && (
+                    <EmptyState>
+                        {bi('暂无匹配知识条目。', 'No matching knowledge entries.')}
+                    </EmptyState>
+                )}
+            </Section>
+
+            <Section title={bi('提交知识条目', 'Submit knowledge entry')}>
                 <form
                     onSubmit={async (e) => {
                         e.preventDefault();
-                        const f = new FormData(e.target);
+                        const form = e.target;
+                        const f = new FormData(form);
                         await act('knowledge:create', async () => {
                             const r = await api('knowledge', {
                                 body: {
@@ -140,44 +145,56 @@ function Knowledge() {
                                     created_by: 'maintainer',
                                 },
                             });
-                            e.target.reset();
-                            return { summary: '知识条目已保存为草稿：' + r.id };
+                            form.reset();
+                            return {
+                                summary:
+                                    bi('知识条目已保存为草稿：', 'Knowledge saved as draft: ') +
+                                    r.id,
+                            };
                         });
                     }}
                 >
-                    <Field label="标题">
+                    <Field label={bi('标题', 'Title')}>
                         <PrimInput
                             name="title"
                             required
-                            placeholder="LoongArch ABI / TableGen 规则"
+                            placeholder={bi(
+                                'LoongArch ABI / TableGen 规则',
+                                'LoongArch ABI / TableGen rules',
+                            )}
                         />
                     </Field>
-                    <Field label="分类">
+                    <Field label={bi('分类', 'Category')}>
                         <PrimInput name="category" defaultValue="llvm" />
                     </Field>
-                    <Field label="标签（逗号分隔）">
+                    <Field label={bi('标签（逗号分隔）', 'Tags (comma-separated)')}>
                         <PrimInput name="tags" placeholder="loongarch, tablegen, abi" />
                     </Field>
-                    <Field label="Markdown 内容">
+                    <Field label={bi('Markdown 内容', 'Markdown content')}>
                         <textarea
                             name="content"
                             required
                             rows={14}
                             style={{ ...inputStyle, fontFamily: 'ui-monospace,monospace' }}
-                            placeholder="背景、规则、示例、来源和注意事项"
+                            placeholder={bi(
+                                '背景、规则、示例、来源和注意事项',
+                                'Background, rules, examples, sources and caveats',
+                            )}
                         />
                     </Field>
                     <PrimButton variant="primary" type="submit" disabled={busy != null}>
-                        {text('保存为待审核草稿')}
+                        {bi('保存为待审核草稿', 'Save draft for review')}
                     </PrimButton>
                 </form>
                 <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 8 }}>
-                    {text(
+                    {bi(
                         '只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。',
+                        'Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.',
                     )}
                 </div>
-            </Card>
+            </Section>
         </div>
     );
 }
+
 export { Knowledge };

@@ -1,127 +1,275 @@
 import React from 'react';
-import { T } from './styles.js';
-
+import { T, TYPO, mono } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
-import { Card, Pill, PrimButton, EmptyState, StatCard } from './components.jsx';
-
-import { RunRow } from './run-row.jsx';
+import { useHost } from './host.jsx';
+import {
+    Section,
+    Kpi,
+    KpiStrip,
+    Pill,
+    PrimButton,
+    EmptyState,
+    Timeline,
+    Dot,
+} from './components.jsx';
 import { WorkItemRow } from './work-item-row.jsx';
+import { WaitingRow } from './checkpoint.jsx';
 
 function Overview() {
-    const { cc, health, waitingRuns, setView, waitingQueue, narrow } = useWorkspace();
-    const { lang, text, t } = useLanguage();
-    // Waiting runs are already shown with their review controls above.
+    const { cc, health, waitingRuns, setView, waitingQueue, narrow, runTasks, deliveries } =
+        useWorkspace();
+    const { bi, t } = useLanguage();
     const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== 'waiting_human').slice(0, 8);
     const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
     const recentItems = (cc?.work_items ?? [])
         .filter((item) => !waitingItemIds.has(item.id))
         .slice(0, 8);
+    const counts = cc?.counts ?? {};
+    const events = (cc?.events ?? []).slice(0, 12);
+
+    const kpis = [
+        { label: t('workItems'), value: counts.work_items ?? 0, view: 'issues' },
+        { label: t('workflowRuns'), value: counts.runs ?? 0, view: 'runs' },
+        { label: t('running'), value: counts.running ?? 0, view: 'runs' },
+        {
+            label: t('pendingHuman'),
+            value: waitingRuns,
+            view: 'runs',
+            accent: waitingRuns > 0 ? T.warn : null,
+        },
+        { label: t('patchSets'), value: counts.patchsets ?? 0, view: 'review' },
+    ];
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, color: health?.ok ? T.ok : T.err, fontSize: 11 }}>
-                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 99, background: 'currentColor' }} />
-                {text(health?.ok ? 'LAEP API 正常响应' : 'LAEP API 暂不可用')}
-                {health?.node && <span style={{ color: T.fg3 }}>Node {text(health.node)}</span>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div
+                style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    alignItems: 'center',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    ...TYPO.meta,
+                    color: T.fg3,
+                }}
+                title={t('apiLiveness')}
+            >
+                <Dot color={health?.ok ? T.ok : T.err} size={7} pulse={!health?.ok} />
+                <span style={{ color: health?.ok ? T.fg2 : T.err }}>
+                    {health?.ok
+                        ? bi('LAEP API 正常响应', 'LAEP API responding')
+                        : bi('LAEP API 暂不可用', 'LAEP API unavailable')}
+                </span>
+                {health?.node && <span>{`· Node ${health.node}`}</span>}
+                <span style={{ color: T.fg3 }}>{t('apiLiveness')}</span>
             </div>
-            <Card
-                title={lang === 'zh' ? '待处理的人工检查点' : 'Human review queue'}
-                style={{ borderLeft: `3px solid ${T.warn}` }}
+
+            <KpiStrip columns={narrow ? 3 : 5}>
+                {kpis.map((kpi) => (
+                    <Kpi
+                        key={kpi.label}
+                        label={kpi.label}
+                        value={Number(kpi.value ?? 0).toLocaleString()}
+                        accent={kpi.accent}
+                        onClick={() => setView(kpi.view)}
+                    />
+                ))}
+            </KpiStrip>
+
+            <Section
+                title={bi('待处理的人工检查点', 'Human review queue')}
+                count={waitingRuns}
                 extra={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {waitingRuns > 0 ? (
-                            <Pill s="waiting_human" color={T.warn} />
-                        ) : (
-                            <span style={{ color: T.fg3, fontSize: 12 }}>
-                                {text(lang === 'zh' ? '0 项待处理' : '0 pending')}
-                            </span>
-                        )}
-                        {waitingRuns > 0 && (
-                            <PrimButton onClick={() => setView('runs')}>{t('runs')}</PrimButton>
-                        )}
-                    </div>
+                    waitingRuns > 0 ? (
+                        <PrimButton variant="text" onClick={() => setView('runs')}>
+                            {t('runs')}
+                        </PrimButton>
+                    ) : null
                 }
             >
                 {waitingQueue.length ? (
-                    waitingQueue.map((run) => <RunRow key={run.id} run={run} />)
+                    waitingQueue.map((run) => (
+                        <WaitingRow
+                            key={run.id}
+                            run={run}
+                            tasks={runTasks[run.id]?.tasks ?? run.tasks ?? []}
+                        />
+                    ))
                 ) : (
                     <EmptyState>
-                        {text(
-                            lang === 'zh'
-                                ? '当前没有待处理检查点。工作流运行到需要维护者判断时会显示在这里。'
-                                : 'No checkpoints need review. Runs that need a maintainer decision will appear here.',
+                        {bi(
+                            '当前没有待处理检查点。工作流运行到需要维护者判断时会显示在这里。',
+                            'No checkpoints need review. Runs that need a maintainer decision will appear here.',
                         )}
                     </EmptyState>
                 )}
-            </Card>
-            <OverviewStats />
+            </Section>
+
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: narrow ? '1fr' : 'minmax(0, 1.2fr) minmax(0, 1fr)',
-                    gap: 12,
+                    gridTemplateColumns: narrow ? '1fr' : 'minmax(0, 1.15fr) minmax(0, 1fr)',
+                    gap: 20,
                 }}
             >
-                <Card title={lang === 'zh' ? '最近运行' : 'Recent runs'}>
+                <Section title={bi('最近运行', 'Recent runs')} count={recentRuns.length}>
                     {recentRuns.length ? (
-                        recentRuns.map((run) => <RunRow key={run.id} run={run} />)
+                        recentRuns.map((run) => <RecentRunRow key={run.id} run={run} />)
                     ) : (
-                        <EmptyState>{text('暂无工作流运行。')}</EmptyState>
+                        <EmptyState>{bi('暂无工作流运行。', 'No workflow runs yet.')}</EmptyState>
                     )}
-                </Card>
-                <Card title={lang === 'zh' ? '最近更新的工单' : 'Recently updated work items'}>
+                </Section>
+                <Section
+                    title={bi('最近更新的工单', 'Recently updated work items')}
+                    count={recentItems.length}
+                >
                     {recentItems.length ? (
-                        recentItems.map((item) => <WorkItemRow key={item.id} item={item} />)
+                        recentItems.map((item) => <WorkItemRow key={item.id} item={item} compact />)
                     ) : (
-                        <EmptyState>{text('还没有工单。')}</EmptyState>
+                        <EmptyState>{bi('还没有工单。', 'No work items yet.')}</EmptyState>
                     )}
-                </Card>
+                </Section>
             </div>
+
+            <Section title={t('gitlabDelivery')} count={deliveries.length}>
+                {deliveries.length ? (
+                    deliveries
+                        .slice(0, 8)
+                        .map((delivery) => <DeliveryRow key={delivery.id} delivery={delivery} />)
+                ) : (
+                    <EmptyState>{t('noDeliveries')}</EmptyState>
+                )}
+            </Section>
+
+            <Section title={t('recentActivity')} count={events.length}>
+                <Timeline
+                    events={events}
+                    tasks={(cc?.runs ?? []).flatMap((run) => run.tasks ?? [])}
+                    empty={t('noActivity')}
+                />
+            </Section>
         </div>
     );
 }
 
-function OverviewStats() {
-    const { cc, waitingRuns, narrow } = useWorkspace();
-    const { lang } = useLanguage();
-    const c = cc?.counts ?? {};
-    const cells = [
-        ['工程工单', c.work_items ?? 0],
-        ['工作流运行', c.runs ?? 0],
-        ['执行中', c.running ?? 0],
-        ['等待人工', waitingRuns],
-        ['PatchSet', c.patchsets ?? 0],
-    ];
+function RecentRunRow({ run }) {
+    const { itemTitle, openRun } = useWorkspace();
+    const { bi, relTime } = useLanguage();
     return (
         <div
             style={{
-                display: 'grid',
-                gridTemplateColumns: narrow ? 'repeat(2,minmax(0,1fr))' : 'repeat(5,minmax(0,1fr))',
-                gap: 8,
+                borderTop: `1px solid ${T.hairline}`,
+                padding: '7px 0',
+                display: 'flex',
+                gap: 10,
+                alignItems: 'baseline',
+                flexWrap: 'wrap',
             }}
         >
-            {cells.map(([k, v], i) => {
-                const accent = i === 3 && v > 0 ? T.warn : i === 2 && v > 0 ? T.accent : null;
-                const label =
-                    lang === 'en'
-                        ? ({
-                              工程工单: 'Work items',
-                              工作流运行: 'Workflow runs',
-                              执行中: 'Running',
-                              等待人工: 'Needs review',
-                              PatchSet: 'Patch sets',
-                          }[k] ?? k)
-                        : k;
-                return (
-                    <StatCard
-                        key={k}
-                        label={label}
-                        value={Number(v ?? 0).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US')}
-                        accent={accent}
-                    />
-                );
-            })}
+            <button
+                type="button"
+                className="laep-focus"
+                onClick={() => openRun(run.id)}
+                title={bi('在运行页打开这次运行', 'Open this run')}
+                style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    ...TYPO.body,
+                    flex: '1 1 180px',
+                    overflowWrap: 'anywhere',
+                }}
+            >
+                {itemTitle(run.work_item_id)}
+            </button>
+            <Pill s={run.status} />
+            <span style={{ ...mono, color: T.fg3, fontSize: 11 }}>
+                {`${run.workflow_id}@${run.workflow_version}`}
+            </span>
+            <span style={{ ...TYPO.meta, color: T.fg3, whiteSpace: 'nowrap' }}>
+                {relTime(run.created_at)}
+            </span>
         </div>
     );
 }
+
+function DeliveryRow({ delivery }) {
+    const { act } = useWorkspace();
+    const { api } = useHost();
+    const { t, relTime } = useLanguage();
+    const mr = delivery.mr ?? {};
+    const mrUrl = mr.url ?? mr.web_url ?? null;
+    return (
+        <div
+            style={{
+                borderTop: `1px solid ${T.hairline}`,
+                padding: '8px 0',
+                display: 'flex',
+                gap: 10,
+                alignItems: 'baseline',
+                flexWrap: 'wrap',
+            }}
+        >
+            <Pill s={delivery.status} />
+            <span style={{ ...TYPO.body, flex: '1 1 160px', overflowWrap: 'anywhere' }}>
+                {delivery.title ?? delivery.kind ?? ''}
+            </span>
+            {mrUrl ? (
+                <a
+                    href={mrUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ ...TYPO.meta, color: T.link, whiteSpace: 'nowrap' }}
+                >
+                    {`${t('mergeRequest')} !${mr.iid ?? ''}`}
+                </a>
+            ) : (
+                <span style={{ ...TYPO.meta, color: T.fg3 }}>{`${t('mergeRequest')} —`}</span>
+            )}
+            {delivery.branch && (
+                <span style={{ ...mono, color: T.fg3, fontSize: 11 }}>{delivery.branch}</span>
+            )}
+            <span style={{ flex: 1 }} />
+            {delivery.attempts > 0 && (
+                <span style={{ ...TYPO.meta, color: T.fg3, fontVariantNumeric: 'tabular-nums' }}>
+                    {`${delivery.attempts} ${t('retryCount')}`}
+                </span>
+            )}
+            {delivery.last_error && (
+                <span
+                    title={delivery.last_error}
+                    style={{
+                        ...TYPO.meta,
+                        color: T.err,
+                        maxWidth: 260,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                    }}
+                >
+                    {delivery.last_error}
+                </span>
+            )}
+            <span style={{ ...TYPO.meta, color: T.fg3, whiteSpace: 'nowrap' }}>
+                {relTime(delivery.updated_at ?? delivery.created_at)}
+            </span>
+            {delivery.status === 'dead' && (
+                <PrimButton
+                    variant="text"
+                    onClick={() =>
+                        act('delivery:' + delivery.id, () =>
+                            api(`deliveries/${delivery.id}/retry`, { body: {} }),
+                        )
+                    }
+                >
+                    {t('deliveryRetry')}
+                </PrimButton>
+            )}
+        </div>
+    );
+}
+
 export { Overview };

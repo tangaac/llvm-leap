@@ -1,100 +1,45 @@
-import { useRef, useState, useEffect, useCallback, createContext, useContext } from 'react';
-import { useNarrow, useWorkspaceData, sessionPath } from './hooks.js';
-import { useHost } from './host.jsx';
+import React, {
+    useRef,
+    useState,
+    useEffect,
+    useCallback,
+    useMemo,
+    createContext,
+    useContext,
+} from 'react';
+import {
+    useNarrow,
+    useWorkspaceData,
+    useAbortableCache,
+    useAbortableValue,
+    sessionPath,
+} from './hooks.js';
 import { useLanguage } from './language.jsx';
 
-function useWorkspaceState() {
-    const { api } = useHost();
-    const { lang, t } = useLanguage();
+const WorkspaceContext = createContext(null);
+
+const runPath = (id) => `runs/${id}`;
+const patchPath = (id) => `patchsets/${id}`;
+
+function WorkspaceProvider({ children }) {
+    const { bi, t } = useLanguage();
     const panelRef = useRef(null);
     const narrow = useNarrow(panelRef);
-    const [view, setView] = useState('dash'); // LAEP control-plane views
+    const [view, setView] = useState('dash');
     const [selectedWorkItem, setSelectedWorkItem] = useState(null);
-    const [issueDetail, setIssueDetail] = useState(null);
-    const [issueSection, setIssueSection] = useState('overview');
-    const [issueWorkflowChoice, setIssueWorkflowChoice] = useState('');
-    const [settingsSection, setSettingsSection] = useState('general');
     const [selectedTask, setSelectedTask] = useState(null);
-    const [selectedRole, setSelectedRole] = useState(null);
-    const [editingSchedule, setEditingSchedule] = useState(null);
-    const [gitlabTest, setGitlabTest] = useState(null);
-    const [issueQuery, setIssueQuery] = useState('');
-    const [issueStatusFilter, setIssueStatusFilter] = useState('');
-    const [issuePriorityFilter, setIssuePriorityFilter] = useState('');
-    const [issueKindFilter, setIssueKindFilter] = useState('');
-    const [issueTagFilter, setIssueTagFilter] = useState('');
-    const [issuePage, setIssuePage] = useState(1);
-    const [mergeRequests, setMergeRequests] = useState([]);
-    const [gitlabProjects, setGitlabProjects] = useState([]);
-    const [workflowJson, setWorkflowJson] = useState('');
-    const [workflowEditorOpen, setWorkflowEditorOpen] = useState(false);
-    const [knowledgeQuery, setKnowledgeQuery] = useState('');
-    const [sessionDetail, setSessionDetail] = useState(null);
     const [selectedSession, setSelectedSession] = useState(null);
     const [sessionReturn, setSessionReturn] = useState(null);
-    const sessionRequest = useRef(null);
-    const [runTasks, setRunTasks] = useState({}); // run id → detail (tasks)
-    const [patchDetails, setPatchDetails] = useState({}); // patchset id → detail
-    const [expanded, setExpanded] = useState({}); // id → bool (runs / patchsets)
+    const [expanded, setExpanded] = useState({});
+    const expandedRef = useRef(expanded);
+    expandedRef.current = expanded;
+    const [focusRun, setFocusRun] = useState(null);
     const [creating, setCreating] = useState(false);
     const [busy, setBusy] = useState(null);
     const [toast, setToast] = useState('');
-    // worktree 对账（P3）：可观测性页的工作树卡片数据。
-    const [worktreeAudit, setWorktreeAudit] = useState(null);
-    const workItemRequest = useRef(null);
-    const patchRequests = useRef(new Map());
     const toastTimer = useRef(null);
-    useEffect(
-        () => () => {
-            workItemRequest.current?.abort();
-            sessionRequest.current?.abort();
-            clearTimeout(toastTimer.current);
-            for (const request of patchRequests.current.values()) request.abort();
-            patchRequests.current.clear();
-        },
-        [],
-    );
-    const { data, failures, refresh, refreshing, setAutomation } = useWorkspaceData(view);
-    const {
-        cc,
-        health,
-        wfs = [],
-        roles = [],
-        promptFiles = [],
-        laepTemplate,
-        schedules = [],
-        gitlabConfig,
-        sessions = [],
-        dshSchedules = { available: false, items: [] },
-        analytics,
-        runs = [],
-        auditRows = [],
-        eventRows = [],
-        scheduleRuns = [],
-        knowledgeEntries = [],
-        automation = { auto_fix_enabled: false },
-        waitingQueue = [],
-    } = data;
-    useEffect(() => {
-        if (view !== 'dash' || !waitingQueue.length) return;
-        let active = true;
-        setExpanded((previous) =>
-            Object.hasOwn(previous, waitingQueue[0].id)
-                ? previous
-                : { ...previous, [waitingQueue[0].id]: true },
-        );
-        waitingQueue.forEach((run) => {
-            if (runTasks[run.id]) return;
-            api('runs/' + run.id)
-                .then((detail) => {
-                    if (active) setRunTasks((previous) => ({ ...previous, [run.id]: detail }));
-                })
-                .catch(() => {});
-        });
-        return () => {
-            active = false;
-        };
-    }, [api, view, waitingQueue]);
+
+    useEffect(() => () => clearTimeout(toastTimer.current), []);
 
     const say = useCallback((msg) => {
         setToast(msg);
@@ -102,16 +47,26 @@ function useWorkspaceState() {
         toastTimer.current = setTimeout(() => setToast(''), 3500);
     }, []);
 
-    const reloadWorktreeAudit = useCallback(async () => {
-        try {
-            setWorktreeAudit(await api('worktrees/audit'));
-        } catch {
-            /* 下次刷新/进入页面再试 */
-        }
-    }, [api]);
+    const onError = useCallback((error) => say(String(error?.message ?? error)), [say]);
+
+    const { data, failures, refresh, refreshing, setAutomation } = useWorkspaceData(view);
+    const runCache = useAbortableCache(runPath, onError);
+    const patchCache = useAbortableCache(patchPath, onError);
+    const issueLoader = useAbortableValue(say);
+    const sessionLoader = useAbortableValue(say);
+
+    const waitingQueue = data.waitingQueue ?? [];
     useEffect(() => {
-        if (view === 'logs') reloadWorktreeAudit();
-    }, [view, reloadWorktreeAudit]);
+        if (view !== 'dash' || !waitingQueue.length) return;
+        setExpanded((previous) =>
+            Object.hasOwn(previous, waitingQueue[0].id)
+                ? previous
+                : { ...previous, [waitingQueue[0].id]: true },
+        );
+        waitingQueue.forEach((run) => {
+            runCache.load(run.id, { silent: true });
+        });
+    }, [view, waitingQueue, runCache.load]);
 
     const act = useCallback(
         async (label, fn) => {
@@ -119,212 +74,215 @@ function useWorkspaceState() {
             try {
                 const out = await fn();
                 await refresh({ afterWrite: true });
-                say(out?.summary || label + '完成');
+                say(out?.summary || `${label} ${bi('完成', 'completed')}`);
                 return out;
-            } catch (e) {
-                say(label + '失败：' + String(e.message ?? e));
+            } catch (error) {
+                say(`${label} ${bi('失败：', 'failed: ')}${String(error.message ?? error)}`);
+                return null;
             } finally {
                 setBusy(null);
             }
         },
-        [refresh, say],
+        [refresh, say, bi],
     );
 
-    const toggleRun = async (id) => {
-        const next = !expanded[id];
-        setExpanded((s) => ({ ...s, [id]: next }));
-        if (next && !runTasks[id]) {
-            try {
-                const d = await api('runs/' + id);
-                setRunTasks((s) => ({ ...s, [id]: d }));
-            } catch (e) {
-                say(String(e.message ?? e));
-            }
-        }
-    };
-    const loadPatch = async (id) => {
-        if (patchDetails[id] || patchRequests.current.has(id)) return;
-        const request = new AbortController();
-        patchRequests.current.set(id, request);
-        try {
-            const detail = await api('patchsets/' + id, { signal: request.signal });
-            if (!request.signal.aborted) setPatchDetails((s) => ({ ...s, [id]: detail }));
-        } catch (error) {
-            if (!request.signal.aborted) say(String(error.message ?? error));
-        } finally {
-            if (patchRequests.current.get(id) === request) patchRequests.current.delete(id);
-        }
-    };
-    const togglePatch = (id) => {
-        const next = !expanded[id];
-        setExpanded((s) => ({ ...s, [id]: next }));
-        if (!next) {
-            patchRequests.current.get(id)?.abort();
-            patchRequests.current.delete(id);
-        } else loadPatch(id);
-    };
-    const openWorkItem = async (id) => {
-        workItemRequest.current?.abort();
-        for (const request of patchRequests.current.values()) request.abort();
-        patchRequests.current.clear();
-        const request = new AbortController();
-        workItemRequest.current = request;
-        try {
+    const openRun = useCallback(
+        async (id) => {
+            setView('runs');
+            setFocusRun(id);
+            setExpanded((prev) => ({ ...prev, [id]: true }));
+            await runCache.load(id);
+        },
+        [runCache.load],
+    );
+
+    const toggleRun = useCallback(
+        async (id) => {
+            const nextOpen = !expandedRef.current[id];
+            setExpanded((prev) => ({ ...prev, [id]: nextOpen }));
+            if (nextOpen) await runCache.load(id);
+        },
+        [runCache.load],
+    );
+
+    const reloadRun = useCallback(
+        (id) => runCache.load(id, { force: true, silent: true }),
+        [runCache.load],
+    );
+
+    const loadPatch = useCallback((id) => patchCache.load(id), [patchCache.load]);
+    const reloadPatch = useCallback(
+        (id) => patchCache.load(id, { force: true, silent: true }),
+        [patchCache.load],
+    );
+
+    const togglePatch = useCallback(
+        (id) => {
+            const nextOpen = !expandedRef.current[id];
+            setExpanded((prev) => ({ ...prev, [id]: nextOpen }));
+            if (!nextOpen) patchCache.abort(id);
+            else patchCache.load(id);
+        },
+        [patchCache.abort, patchCache.load],
+    );
+
+    const openWorkItem = useCallback(
+        async (id) => {
+            patchCache.abortAll();
             setSelectedWorkItem(id);
-            setIssueDetail(null);
             setSelectedTask(null);
-            setIssueSection('overview');
-            setIssueWorkflowChoice('');
-            const detail = await api('work-items/' + id, { signal: request.signal });
-            if (request.signal.aborted) return;
-            setIssueDetail(detail);
             setView('issues');
-        } catch (e) {
-            if (!request.signal.aborted)
-                say(
-                    (lang === 'zh' ? '无法加载工单：' : 'Unable to load issue: ') +
-                        String(e.message ?? e),
-                );
-        }
-    };
-    const openSession = async (row, back = null) => {
-        sessionRequest.current?.abort();
-        const request = new AbortController();
-        sessionRequest.current = request;
-        try {
-            const detail = await api(sessionPath(row), { signal: request.signal });
-            if (request.signal.aborted) return;
+            await issueLoader.load(`work-items/${id}`, {
+                reset: true,
+                errorPrefix: bi('无法加载工单：', 'Unable to load issue: '),
+            });
+        },
+        [patchCache.abortAll, issueLoader.load, bi],
+    );
+
+    const openSession = useCallback(
+        async (row, back = null) => {
+            const detail = await sessionLoader.load(sessionPath(row));
+            if (!detail) return;
             setSelectedSession(row);
-            setSessionDetail(detail);
             setSessionReturn(back);
             setView('sessions');
-        } catch (error) {
-            if (!request.signal.aborted) say(String(error.message ?? error));
-        }
-    };
-    const openTaskSession = (task) => {
-        setSelectedTask(task);
-        if (!task.session_id) {
-            say(t('noSession'));
-            return;
-        }
-        return openSession(
-            { id: task.session_id, source: 'laep', task_id: task.id, run_id: task.run_id },
-            view === 'issues' ? 'issues' : null,
-        );
-    };
+        },
+        [sessionLoader.load],
+    );
 
-    const reloadPatch = async (id) => {
-        try {
-            const d = await api('patchsets/' + id);
-            setPatchDetails((s) => ({ ...s, [id]: d }));
-        } catch {
-            /* 20s 轮询会再刷 */
-        }
-    };
+    const openTaskSession = useCallback(
+        (task) => {
+            setSelectedTask(task);
+            if (!task.session_id) {
+                say(t('noSession'));
+                return;
+            }
+            return openSession(
+                { id: task.session_id, source: 'laep', task_id: task.id, run_id: task.run_id },
+                view === 'issues' ? 'issues' : null,
+            );
+        },
+        [openSession, say, t, view],
+    );
 
-    const itemTitle = (id) => cc?.work_items?.find((w) => w.id === id)?.title ?? id;
-    const waitingRuns = cc?.counts?.waiting_human ?? 0;
+    const itemTitle = useCallback(
+        (id) =>
+            data.workItems?.find((w) => w.id === id)?.title ??
+            data.cc?.work_items?.find((w) => w.id === id)?.title ??
+            id,
+        [data.workItems, data.cc],
+    );
 
-    return {
-        act,
-        analytics,
-        auditRows,
-        automation,
-        busy,
-        cc,
-        creating,
-        data,
-        dshSchedules,
-        editingSchedule,
-        eventRows,
-        expanded,
-        failures,
-        gitlabConfig,
-        gitlabProjects,
-        gitlabTest,
-        health,
-        issueDetail,
-        issueKindFilter,
-        issuePage,
-        issuePriorityFilter,
-        issueQuery,
-        issueSection,
-        issueStatusFilter,
-        issueTagFilter,
-        issueWorkflowChoice,
-        itemTitle,
-        knowledgeEntries,
-        knowledgeQuery,
-        laepTemplate,
-        loadPatch,
-        mergeRequests,
-        narrow,
-        openSession,
-        openTaskSession,
-        openWorkItem,
-        panelRef,
-        patchDetails,
-        promptFiles,
-        refresh,
-        refreshing,
-        reloadPatch,
-        reloadWorktreeAudit,
-        roles,
-        runTasks,
-        runs,
-        say,
-        scheduleRuns,
-        schedules,
-        selectedRole,
-        selectedSession,
-        selectedTask,
-        selectedWorkItem,
-        sessionDetail,
-        sessionReturn,
-        sessions,
-        setAutomation,
-        setBusy,
-        setCreating,
-        setEditingSchedule,
-        setExpanded,
-        setGitlabProjects,
-        setGitlabTest,
-        setIssueDetail,
-        setIssueKindFilter,
-        setIssuePage,
-        setIssuePriorityFilter,
-        setIssueQuery,
-        setIssueSection,
-        setIssueStatusFilter,
-        setIssueTagFilter,
-        setIssueWorkflowChoice,
-        setKnowledgeQuery,
-        setMergeRequests,
-        setSelectedRole,
-        setSelectedSession,
-        setSelectedWorkItem,
-        setSessionDetail,
-        setSessionReturn,
-        setSettingsSection,
-        setView,
-        setWorkflowEditorOpen,
-        setWorkflowJson,
-        settingsSection,
-        toast,
-        togglePatch,
-        toggleRun,
-        view,
-        waitingQueue,
-        waitingRuns,
-        wfs,
-        workflowEditorOpen,
-        workflowJson,
-        worktreeAudit,
-    };
+    const value = useMemo(
+        () => ({
+            // 数据集
+            data,
+            cc: data.cc,
+            workItems: data.workItems ?? data.cc?.work_items ?? [],
+            health: data.health,
+            wfs: data.wfs ?? [],
+            roles: data.roles ?? [],
+            promptFiles: data.promptFiles ?? [],
+            laepTemplate: data.laepTemplate,
+            schedules: data.schedules ?? [],
+            gitlabConfig: data.gitlabConfig,
+            sessions: data.sessions ?? [],
+            dshSchedules: data.dshSchedules ?? { available: false, items: [] },
+            analytics: data.analytics,
+            runs: data.runs ?? [],
+            auditRows: data.auditRows ?? [],
+            eventRows: data.eventRows ?? [],
+            scheduleRuns: data.scheduleRuns ?? [],
+            knowledgeEntries: data.knowledgeEntries ?? [],
+            automation: data.automation ?? { auto_fix_enabled: false },
+            waitingQueue: data.waitingQueue ?? [],
+            waitingRuns: data.cc?.counts?.waiting_human ?? 0,
+            deliveries: data.deliveries ?? [],
+            // 跨页状态
+            panelRef,
+            narrow,
+            view,
+            setView,
+            selectedWorkItem,
+            setSelectedWorkItem,
+            issueDetail: issueLoader.value,
+            setIssueDetail: issueLoader.setValue,
+            selectedTask,
+            selectedSession,
+            setSelectedSession,
+            sessionDetail: sessionLoader.value,
+            setSessionDetail: sessionLoader.setValue,
+            sessionReturn,
+            setSessionReturn,
+            runTasks: runCache.items,
+            patchDetails: patchCache.items,
+            expanded,
+            setExpanded,
+            focusRun,
+            creating,
+            setCreating,
+            busy,
+            setBusy,
+            toast,
+            failures,
+            refreshing,
+            // 全局命令
+            refresh,
+            setAutomation,
+            say,
+            act,
+            openRun,
+            toggleRun,
+            reloadRun,
+            loadPatch,
+            reloadPatch,
+            togglePatch,
+            openWorkItem,
+            openSession,
+            openTaskSession,
+            itemTitle,
+        }),
+        [
+            data,
+            narrow,
+            view,
+            selectedWorkItem,
+            issueLoader.value,
+            issueLoader.setValue,
+            selectedTask,
+            selectedSession,
+            sessionLoader.value,
+            sessionLoader.setValue,
+            sessionReturn,
+            runCache.items,
+            patchCache.items,
+            expanded,
+            focusRun,
+            creating,
+            busy,
+            toast,
+            failures,
+            refreshing,
+            refresh,
+            setAutomation,
+            say,
+            act,
+            openRun,
+            toggleRun,
+            reloadRun,
+            loadPatch,
+            reloadPatch,
+            togglePatch,
+            openWorkItem,
+            openSession,
+            openTaskSession,
+            itemTitle,
+        ],
+    );
+
+    return React.createElement(WorkspaceContext.Provider, { value }, children);
 }
 
-const WorkspaceContext = createContext(null);
-export const WorkspaceProvider = WorkspaceContext.Provider;
 export const useWorkspace = () => useContext(WorkspaceContext);
-export { useWorkspaceState };
+export { WorkspaceProvider };

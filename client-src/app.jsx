@@ -1,5 +1,5 @@
 import React from 'react';
-import { WorkspaceProvider, useWorkspace, useWorkspaceState } from './workspace-state.js';
+import { WorkspaceProvider, useWorkspace } from './workspace-state.js';
 import { T, R } from './styles.js';
 import { LanguageProvider, useLanguage } from './language.jsx';
 import { Overview } from './overview.jsx';
@@ -13,31 +13,37 @@ import { Analytics } from './analytics.jsx';
 import { Knowledge } from './knowledge.jsx';
 import { Observability } from './observability.jsx';
 import { Workflows } from './workflows.jsx';
-import { Card, PrimButton } from './components.jsx';
-import { PatchCard } from './patch-review.jsx';
+import { PrimButton, LaepStyles, Skeleton } from './components.jsx';
+import { PatchReviewView } from './patch-review.jsx';
 import { Sessions } from './sessions.jsx';
 import { WorkspaceNav } from './navigation.jsx';
 import { HostProvider } from './host.jsx';
 import { DiffViewerProvider } from './diff-viewer.jsx';
+
+const STATIC_VIEWS = {
+    dash: Overview,
+    runs: Runs,
+    analytics: Analytics,
+    knowledge: Knowledge,
+    logs: Observability,
+    settings: Settings,
+    workflows: Workflows,
+    review: PatchReviewView,
+    schedules: Schedules,
+    sessions: Sessions,
+};
 
 export function App({ ctx }) {
     return (
         <HostProvider ctx={ctx}>
             <LanguageProvider>
                 <DiffViewerProvider>
-                    <Workspace />
+                    <WorkspaceProvider>
+                        <WorkspaceShell />
+                    </WorkspaceProvider>
                 </DiffViewerProvider>
             </LanguageProvider>
         </HostProvider>
-    );
-}
-
-function Workspace() {
-    const workspace = useWorkspaceState();
-    return (
-        <WorkspaceProvider value={workspace}>
-            <WorkspaceShell />
-        </WorkspaceProvider>
     );
 }
 
@@ -54,45 +60,30 @@ function WorkspaceShell() {
         busy,
         setCreating,
         narrow,
-        setView,
         toast,
     } = useWorkspace();
-    const { text, lang, t, setLanguage } = useLanguage();
-    let viewEl = null;
-    if (!cc && refreshing && !failures.length && !Object.keys(data).length)
-        viewEl = <div style={{ color: T.fg3, padding: 20 }}>{text('加载中…')}</div>;
-    else if (view === 'dash') viewEl = <Overview />;
-    else if (view === 'issues') viewEl = selectedWorkItem ? <IssueDetail /> : <IssueList />;
-    else if (view === 'runs') viewEl = <Runs />;
-    else if (view === 'analytics') viewEl = <Analytics />;
-    else if (view === 'knowledge') viewEl = <Knowledge />;
-    else if (view === 'logs') viewEl = <Observability />;
-    else if (view === 'settings') viewEl = <Settings />;
-    else if (view === 'workflows' || view === 'team') viewEl = <Workflows />;
-    else if (view === 'review')
-        viewEl = (
-            <div>
-                <Card
-                    title={
-                        'Patch Review Workbench' +
-                        (cc?.patchsets?.length ? `（${cc.patchsets.length}）` : '')
-                    }
-                >
-                    {cc?.patchsets?.length ? (
-                        cc.patchsets.map((patch) => <PatchCard key={patch.id} patch={patch} />)
-                    ) : (
-                        <div style={{ color: T.fg3, fontSize: 12, padding: '8px 0' }}>
-                            {text('暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。')}
-                        </div>
-                    )}
-                </Card>
-            </div>
-        );
-    else if (view === 'schedules') viewEl = <Schedules />;
-    else if (view === 'sessions') viewEl = <Sessions />;
+    const { bi, lang, t, setLanguage } = useLanguage();
+
+    const loadingInitial = !cc && refreshing && !failures.length && !Object.keys(data).length;
+    const ViewComponent = STATIC_VIEWS[view];
+    const viewEl = loadingInitial ? (
+        <div style={{ padding: '4px 0' }}>
+            <Skeleton rows={5} height={16} />
+        </div>
+    ) : view === 'issues' ? (
+        selectedWorkItem ? (
+            <IssueDetail key={selectedWorkItem} />
+        ) : (
+            <IssueList />
+        )
+    ) : ViewComponent ? (
+        <ViewComponent />
+    ) : null;
+
     return (
         <div
             ref={panelRef}
+            className="laep-panel"
             style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -100,13 +91,14 @@ function WorkspaceShell() {
                 color: T.fg,
             }}
         >
+            <LaepStyles />
             <header
                 style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
                     padding: '11px 16px',
-                    borderBottom: `1px solid ${T.borderSoft}`,
+                    borderBottom: `1px solid ${T.hairline}`,
                     flexWrap: 'wrap',
                 }}
             >
@@ -116,13 +108,13 @@ function WorkspaceShell() {
                     onClick={() => setLanguage(lang === 'zh' ? 'en' : 'zh')}
                     title="Language / 语言"
                 >
-                    {text(lang === 'zh' ? 'EN' : '中文')}
+                    {lang === 'zh' ? 'EN' : '中文'}
                 </PrimButton>
                 <PrimButton onClick={() => refresh()} busy={refreshing} disabled={busy != null}>
-                    {text('刷新')}
+                    {t('refresh')}
                 </PrimButton>
                 <PrimButton variant="primary" onClick={() => setCreating(true)}>
-                    {text('新建工单')}
+                    {t('newWorkItem')}
                 </PrimButton>
             </header>
             <div
@@ -134,7 +126,7 @@ function WorkspaceShell() {
                     gridTemplateRows: narrow ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)',
                 }}
             >
-                <WorkspaceNav view={view} setView={setView} narrow={narrow} lang={lang} t={t} />
+                <WorkspaceNav />
                 <main
                     style={{
                         minWidth: 0,
@@ -145,26 +137,19 @@ function WorkspaceShell() {
                 >
                     <div style={{ maxWidth: 1260, marginInline: 'auto' }}>
                         <h1 style={{ fontSize: 23, lineHeight: 1.25, margin: '0 0 14px' }}>
-                            {t(
-                                view === 'issues' && selectedWorkItem
-                                    ? 'detail'
-                                    : view === 'team'
-                                      ? 'workflows'
-                                      : view,
-                            )}
+                            {t(view === 'issues' && selectedWorkItem ? 'detail' : view)}
                         </h1>
                         {failures.length > 0 && (
                             <details style={{ color: T.err, marginBottom: 12, fontSize: 12 }}>
                                 <summary style={{ cursor: 'pointer' }}>
-                                    {text(
-                                        lang === 'zh'
-                                            ? `${failures.length} 项数据加载失败`
-                                            : `${failures.length} data requests failed`,
+                                    {bi(
+                                        `${failures.length} 项数据加载失败`,
+                                        `${failures.length} data requests failed`,
                                     )}
                                 </summary>
                                 <ul>
                                     {failures.map((failure) => (
-                                        <li key={failure}>{text(failure)}</li>
+                                        <li key={failure}>{failure}</li>
                                     ))}
                                 </ul>
                             </details>
@@ -185,7 +170,7 @@ function WorkspaceShell() {
                                     border: `1px solid ${T.border}`,
                                 }}
                             >
-                                {text(toast)}
+                                {toast}
                             </div>
                         )}
                     </div>

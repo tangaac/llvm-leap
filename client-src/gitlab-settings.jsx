@@ -1,26 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FS, T, PAD, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
-import { PrimButton, Pill, Card, Field, PrimInput, EmptyState } from './components.jsx';
+import { PrimButton, Pill, Card, Section, Field, PrimInput, EmptyState } from './components.jsx';
 import { useHost } from './host.jsx';
 
 function GitLabSettings() {
-    const {
-        gitlabConfig,
-        act,
-        narrow,
-        busy,
-        gitlabProjects = [],
-        setGitlabProjects,
-        mergeRequests = [],
-        setMergeRequests,
-        gitlabTest,
-        setGitlabTest,
-        say,
-    } = useWorkspace();
+    const { gitlabConfig, act, narrow, busy, say } = useWorkspace();
     const { api } = useHost();
-    const { text } = useLanguage();
+    const { bi } = useLanguage();
+    const [gitlabTest, setGitlabTest] = useState(null);
+    const [gitlabProjects, setGitlabProjects] = useState([]);
+    const [mergeRequests, setMergeRequests] = useState([]);
+
     const entries = gitlabConfig?.entries ?? {};
     const value = (key) => entries[key]?.value ?? '';
 
@@ -48,7 +40,7 @@ function GitLabSettings() {
             ]);
             setGitlabProjects(projects);
             setMergeRequests(requests);
-            say('GitLab 数据已刷新');
+            say(bi('GitLab 数据已刷新', 'GitLab data refreshed'));
         } catch (error) {
             say(error.message);
         }
@@ -59,15 +51,24 @@ function GitLabSettings() {
             style={{
                 display: 'grid',
                 gridTemplateColumns: narrow ? '1fr' : 'repeat(2, minmax(0, 1fr))',
-                gap: 12,
+                gap: 16,
             }}
         >
-            <Card title="GitLab 项目连接">
+            <Card title={bi('GitLab 项目连接', 'GitLab project connection')}>
                 <form onSubmit={save}>
-                    <Field label="GitLab URL" hint="内部 GitLab 站点地址">
+                    <Field
+                        label="GitLab URL"
+                        hint={bi('内部 GitLab 站点地址', 'Internal GitLab instance URL')}
+                    >
                         <PrimInput name="gitlabUrl" defaultValue={value('gitlabUrl')} required />
                     </Field>
-                    <Field label="Project Path" hint="用于读取项目和 Merge Request">
+                    <Field
+                        label="Project Path"
+                        hint={bi(
+                            '用于读取项目和 Merge Request',
+                            'Used to read projects and Merge Requests',
+                        )}
+                    >
                         <PrimInput
                             name="gitlabProject"
                             defaultValue={value('gitlabProject')}
@@ -81,7 +82,7 @@ function GitLabSettings() {
                         />
                     </Field>
                     {gitlabProjects.length > 0 && (
-                        <Field label="可访问项目">
+                        <Field label={bi('可访问项目', 'Accessible projects')}>
                             <select
                                 style={inputStyle}
                                 value={value('gitlabProject')}
@@ -97,7 +98,7 @@ function GitLabSettings() {
                             >
                                 {gitlabProjects.map((project) => (
                                     <option key={project.id} value={project.path_with_namespace}>
-                                        {text(project.path_with_namespace)}
+                                        {project.path_with_namespace}
                                     </option>
                                 ))}
                             </select>
@@ -105,7 +106,7 @@ function GitLabSettings() {
                     )}
                     <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                         <PrimButton variant="primary" type="submit" disabled={busy != null}>
-                            {text('保存连接配置')}
+                            {bi('保存连接配置', 'Save connection settings')}
                         </PrimButton>
                         <PrimButton
                             disabled={busy != null}
@@ -115,11 +116,13 @@ function GitLabSettings() {
                                         body: {},
                                     });
                                     setGitlabTest(result);
-                                    return { summary: '连接测试完成' };
+                                    return {
+                                        summary: bi('连接测试完成', 'Connection test completed'),
+                                    };
                                 })
                             }
                         >
-                            {text('测试连接')}
+                            {bi('测试连接', 'Test connection')}
                         </PrimButton>
                     </div>
                 </form>
@@ -127,7 +130,8 @@ function GitLabSettings() {
 
             <Card title="GitLab Personal Access Token">
                 <div style={{ fontSize: FS.hint, color: T.fg3, marginBottom: 8 }}>
-                    {text('当前 Token：' + (gitlabConfig?.token?.masked ?? '未配置'))}
+                    {bi('当前 Token：', 'Current token: ') +
+                        (gitlabConfig?.token?.masked ?? bi('未配置', 'Not configured'))}
                 </div>
                 <form
                     onSubmit={async (event) => {
@@ -143,29 +147,33 @@ function GitLabSettings() {
                     }}
                 >
                     <Field
-                        label="更新 Personal Access Token"
-                        hint="需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。"
+                        label={bi('更新 Personal Access Token', 'Update Personal Access Token')}
+                        hint={bi(
+                            '需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。',
+                            'Token needs project and Merge Request read access. It is saved to ~/.laep-gitlab-token (0600) and only shown masked.',
+                        )}
                     >
                         <PrimInput name="token" type="password" required placeholder="glpat-…" />
                     </Field>
                     <PrimButton variant="primary" type="submit" disabled={busy != null}>
-                        {text('安全保存 Token')}
+                        {bi('安全保存 Token', 'Save token securely')}
                     </PrimButton>
                 </form>
                 {gitlabTest && (
                     <div style={{ marginTop: 10, fontSize: FS.meta }}>
                         <Pill s={gitlabTest.ok ? 'succeeded' : 'failed'} />{' '}
-                        {text(gitlabTest.project ?? 'GitLab 连接测试')}
+                        {gitlabTest.project ?? bi('GitLab 连接测试', 'GitLab connection test')}
                     </div>
                 )}
             </Card>
 
-            <Card
+            <Section
                 title="Merge Requests"
+                count={mergeRequests.length}
                 style={{ gridColumn: '1 / -1' }}
                 extra={
-                    <PrimButton disabled={busy != null} onClick={refreshGitLab}>
-                        {text('刷新 GitLab 数据')}
+                    <PrimButton variant="text" disabled={busy != null} onClick={refreshGitLab}>
+                        {bi('刷新 GitLab 数据', 'Refresh GitLab data')}
                     </PrimButton>
                 }
             >
@@ -174,9 +182,12 @@ function GitLabSettings() {
                         <div
                             key={request.id}
                             style={{
-                                borderTop: `1px solid ${T.borderSoft}`,
+                                borderTop: `1px solid ${T.hairline}`,
                                 padding: PAD.rowSub,
                                 fontSize: FS.meta,
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                gap: 10,
                             }}
                         >
                             <a
@@ -185,15 +196,17 @@ function GitLabSettings() {
                                 rel="noreferrer"
                                 style={{ color: T.link }}
                             >
-                                {text('!' + request.iid + ' ' + request.title)}
+                                {`!${request.iid} ${request.title}`}
                             </a>
-                            <span style={{ float: 'right' }}>{text(request.state)}</span>
+                            <span style={{ color: T.fg3 }}>{request.state}</span>
                         </div>
                     ))
                 ) : (
-                    <EmptyState>{text('没有已加载的 Merge Request。')}</EmptyState>
+                    <EmptyState>
+                        {bi('没有已加载的 Merge Request。', 'No Merge Requests loaded.')}
+                    </EmptyState>
                 )}
-            </Card>
+            </Section>
         </div>
     );
 }

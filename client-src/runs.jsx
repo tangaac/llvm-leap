@@ -1,167 +1,189 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { useHost } from './host.jsx';
-import { Card, Pill, PrimButton, EmptyState } from './components.jsx';
-import { T, PAD, FS, mono, R } from './styles.js';
+import {
+    Section,
+    Pill,
+    PrimButton,
+    EmptyState,
+    Timeline,
+    UsageMeter,
+    Evidence,
+} from './components.jsx';
+import { T, FS, mono, TYPO } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { TaskGraph } from './task-graph.jsx';
-import { Evidence } from './components.jsx';
+import { RunActionBar } from './checkpoint.jsx';
+import { elapsedOf, formatElapsed, sumTasksUsage } from './format.js';
 
 function Runs() {
-    const { runs, runTasks, itemTitle, toggleRun, expanded, act, scheduleRuns, openTaskSession } = useWorkspace();
-    const { text, relTime, fmtTime } = useLanguage();
-    const { api } = useHost();
-    const cards = runs.map((r) => {
+    const { runs, runTasks, itemTitle, toggleRun, expanded, openTaskSession, focusRun } =
+        useWorkspace();
+    const { bi, relTime, t } = useLanguage();
+
+    const listRef = useRef(null);
+    useEffect(() => {
+        if (!focusRun) return;
+        const row = listRef.current?.querySelector(`[data-run-id="${focusRun}"]`);
+        if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, [focusRun]);
+
+    const rows = runs.map((r) => {
         const detail = runTasks[r.id];
+        const tasks = detail?.tasks ?? r.tasks ?? [];
+        const done = tasks.filter((task) => ['succeeded', 'skipped'].includes(task.status)).length;
+        const elapsed = formatElapsed(elapsedOf(r));
         return (
-            <div key={r.id} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: PAD.row }}>
+            <div
+                key={r.id}
+                data-run-id={r.id}
+                style={{
+                    borderTop: `1px solid ${T.hairline}`,
+                    padding: '9px 0',
+                    scrollMarginTop: 12,
+                }}
+            >
                 <div
                     style={{
                         display: 'flex',
-                        gap: 8,
-                        alignItems: 'center',
+                        gap: 10,
+                        alignItems: 'baseline',
                         flexWrap: 'wrap',
                     }}
                 >
-                    <b style={{ fontSize: FS.title }}>
-                        {text(r.workflow_id + '@' + r.workflow_version)}
-                    </b>
-                    <Pill s={r.status} />
-                    <span style={{ ...mono, color: T.fg3 }}>{text(r.id)}</span>
-                    <span style={{ flex: 1 }} />
-                    <span style={{ fontSize: 11, color: T.fg3 }}>{relTime(r.created_at)}</span>
-                </div>
-                <div style={{ fontSize: 11, color: T.fg3, margin: '5px 0' }}>
-                    {text(
-                        itemTitle(r.work_item_id) +
-                            ' · ' +
-                            (r.tasks ?? []).length +
-                            ' tasks · ' +
-                            (r.dispatch_status ?? 'not dispatched'),
-                    )}
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <PrimButton onClick={() => toggleRun(r.id)}>
-                        {text(expanded[r.id] ? '收起任务' : '查看 DAG / Tasks')}
-                    </PrimButton>
-                    {!['succeeded', 'failed', 'cancelled'].includes(r.status) && (
-                        <PrimButton
-                            onClick={() =>
-                                act('pause:' + r.id, () =>
-                                    api('runs/' + r.id + '/pause', { body: {} }),
-                                )
-                            }
-                        >
-                            {text('暂停')}
-                        </PrimButton>
-                    )}
-                    {r.status === 'paused' && (
-                        <PrimButton
-                            onClick={() =>
-                                act('resume:' + r.id, () =>
-                                    api('runs/' + r.id + '/resume', { body: {} }),
-                                )
-                            }
-                        >
-                            {text('恢复')}
-                        </PrimButton>
-                    )}
-                    {['failed', 'cancelled', 'succeeded', 'waiting_human'].includes(r.status) && (
-                        <PrimButton
-                            variant="primary"
-                            onClick={() =>
-                                act('retry:' + r.id, () =>
-                                    api('runs/' + r.id + '/retry', { body: {} }),
-                                )
-                            }
-                        >
-                            {text('重新运行')}
-                        </PrimButton>
-                    )}
-                    {!['succeeded', 'failed', 'cancelled'].includes(r.status) && (
-                        <PrimButton
-                            onClick={() => {
-                                if (
-                                    confirm(
-                                        '确认取消该 Run？取消会阻止后续任务；已经启动的 DSH 子会话可能继续运行到当前调用结束，其迟到结果会被忽略。',
-                                    )
-                                )
-                                    act('cancel:' + r.id, () =>
-                                        api('runs/' + r.id + '/cancel', { body: {} }),
-                                    );
-                            }}
-                        >
-                            {text('取消')}
-                        </PrimButton>
-                    )}
-                </div>
-                {expanded[r.id] && detail && (
-                    <div
+                    <button
+                        type="button"
+                        onClick={() => toggleRun(r.id)}
+                        aria-expanded={!!expanded[r.id]}
+                        className="laep-focus"
                         style={{
-                            marginTop: 8,
-                            padding: 10,
-                            border: `1px solid ${T.borderSoft}`,
-                            borderRadius: R.inner,
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                            color: T.fg,
+                            font: 'inherit',
+                            textAlign: 'left',
+                            display: 'flex',
+                            gap: 8,
+                            alignItems: 'baseline',
+                            flexWrap: 'wrap',
                         }}
                     >
-                        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: T.fg3, marginBottom: 8 }}>
-                            <span>{text(detail.definition?.name ?? detail.workflow_id)}@v{detail.workflow_version}</span>
-                            <span>{detail.tasks?.length ?? 0} {lang === 'zh' ? '个任务' : 'tasks'}</span>
-                            <span>{detail.sessions?.length ?? 0} {lang === 'zh' ? '个会话记录' : 'sessions captured'}</span>
+                        <span aria-hidden={true} style={{ color: T.fg3, fontSize: 11, width: 10 }}>
+                            {expanded[r.id] ? '▾' : '▸'}
+                        </span>
+                        <span style={{ ...TYPO.body, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                            {itemTitle(r.work_item_id)}
+                        </span>
+                    </button>
+                    <Pill s={r.status} />
+                    <span style={{ ...mono, color: T.fg3, fontSize: 11 }}>
+                        {`${r.workflow_id}@${r.workflow_version}`}
+                    </span>
+                    <span style={{ flex: 1 }} />
+                    <span
+                        style={{
+                            ...TYPO.meta,
+                            color: T.fg3,
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                        }}
+                        title={t('stepProgress')}
+                    >
+                        {`${done}/${tasks.length}`}
+                    </span>
+                    {elapsed && (
+                        <span
+                            style={{ ...TYPO.meta, color: T.fg3, whiteSpace: 'nowrap' }}
+                            title={t('elapsed')}
+                        >
+                            {elapsed}
+                        </span>
+                    )}
+                    <span style={{ ...TYPO.meta, color: T.fg3, whiteSpace: 'nowrap' }}>
+                        {relTime(r.created_at)}
+                    </span>
+                </div>
+                <div
+                    style={{
+                        display: 'flex',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        marginTop: 6,
+                        alignItems: 'center',
+                    }}
+                >
+                    <PrimButton variant="text" onClick={() => toggleRun(r.id)}>
+                        {expanded[r.id]
+                            ? t('collapse')
+                            : bi('查看 DAG / Tasks', 'View DAG / tasks')}
+                    </PrimButton>
+                    <RunActionBar run={r} />
+                </div>
+                {expanded[r.id] && detail && (
+                    <div style={{ marginTop: 10 }}>
+                        <div
+                            style={{
+                                display: 'flex',
+                                gap: 12,
+                                flexWrap: 'wrap',
+                                fontSize: FS.meta,
+                                color: T.fg3,
+                                marginBottom: 8,
+                            }}
+                        >
+                            <span>
+                                {`${detail.definition?.name ?? detail.workflow_id}@v${detail.workflow_version}`}
+                            </span>
+                            <span>{`${detail.tasks?.length ?? 0} ${t('task')}`}</span>
+                            <span>{`${detail.sessions?.length ?? 0} ${t('sessionCount')}`}</span>
+                            <span style={{ flex: 1 }} />
+                            <span style={{ minWidth: 200 }}>
+                                <UsageMeter usage={sumTasksUsage(detail.tasks)} />
+                            </span>
                         </div>
                         <TaskGraph run={detail} openSession={openTaskSession} />
-                        <Evidence label={text('固定版本执行契约')} value={detail.execution_contract ?? detail.definition} />
+                        {detail.events?.length > 0 && (
+                            <div style={{ marginTop: 14 }}>
+                                <div
+                                    style={{
+                                        ...TYPO.sectionTitle,
+                                        marginBottom: 8,
+                                        paddingBottom: 6,
+                                        borderBottom: `1px solid ${T.border}`,
+                                    }}
+                                >
+                                    {t('timeline')}
+                                </div>
+                                <Timeline
+                                    events={detail.events}
+                                    tasks={detail.tasks ?? []}
+                                    limit={12}
+                                    empty={t('noHistory')}
+                                />
+                            </div>
+                        )}
+                        <Evidence
+                            label={bi('固定版本执行契约', 'Pinned execution contract')}
+                            value={detail.execution_contract ?? detail.definition}
+                        />
                     </div>
                 )}
             </div>
         );
     });
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Card
-                title={['Workflow Runs', runs.length ? ` (${runs.length})` : '']}
-                extra={
-                    <PrimButton
-                        onClick={() =>
-                            act('outbox:drain', () => api('outbox/drain', { body: { limit: 50 } }))
-                        }
-                    >
-                        {text('处理事件队列')}
-                    </PrimButton>
-                }
-            >
-                {cards.length ? cards : <EmptyState>{text('暂无 Workflow Run。')}</EmptyState>}
-            </Card>
-            <Card title="调度执行历史">
-                {scheduleRuns.length ? (
-                    scheduleRuns.slice(0, 30).map((x) => (
-                        <div
-                            key={x.id}
-                            style={{
-                                borderTop: `1px solid ${T.borderSoft}`,
-                                padding: PAD.rowSub,
-                                display: 'flex',
-                                gap: 8,
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                            }}
-                        >
-                            <b style={{ fontSize: FS.title }}>{text(x.schedule_id)}</b>
-                            <Pill s={x.status} />
-                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
-                                {fmtTime(x.started_at)}
-                            </span>
-                            <span style={{ flex: 1 }} />
-                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
-                                {text(x.error ?? x.result?.summary ?? '')}
-                            </span>
-                        </div>
-                    ))
+        <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <Section title={bi('运行列表', 'Runs')} count={runs.length}>
+                {rows.length ? (
+                    rows
                 ) : (
-                    <EmptyState>{text('暂无调度执行记录。')}</EmptyState>
+                    <EmptyState>{bi('暂无 Workflow Run。', 'No Workflow Runs.')}</EmptyState>
                 )}
-            </Card>
+            </Section>
         </div>
     );
 }
+
 export { Runs };

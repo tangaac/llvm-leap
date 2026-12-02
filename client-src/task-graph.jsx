@@ -1,53 +1,106 @@
-import React, { useState } from 'react';
-import { FS, T, NODE, R } from './styles.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { FS, T, NODE, R, STATUS_META } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { Pill, Evidence, PrimButton } from './components.jsx';
+import { Pill, Evidence, PrimButton, UsageMeter } from './components.jsx';
+import { attemptUsage, formatElapsed } from './format.js';
+
+// 统一 DAG 拓扑分层与正交路径计算（带环检测），供 TaskGraph 和 WorkflowGraph 共用。
+function layoutDag(nodes, { nodeWidth, nodeHeight, columnGap, rowGap, inset, hopOver = false }) {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const ranks = new Map();
+    const positions = new Map();
+    const rows = [];
+
+    function rank(node, visiting = new Set()) {
+        if (ranks.has(node.id)) return ranks.get(node.id);
+        if (visiting.has(node.id)) return 0;
+        const next = new Set(visiting).add(node.id);
+        const parents = (node.depends_on ?? []).map((id) => byId.get(id)).filter(Boolean);
+        const value = parents.length
+            ? Math.max(...parents.map((parent) => rank(parent, next))) + 1
+            : 0;
+        ranks.set(node.id, value);
+        return value;
+    }
+
+    for (const node of nodes) {
+        const column = rank(node);
+        const row = rows[column] ?? 0;
+        rows[column] = row + 1;
+        positions.set(node.id, {
+            x: inset + column * (nodeWidth + columnGap),
+            y: inset + row * (nodeHeight + rowGap),
+        });
+    }
+
+    const width = Math.max(1, rows.length) * (nodeWidth + columnGap) - columnGap + inset * 2;
+    const height = Math.max(1, ...rows) * (nodeHeight + rowGap) - rowGap + inset * 2;
+    const edges = [];
+    for (const node of nodes) {
+        for (const parentId of node.depends_on ?? []) {
+            const from = positions.get(parentId);
+            const to = positions.get(node.id);
+            if (!from || !to) continue;
+            const x = from.x + nodeWidth;
+            const y = from.y + nodeHeight / 2;
+            const endY = to.y + nodeHeight / 2;
+            const bend = x + columnGap / 2;
+            const span = rank(node) - rank(byId.get(parentId));
+            const line =
+                hopOver && span > 1
+                    ? `M${x} ${y} H${bend} V2 H${to.x - 8} V${endY} H${to.x}`
+                    : `M${x} ${y} H${bend} V${endY} H${to.x}`;
+            edges.push({
+                key: `${parentId}:${node.id}`,
+                fromId: parentId,
+                toId: node.id,
+                d: `${line} m-5 -4 l5 4 -5 4`,
+            });
+        }
+    }
+
+    return { byId, positions, edges, width, height };
+}
 
 function AttemptEvidence({ attempt, task, openSession, open }) {
-    const { text, evidenceLabel, duration, fmtTime } = useLanguage();
+    const { bi, duration, fmtTime } = useLanguage();
     const meta = { fontSize: FS.meta, color: T.fg3 };
     const evidence = attempt.output?.execution_evidence;
     const observed = evidence?.observed_model;
+    const usage = attemptUsage(attempt);
     return (
-        <details open={open} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: '9px 0' }}>
-            <summary style={{ cursor: 'pointer', color: T.fg }}>
-                <b style={{ fontSize: FS.title }}>
-                    {text(evidenceLabel('尝试', 'Attempt') + ' ' + attempt.number)}
-                </b>
+        <details open={open} style={{ borderTop: `1px solid ${T.hairline}`, padding: '9px 0' }}>
+            <summary style={{ cursor: 'pointer', color: T.fg, listStyle: 'none' }}>
+                <b style={{ fontSize: FS.title }}>{`${bi('尝试', 'Attempt')} ${attempt.number}`}</b>
                 <span style={{ margin: '0 7px' }}>
                     <Pill s={attempt.status} />
                 </span>
                 <span style={meta}>{duration(attempt.duration_ms)}</span>
                 {attempt.retry_scheduled && (
                     <span style={{ ...meta, marginLeft: 7 }}>
-                        {evidenceLabel('已安排重试', 'Retry scheduled')}
+                        {bi('已安排重试', 'Retry scheduled')}
                     </span>
                 )}
             </summary>
             <div style={{ ...meta, marginTop: 7 }}>
-                {text(
-                    [fmtTime(attempt.started_at), fmtTime(attempt.finished_at)]
-                        .filter(Boolean)
-                        .join(' → '),
-                )}
+                {[fmtTime(attempt.started_at), fmtTime(attempt.finished_at)]
+                    .filter(Boolean)
+                    .join(' → ')}
             </div>
-            <Evidence
-                label={evidenceLabel('输入摘要', 'Input summary')}
-                value={attempt.input_summary}
-            />
             {evidence && (
                 <div style={meta}>
-                    {evidenceLabel('实际模型', 'Observed model')}{' '}
-                    {text(observed
+                    {bi('实际模型', 'Observed model')}{' '}
+                    {observed
                         ? [observed.provider, observed.model].filter(Boolean).join('/')
-                        : evidenceLabel('未采集', 'Unavailable'))}
-                    {' · '}{text(evidence.preset)}
+                        : bi('未采集', 'Unavailable')}
+                    {evidence.preset ? ` · ${evidence.preset}` : ''}
                 </div>
             )}
-            <Evidence
-                label={evidenceLabel('执行结论', 'Outcome')}
-                value={attempt.output ?? attempt.error}
-            />
+            <div style={{ marginTop: 7 }}>
+                <UsageMeter usage={usage} />
+            </div>
+            <Evidence label={bi('输入摘要', 'Input summary')} value={attempt.input_summary} />
+            <Evidence label={bi('执行结论', 'Outcome')} value={attempt.output ?? attempt.error} />
             {(attempt.error || attempt.output?.summary) && (
                 <p
                     style={{
@@ -57,7 +110,7 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                         overflowWrap: 'anywhere',
                     }}
                 >
-                    {text(attempt.error || attempt.output.summary)}
+                    {attempt.error || attempt.output.summary}
                 </p>
             )}
             {attempt.session_id && (
@@ -71,7 +124,7 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                             })
                         }
                     >
-                        {evidenceLabel('查看提示词与会话', 'Open prompt and conversation')}
+                        {bi('查看提示词与会话', 'Open prompt and conversation')}
                     </PrimButton>
                 </div>
             )}
@@ -80,151 +133,211 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
 }
 
 function TaskGraph({ run, openSession, inspectedTask }) {
-    const { evidenceLabel, text } = useLanguage();
+    const { bi } = useLanguage();
     const tasks = run.tasks ?? [];
     const [selectedId, setSelectedId] = useState(inspectedTask?.id ?? null);
     const selected =
         tasks.find((task) => task.id === selectedId) ??
         tasks.find((task) => task.status === 'running' || task.status === 'waiting_human') ??
+        tasks.find((task) => task.status === 'failed') ??
         tasks.find((task) => task.attempts?.length) ??
         tasks[0];
-    if (!selected) return null;
-    const byId = new Map(tasks.map((task) => [task.id, task]));
-    const positions = new Map(),
-        ranks = new Map(),
-        rows = [];
-    function rank(task) {
-        if (!ranks.has(task.id)) {
-            const parents = (task.depends_on ?? []).map((id) => byId.get(id)).filter(Boolean);
-            ranks.set(task.id, parents.length ? Math.max(...parents.map(rank)) + 1 : 0);
+
+    const nodeWidth = 172;
+    const nodeHeight = 96;
+    const layout = selected
+        ? layoutDag(tasks, {
+              nodeWidth,
+              nodeHeight,
+              columnGap: 28,
+              rowGap: 14,
+              inset: 6,
+              hopOver: true,
+          })
+        : null;
+
+    const scroller = useRef(null);
+    const [overflowing, setOverflowing] = useState(false);
+    useEffect(() => {
+        const el = scroller.current;
+        if (!el) return undefined;
+        const measure = () => setOverflowing(el.scrollWidth > el.clientWidth + 2);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [layout?.width, tasks.length]);
+
+    useEffect(() => {
+        const el = scroller.current;
+        if (!el || !selected) return;
+        const node = el.querySelector('[data-selected="true"]');
+        if (node) node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, [selected?.id]);
+
+    if (!selected || !layout) return null;
+
+    // 关键链路：从当前焦点任务向上游回溯，标出已走过的依赖路径。
+    const chain = new Set([selected.id]);
+    let grew = true;
+    while (grew) {
+        grew = false;
+        for (const id of chain) {
+            for (const parent of layout.byId.get(id)?.depends_on ?? []) {
+                if (!chain.has(parent)) {
+                    chain.add(parent);
+                    grew = true;
+                }
+            }
         }
-        return ranks.get(task.id);
     }
-    const nodeWidth = 174,
-        nodeHeight = 87,
-        columnGap = 30,
-        rowGap = 12,
-        inset = 5;
-    for (const task of tasks) {
-        const column = rank(task),
-            row = rows[column] ?? 0;
-        rows[column] = row + 1;
-        positions.set(task.id, {
-            x: inset + column * (nodeWidth + columnGap),
-            y: inset + row * (nodeHeight + rowGap),
-        });
-    }
-    const width = rows.length * (nodeWidth + columnGap) - columnGap + inset * 2;
-    const height = Math.max(...rows) * (nodeHeight + rowGap) - rowGap + inset * 2;
-    const edges = tasks.flatMap((task) =>
-        (task.depends_on ?? []).flatMap((id) => {
-            const from = positions.get(id);
-            if (!from) return [];
-            const to = positions.get(task.id);
-            const x = from.x + nodeWidth,
-                y = from.y + nodeHeight / 2,
-                endY = to.y + nodeHeight / 2;
-            const bend = x + columnGap / 2;
-            const active = task.id === selected.id || id === selected.id;
-            const line =
-                rank(task) - rank(byId.get(id)) > 1
-                    ? `M${x} ${y} H${bend} V2 H${to.x - 8} V${endY} H${to.x}`
-                    : `M${x} ${y} H${bend} V${endY} H${to.x}`;
-            return [
-                <path
-                    key={task.id + ':' + id}
-                    d={line + ' m-5 -4 l5 4 -5 4'}
-                    fill="none"
-                    stroke={active ? T.accent : T.fg3}
-                    strokeWidth={active ? 1.8 : 1.15}
-                />,
-            ];
-        }),
-    );
+
     const attempts = selected.attempts ?? [];
+    const selectedTone = STATUS_META[selected.status]?.color ?? T.fg3;
+
     return (
         <div style={{ minWidth: 0 }}>
-            <div
-                tabIndex={0}
-                aria-label={evidenceLabel(
-                    '任务依赖图，可横向滚动',
-                    'Task dependency graph, scroll horizontally',
-                )}
-                style={{ overflow: 'auto', padding: '4px 0' }}
-            >
-                <div style={{ position: 'relative', width, height }}>
-                    <svg
-                        width={width}
-                        height={height}
-                        aria-hidden={true}
-                        style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+            <div style={{ position: 'relative' }}>
+                <div
+                    ref={scroller}
+                    tabIndex={0}
+                    aria-label={bi(
+                        '任务依赖图，可横向滚动',
+                        'Task dependency graph, scroll horizontally',
+                    )}
+                    style={{ overflow: 'auto', padding: '4px 0' }}
+                >
+                    <div
+                        style={{ position: 'relative', width: layout.width, height: layout.height }}
                     >
-                        {text(edges)}
-                    </svg>
-                    {tasks.map((task) => {
-                        const { x, y } = positions.get(task.id),
-                            active = task.id === selected.id;
-                        return (
-                            <button
-                                key={task.id}
-                                type="button"
-                                title={task.title}
-                                aria-pressed={active}
-                                onClick={() => setSelectedId(task.id)}
-                                style={{
-                                    ...NODE,
-                                    position: 'absolute',
-                                    left: x,
-                                    top: y,
-                                    width: nodeWidth,
-                                    height: nodeHeight,
-                                    boxSizing: 'border-box',
-                                    overflow: 'hidden',
-                                    textAlign: 'left',
-                                    cursor: 'pointer',
-                                    color: T.fg,
-                                    background: active ? T.layer2 : T.layer1,
-                                    borderColor: active ? T.accent : T.borderSoft,
-                                }}
-                            >
-                                <b
+                        <svg
+                            width={layout.width}
+                            height={layout.height}
+                            aria-hidden={true}
+                            style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+                        >
+                            {layout.edges.map((edge) => {
+                                const onChain = chain.has(edge.toId) && chain.has(edge.fromId);
+                                const active =
+                                    edge.toId === selected.id || edge.fromId === selected.id;
+                                return (
+                                    <path
+                                        key={edge.key}
+                                        d={edge.d}
+                                        fill="none"
+                                        stroke={active ? T.accent : onChain ? T.fg3 : T.border}
+                                        strokeWidth={active ? 1.8 : onChain ? 1.3 : 1}
+                                        opacity={active || onChain ? 1 : 0.7}
+                                    />
+                                );
+                            })}
+                        </svg>
+                        {tasks.map((task) => {
+                            const { x, y } = layout.positions.get(task.id);
+                            const active = task.id === selected.id;
+                            const tone = STATUS_META[task.status]?.color ?? T.fg3;
+                            const onChain = chain.has(task.id);
+                            const lastAttempt = (task.attempts ?? []).at(-1);
+                            return (
+                                <button
+                                    key={task.id}
+                                    type="button"
+                                    title={task.title}
+                                    aria-pressed={active}
+                                    data-selected={active ? 'true' : 'false'}
+                                    onClick={() => setSelectedId(task.id)}
                                     style={{
-                                        display: '-webkit-box',
-                                        WebkitLineClamp: 2,
-                                        WebkitBoxOrient: 'vertical',
-                                        fontSize: FS.title,
-                                        lineHeight: 1.2,
+                                        ...NODE,
+                                        position: 'absolute',
+                                        left: x,
+                                        top: y,
+                                        width: nodeWidth,
+                                        height: nodeHeight,
+                                        boxSizing: 'border-box',
                                         overflow: 'hidden',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        color: T.fg,
+                                        background: active ? T.layer2 : T.surfaceInset,
+                                        borderColor: active
+                                            ? T.accent
+                                            : onChain
+                                              ? T.borderStrong
+                                              : T.hairline,
+                                        borderLeft: `3px solid ${tone}`,
+                                        transition:
+                                            'background-color 150ms ease-out, border-color 150ms ease-out',
                                     }}
                                 >
-                                    {text(task.title)}
-                                </b>
-                                <div
-                                    style={{
-                                        fontSize: FS.hint,
-                                        color: T.fg3,
-                                        overflow: 'hidden',
-                                        margin: '3px 0',
-                                        whiteSpace: 'nowrap',
-                                        textOverflow: 'ellipsis',
-                                    }}
-                                >
-                                    {text(task.owner_role)}
-                                </div>
-                                <Pill s={task.status} />
-                            </button>
-                        );
-                    })}
+                                    <b
+                                        style={{
+                                            display: '-webkit-box',
+                                            WebkitLineClamp: 2,
+                                            WebkitBoxOrient: 'vertical',
+                                            fontSize: FS.title,
+                                            lineHeight: 1.25,
+                                            overflow: 'hidden',
+                                            color: T.fg,
+                                        }}
+                                    >
+                                        {task.title}
+                                    </b>
+                                    <div
+                                        style={{
+                                            fontSize: FS.hint,
+                                            color: T.fg3,
+                                            overflow: 'hidden',
+                                            margin: '3px 0 4px',
+                                            whiteSpace: 'nowrap',
+                                            textOverflow: 'ellipsis',
+                                        }}
+                                    >
+                                        {[
+                                            task.owner_role,
+                                            task.attempt_count ? `×${task.attempt_count}` : null,
+                                            formatElapsed(lastAttempt?.duration_ms),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </div>
+                                    <Pill s={task.status} />
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
+                {overflowing && (
+                    <div
+                        aria-hidden={true}
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            right: 0,
+                            bottom: 0,
+                            width: 40,
+                            pointerEvents: 'none',
+                            background:
+                                'linear-gradient(to right, transparent, var(--dsw-alias-bg-base, rgba(0,0,0,.04)))',
+                        }}
+                    />
+                )}
+            </div>
+            <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 2 }}>
+                {overflowing
+                    ? bi(
+                          '横向滚动查看完整依赖链，点击节点查看步骤详情',
+                          'Scroll horizontally for the full chain; select a node for details',
+                      )
+                    : bi('点击节点查看步骤详情', 'Select a node for details')}
             </div>
             <section
                 key={selected.id}
                 style={{
                     padding: '10px 12px',
-                    marginTop: 8,
-                    background: T.layer2,
-                    border: `1px solid ${T.borderSoft}`,
+                    marginTop: 10,
+                    background: T.surface,
                     borderRadius: R.inner,
+                    borderLeft: `3px solid ${selectedTone}`,
                 }}
             >
                 <div
@@ -236,19 +349,18 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                         paddingBottom: 7,
                     }}
                 >
-                    <b style={{ fontSize: FS.title }}>{text(selected.title)}</b>
+                    <b style={{ fontSize: FS.title }}>{selected.title}</b>
+                    <Pill s={selected.status} />
+                    <span style={{ flex: 1 }} />
                     <span style={{ fontSize: FS.meta, color: T.fg3 }}>
-                        {evidenceLabel('节点时间线', 'Task timeline')}
+                        {bi('节点时间线', 'Task timeline')}
                     </span>
                 </div>
                 {selected.depends_on?.length > 0 && (
                     <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 7 }}>
-                        {text(
-                            evidenceLabel('依赖 · ', 'Depends on · ') +
-                                selected.depends_on
-                                    .map((id) => byId.get(id)?.title ?? id)
-                                    .join(', '),
-                        )}
+                        {`${bi('依赖 · ', 'Depends on · ')}${selected.depends_on
+                            .map((id) => layout.byId.get(id)?.title ?? id)
+                            .join(', ')}`}
                     </div>
                 )}
                 {attempts.length ? (
@@ -268,14 +380,19 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                 ) : (
                     <div style={{ fontSize: FS.meta, color: T.fg3 }}>
                         {selected.attempt_count
-                            ? evidenceLabel(`已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`, `${selected.attempt_count} attempt(s) counted; structured details were not captured`)
-                            : evidenceLabel('暂无执行尝试', 'No execution attempts recorded')}
+                            ? bi(
+                                  `已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`,
+                                  `${selected.attempt_count} attempt(s) counted; structured details were not captured`,
+                              )
+                            : bi('暂无执行尝试', 'No execution attempts recorded')}
                     </div>
                 )}
                 {!attempts.length && selected.session_id && (
-                    <PrimButton onClick={() => openSession(selected)}>
-                        {evidenceLabel('查看提示词与会话', 'Open prompt and conversation')}
-                    </PrimButton>
+                    <div style={{ marginTop: 7 }}>
+                        <PrimButton onClick={() => openSession(selected)}>
+                            {bi('查看提示词与会话', 'Open prompt and conversation')}
+                        </PrimButton>
+                    </div>
                 )}
             </section>
         </div>
@@ -283,66 +400,82 @@ function TaskGraph({ run, openSession, inspectedTask }) {
 }
 
 function WorkflowGraph({ workflow }) {
-    const { evidenceLabel, text } = useLanguage();
+    const { bi } = useLanguage();
     const tasks = workflow.tasks ?? [];
     if (!tasks.length) return null;
-    const byId = new Map(tasks.map((task) => [task.id, task]));
-    const ranks = new Map();
-    const positions = new Map();
-    const rows = [];
-    function rank(task, visiting = new Set()) {
-        if (ranks.has(task.id)) return ranks.get(task.id);
-        if (visiting.has(task.id)) return 0;
-        const next = new Set(visiting).add(task.id);
-        const parents = (task.depends_on ?? []).map((id) => byId.get(id)).filter(Boolean);
-        const value = parents.length ? Math.max(...parents.map((parent) => rank(parent, next))) + 1 : 0;
-        ranks.set(task.id, value);
-        return value;
-    }
     const nodeWidth = 205;
     const nodeHeight = 112;
-    const columnGap = 42;
-    const rowGap = 12;
-    const inset = 5;
-    tasks.forEach((task) => {
-        const column = rank(task);
-        const row = rows[column] ?? 0;
-        rows[column] = row + 1;
-        positions.set(task.id, {
-            x: inset + column * (nodeWidth + columnGap),
-            y: inset + row * (nodeHeight + rowGap),
-        });
+    const layout = layoutDag(tasks, {
+        nodeWidth,
+        nodeHeight,
+        columnGap: 42,
+        rowGap: 12,
+        inset: 5,
     });
-    const width = rows.length * (nodeWidth + columnGap) - columnGap + inset * 2;
-    const height = Math.max(...rows) * (nodeHeight + rowGap) - rowGap + inset * 2;
-    const edges = tasks.flatMap((task) => (task.depends_on ?? []).flatMap((id) => {
-        const from = positions.get(id);
-        const to = positions.get(task.id);
-        if (!from || !to) return [];
-        const x = from.x + nodeWidth;
-        const y = from.y + nodeHeight / 2;
-        const targetY = to.y + nodeHeight / 2;
-        const bend = x + columnGap / 2;
-        return [<path key={`${id}:${task.id}`} d={`M${x} ${y} H${bend} V${targetY} H${to.x} m-5 -4 l5 4 -5 4`} fill="none" stroke={T.fg3} strokeWidth="1.25" />];
-    }));
     return (
-        <div style={{ overflow: 'auto', padding: '4px 0' }} tabIndex={0} aria-label={evidenceLabel('工作流依赖图，可横向滚动', 'Workflow dependency graph, scroll horizontally')}>
-            <div style={{ position: 'relative', width, height }}>
-                <svg width={width} height={height} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{text(edges)}</svg>
+        <div
+            style={{ overflow: 'auto', padding: '4px 0' }}
+            tabIndex={0}
+            aria-label={bi(
+                '工作流依赖图，可横向滚动',
+                'Workflow dependency graph, scroll horizontally',
+            )}
+        >
+            <div style={{ position: 'relative', width: layout.width, height: layout.height }}>
+                <svg
+                    width={layout.width}
+                    height={layout.height}
+                    aria-hidden="true"
+                    style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+                >
+                    {layout.edges.map((edge) => (
+                        <path
+                            key={edge.key}
+                            d={edge.d}
+                            fill="none"
+                            stroke={T.border}
+                            strokeWidth="1.25"
+                        />
+                    ))}
+                </svg>
                 {tasks.map((task) => {
-                    const { x, y } = positions.get(task.id);
-                    return <article key={task.id} style={{ ...NODE, position: 'absolute', left: x, top: y, width: nodeWidth, height: nodeHeight, overflow: 'hidden' }}>
-                        <b style={{ fontSize: FS.title }}>{text(task.title ?? task.id)}</b>
-                        <span style={{ fontSize: FS.meta, color: T.fg3 }}>{text(task.role ?? task.type ?? '')}</span>
-                        <span style={{ fontSize: FS.meta, color: T.fg3 }}>{text(task.tool_policy ?? '—')}</span>
-                        <span style={{ fontSize: FS.hint, color: T.fg3 }}>{text(evidenceLabel(`${task.acceptance?.length ?? 0} 项验收标准`, `${task.acceptance?.length ?? 0} acceptance criteria`))}</span>
-                    </article>;
+                    const { x, y } = layout.positions.get(task.id);
+                    return (
+                        <article
+                            key={task.id}
+                            style={{
+                                ...NODE,
+                                position: 'absolute',
+                                left: x,
+                                top: y,
+                                width: nodeWidth,
+                                height: nodeHeight,
+                                boxSizing: 'border-box',
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 3,
+                            }}
+                        >
+                            <b style={{ fontSize: FS.title }}>{task.title ?? task.id}</b>
+                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                                {task.role ?? task.type ?? ''}
+                            </span>
+                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                                {task.tool_policy ?? '—'}
+                            </span>
+                            <span style={{ fontSize: FS.hint, color: T.fg3 }}>
+                                {bi(
+                                    `${task.acceptance?.length ?? 0} 项验收标准`,
+                                    `${task.acceptance?.length ?? 0} acceptance criteria`,
+                                )}
+                            </span>
+                        </article>
+                    );
                 })}
             </div>
         </div>
     );
 }
 
-// 统计卡：总览与 analytics 共用（左侧竖条 + 大数值）；accent 同时染色竖条与数值
-
-export { AttemptEvidence, TaskGraph, WorkflowGraph };
+export { AttemptEvidence, TaskGraph, WorkflowGraph, attemptUsage };

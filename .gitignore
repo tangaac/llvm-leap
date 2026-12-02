@@ -5,3 +5,8 @@ skills-lock.json
 .laep/
 node_modules/
 *.tgz
+
+# 本地调试与工具产物
+.local-debug/
+.zcode/
+.DS_Store

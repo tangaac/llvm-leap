@@ -1,87 +1,125 @@
 import React from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { StatCard, Card } from './components.jsx';
-import { T, R, FS } from './styles.js';
+import { Section, Kpi, KpiStrip, Meter } from './components.jsx';
+import { T, TYPO } from './styles.js';
 import { useLanguage } from './language.jsx';
 
 function Analytics() {
     const { analytics, narrow } = useWorkspace();
-    const { text } = useLanguage();
+    const { t, statusLabel } = useLanguage();
     const a = analytics ?? {};
-    const metric = (label, value) => <StatCard label={label} value={value ?? '—'} />;
-    const bars = (title, obj) => (
-        <Card title={title}>
-            {Object.entries(obj ?? {}).map(([k, v]) => (
-                <div
-                    key={k}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '5px 0',
-                    }}
-                >
-                    <span style={{ width: 110, fontSize: 11, color: T.fg2 }}>{text(k)}</span>
-                    <div
-                        style={{
-                            height: 7,
-                            background: T.accent,
-                            borderRadius: R.chip,
-                            width:
-                                Math.max(
-                                    3,
-                                    Math.min(
-                                        100,
-                                        (Number(v) * 100) / Math.max(1, ...Object.values(obj)),
-                                    ),
-                                ) + '%',
-                        }}
-                    />
-                    <span style={{ fontSize: 11, color: T.fg3 }}>{text(v)}</span>
-                </div>
-            ))}
-        </Card>
-    );
-    return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: narrow ? 'repeat(2,1fr)' : 'repeat(4,1fr)',
-                    gap: 8,
-                }}
-            >
-                {text(metric('Work Items', a.work_items?.total))}
-                {text(metric('Workflow Runs', a.runs?.total))}
-                {text(
-                    metric(
-                        'Run Success Rate',
-                        a.runs?.success_rate == null ? '—' : a.runs.success_rate + '%',
-                    ),
+    const metrics = [
+        { label: t('workItems'), value: a.work_items?.total },
+        { label: t('workflowRuns'), value: a.runs?.total },
+        {
+            label: t('runSuccessRate'),
+            value: a.runs?.success_rate == null ? '—' : a.runs.success_rate + '%',
+        },
+        { label: t('patchSets'), value: a.patchsets?.total },
+    ];
+    const bars = (title, obj, labeler) => {
+        const entries = Object.entries(obj ?? {});
+        const max = Math.max(1, ...entries.map(([, v]) => Number(v) || 0));
+        return (
+            <Section title={title}>
+                {entries.length ? (
+                    entries.map(([k, v]) => (
+                        <div
+                            key={k}
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'minmax(0, 140px) minmax(0, 1fr) 56px',
+                                gap: 10,
+                                alignItems: 'center',
+                                padding: '5px 0',
+                                borderTop: `1px solid ${T.hairline}`,
+                            }}
+                        >
+                            <span style={{ ...TYPO.meta, color: T.fg2 }}>{labeler(k)}</span>
+                            <Meter value={Number(v) || 0} max={max} color={T.accent} />
+                            <span
+                                style={{
+                                    ...TYPO.meta,
+                                    color: T.fg3,
+                                    textAlign: 'right',
+                                    fontVariantNumeric: 'tabular-nums',
+                                }}
+                            >
+                                {v}
+                            </span>
+                        </div>
+                    ))
+                ) : (
+                    <div style={{ ...TYPO.meta, color: T.fg3 }}>{t('noData')}</div>
                 )}
-                {text(metric('PatchSets', a.patchsets?.total))}
-            </div>
+            </Section>
+        );
+    };
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <KpiStrip columns={narrow ? 2 : 4}>
+                {metrics.map((metric) => (
+                    <Kpi key={metric.label} label={metric.label} value={metric.value ?? '—'} />
+                ))}
+            </KpiStrip>
             <div
                 style={{
                     display: 'grid',
                     gridTemplateColumns: narrow ? '1fr' : '1fr 1fr',
-                    gap: 12,
+                    gap: 20,
                 }}
             >
-                {text(bars('Work Item Status', a.work_items?.by_status))}
-                {text(bars('Run Status', a.runs?.by_status))}
-                {text(bars('Task Status', a.tasks?.by_status))}
-                {text(
-                    bars('Quality Checks', {
-                        total: a.quality_checks?.total,
-                        pass_rate: a.quality_checks?.pass_rate ?? 0,
-                    }),
-                )}
+                {bars(t('workItemStatus'), a.work_items?.by_status, statusLabel)}
+                {bars(t('runStatus'), a.runs?.by_status, statusLabel)}
+                {bars(t('taskStatus'), a.tasks?.by_status, statusLabel)}
+                <Section title={t('qualityChecks')}>
+                    {a.quality_checks?.total == null ? (
+                        <div style={{ ...TYPO.meta, color: T.fg3 }}>{t('noData')}</div>
+                    ) : (
+                        <>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'baseline',
+                                    marginBottom: 6,
+                                }}
+                            >
+                                <span style={{ ...TYPO.meta, color: T.fg2 }}>{t('passRate')}</span>
+                                <span
+                                    style={{
+                                        ...TYPO.meta,
+                                        color: T.fg,
+                                        fontVariantNumeric: 'tabular-nums',
+                                    }}
+                                >
+                                    {a.quality_checks.pass_rate == null
+                                        ? '—'
+                                        : `${a.quality_checks.pass_rate}%`}
+                                </span>
+                            </div>
+                            <Meter
+                                value={Number(a.quality_checks.pass_rate) || 0}
+                                max={100}
+                                color={T.ok}
+                            />
+                            <div
+                                style={{
+                                    ...TYPO.meta,
+                                    color: T.fg3,
+                                    marginTop: 6,
+                                    fontVariantNumeric: 'tabular-nums',
+                                }}
+                            >
+                                {`${t('checkCount')} ${a.quality_checks.total}`}
+                            </div>
+                        </>
+                    )}
+                </Section>
             </div>
-            <div style={{ fontSize: FS.hint, color: T.fg3 }}>
-                {text('统计基于 LAEP 持久化数据。')}
-            </div>
+            <div style={{ ...TYPO.meta, color: T.fg3 }}>{t('analyticsNote')}</div>
         </div>
     );
 }
+
 export { Analytics };

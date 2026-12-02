@@ -377,8 +377,11 @@ export function dependencyGraph(tasks, t, { interactive = true } = {}) {
               const { x, y } = positions.get(task.id);
               const tag = interactive ? 'button' : 'div';
               const taskLink = interactive ? `data-task-link="${esc(task.id)}"` : '';
+              // 只有运行时任务才有状态；已发布的工作流定义没有运行状态，
+              // 挂"未知"徽标会被误读为执行异常，因此缺状态就不渲染徽标。
+              const statusBadge = task.status ? badge(task.status, t) : '';
               return `<${tag} ${taskLink} title="${esc(task.title)}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
-          <strong>${esc(task.title)}</strong>${badge(task.status, t)}</${tag}>`;
+          <strong>${esc(task.title)}</strong>${statusBadge}</${tag}>`;
           })
           .join('')}
     </div></div>`;

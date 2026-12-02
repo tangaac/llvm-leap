@@ -5,6 +5,7 @@ function useNarrow(panelRef) {
     const [narrow, setNarrow] = useState(true);
     useEffect(() => {
         const panel = panelRef.current;
+        if (!panel) return undefined;
         const measure = () => setNarrow(panel.clientWidth < 760);
         measure();
         const observer = new ResizeObserver(measure);
@@ -18,6 +19,7 @@ const sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
 
 const WORKSPACE_RESOURCES = {
     cc: 'command-center',
+    workItems: 'work-items?limit=500',
     health: 'health',
     wfs: 'workflows',
     roles: 'roles',
@@ -35,17 +37,16 @@ const WORKSPACE_RESOURCES = {
     knowledgeEntries: 'knowledge?status=all',
     automation: 'automation',
     waitingQueue: 'runs?status=waiting_human&limit=5',
+    deliveries: 'deliveries',
 };
 
-// Each page declares the data it owns. Polling only the active page keeps
-// unrelated integrations and long histories out of every refresh cycle.
+// 每页只声明自身需要的资源，避免轮询拉取无关历史和外部集成数据。
 const PAGE_RESOURCES = {
-    dash: ['cc', 'health', 'waitingQueue'],
-    issues: ['cc', 'sessions'],
+    dash: ['cc', 'health', 'waitingQueue', 'deliveries'],
+    issues: ['cc', 'workItems', 'sessions'],
     runs: ['cc', 'runs', 'sessions'],
     review: ['cc'],
-    workflows: ['wfs'],
-    team: ['wfs', 'roles', 'promptFiles', 'laepTemplate', 'sessions'],
+    workflows: ['wfs', 'roles', 'promptFiles', 'laepTemplate', 'sessions'],
     schedules: ['schedules', 'wfs', 'dshSchedules', 'scheduleRuns'],
     sessions: ['sessions'],
     knowledge: ['knowledgeEntries'],
@@ -60,6 +61,8 @@ function useWorkspaceData(view) {
     const [failures, setFailures] = useState([]);
     const [refreshing, setRefreshing] = useState(true);
     const request = useRef(null);
+    const viewRef = useRef(view);
+    viewRef.current = view;
 
     const refresh = useCallback(
         ({ afterWrite = false } = {}) => {
@@ -70,8 +73,12 @@ function useWorkspaceData(view) {
             setRefreshing(true);
 
             controller.promise = (async () => {
-                // The global creation form can be opened from any page.
-                const keys = new Set([...(PAGE_RESOURCES[view] ?? PAGE_RESOURCES.dash), 'wfs']);
+                // 全局「新建工单」弹窗在任意页面都可打开，因此始终保留工作流列表。
+                const activeView = viewRef.current;
+                const keys = new Set([
+                    ...(PAGE_RESOURCES[activeView] ?? PAGE_RESOURCES.dash),
+                    'wfs',
+                ]);
                 const resources = [...keys].map((key) => [key, WORKSPACE_RESOURCES[key]]);
                 const results = await Promise.allSettled(
                     resources.map(([, path]) => api(path, { signal: controller.signal })),
@@ -95,18 +102,19 @@ function useWorkspaceData(view) {
             })();
             return controller.promise;
         },
-        [api, view],
+        [api],
     );
 
+    // 挂载期维持单一 SSE 与 20s 轮询连接，切页不销毁重连。
     useEffect(() => {
-        refresh();
-        const timer = setInterval(refresh, 20000);
+        const onEvent = () => refresh();
+        const timer = setInterval(onEvent, 20000);
         let stream;
         try {
             stream = new EventSource(new URL('laep/api/events/stream', directoryBase()));
-            stream.addEventListener('domain', refresh);
+            stream.addEventListener('domain', onEvent);
         } catch {
-            /* Polling also works on hosts without event streaming. */
+            /* 不支持 EventSource 时仅依赖轮询。 */
         }
         return () => {
             clearInterval(timer);
@@ -116,9 +124,104 @@ function useWorkspaceData(view) {
         };
     }, [directoryBase, refresh]);
 
-    const setAutomation = (automation) => setData((previous) => ({ ...previous, automation }));
+    // 首次挂载及切换视图时拉取新页面的声明资源。
+    useEffect(() => {
+        refresh({ afterWrite: true });
+    }, [view, refresh]);
+
+    const setAutomation = useCallback(
+        (automation) => setData((previous) => ({ ...previous, automation })),
+        [],
+    );
 
     return { data, failures, refresh, refreshing, setAutomation };
 }
 
-export { useNarrow, sessionPath, useWorkspaceData };
+// 通用按键缓存的可取消详情加载器（runs / patchsets 复用）。
+function useAbortableCache(pathFor, onError) {
+    const { api } = useHost();
+    const [items, setItems] = useState({});
+    const itemsRef = useRef(items);
+    itemsRef.current = items;
+    const inflight = useRef(new Map());
+
+    const abort = useCallback((id) => {
+        inflight.current.get(id)?.abort();
+        inflight.current.delete(id);
+    }, []);
+
+    const abortAll = useCallback(() => {
+        for (const controller of inflight.current.values()) controller.abort();
+        inflight.current.clear();
+    }, []);
+
+    useEffect(() => abortAll, [abortAll]);
+
+    const load = useCallback(
+        async (id, { force = false, silent = false } = {}) => {
+            if (!id) return null;
+            if (!force && (itemsRef.current[id] || inflight.current.has(id))) {
+                return itemsRef.current[id] ?? null;
+            }
+            if (force) abort(id);
+            const controller = new AbortController();
+            inflight.current.set(id, controller);
+            try {
+                const detail = await api(pathFor(id), { signal: controller.signal });
+                if (controller.signal.aborted) return null;
+                setItems((prev) => ({ ...prev, [id]: detail }));
+                return detail;
+            } catch (error) {
+                if (!controller.signal.aborted && !silent && onError) onError(error);
+                return null;
+            } finally {
+                if (inflight.current.get(id) === controller) inflight.current.delete(id);
+            }
+        },
+        [api, pathFor, abort, onError],
+    );
+
+    return { items, load, abort, abortAll };
+}
+
+// 通用单实例可取消加载器（issueDetail / sessionDetail 复用）。
+function useAbortableValue(onError) {
+    const { api } = useHost();
+    const [value, setValue] = useState(null);
+    const active = useRef(null);
+
+    const abort = useCallback(() => {
+        active.current?.abort();
+        active.current = null;
+    }, []);
+
+    useEffect(() => abort, [abort]);
+
+    const load = useCallback(
+        async (path, { reset = false, errorPrefix } = {}) => {
+            abort();
+            const controller = new AbortController();
+            active.current = controller;
+            if (reset) setValue(null);
+            try {
+                const result = await api(path, { signal: controller.signal });
+                if (controller.signal.aborted) return null;
+                setValue(result);
+                return result;
+            } catch (error) {
+                if (!controller.signal.aborted && onError) {
+                    const msg = String(error.message ?? error);
+                    onError(errorPrefix ? errorPrefix + msg : msg);
+                }
+                return null;
+            } finally {
+                if (active.current === controller) active.current = null;
+            }
+        },
+        [api, abort, onError],
+    );
+
+    return { value, setValue, load, abort };
+}
+
+export { useNarrow, sessionPath, useWorkspaceData, useAbortableCache, useAbortableValue };

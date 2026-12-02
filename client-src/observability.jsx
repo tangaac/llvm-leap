@@ -1,144 +1,133 @@
 import React from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, PAD, R, FS } from './styles.js';
+import { T, TYPO, PAD } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { Pill, PrimButton, Card, EmptyState } from './components.jsx';
+import { Pill, PrimButton, Section, EmptyState, Timeline, AuditRow } from './components.jsx';
 import { useHost } from './host.jsx';
 import { WorktreeAudit } from './worktree-audit.jsx';
 
 function Observability() {
-    const { eventRows, auditRows, cc, act, narrow } = useWorkspace();
-    const { text, relTime, t, lang } = useLanguage();
+    const { eventRows, auditRows, cc, act, busy, narrow } = useWorkspace();
+    const { bi, t } = useLanguage();
     const { api } = useHost();
-    const events = eventRows.map((e) => (
-        <div key={e.id} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub }}>
-            <div style={{ display: 'flex', gap: 8 }}>
-                <b style={{ fontSize: 11 }}>{text(e.type)}</b>
-                <span style={{ flex: 1 }} />
-                <span style={{ fontSize: 10, color: T.fg3 }}>{relTime(e.occurred_at)}</span>
-            </div>
-            <div style={{ fontSize: 10, color: T.fg3 }}>{text(e.aggregate_id)}</div>
-            <div
-                style={{
-                    fontSize: 10,
-                    color: T.fg2,
-                    marginTop: 3,
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                }}
-            >
-                {text(JSON.stringify(e.payload ?? {}))}
-            </div>
-        </div>
-    ));
-    const audits = auditRows.map((e) => (
-        <div key={e.id} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub }}>
-            <b style={{ fontSize: 11 }}>{text(e.action)}</b>
-            <span style={{ fontSize: 10, color: T.fg3 }}>
-                {text(' · ' + e.actor + ' · ' + e.subject_type + ':' + e.subject_id)}
-            </span>
-            <div style={{ fontSize: 10, color: T.fg3 }}>{relTime(e.created_at)}</div>
-            <div
-                style={{
-                    fontSize: 10,
-                    color: T.fg2,
-                    marginTop: 3,
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                }}
-            >
-                {text(JSON.stringify(e.details ?? {}))}
-            </div>
-        </div>
-    ));
-    const outbox = (cc?.outbox ?? []).map((x) => (
-        <div key={x.id} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <b style={{ fontSize: 11 }}>{text(x.kind)}</b>
-                <Pill s={x.status} />
-                <span style={{ flex: 1 }} />
-                {x.status === 'dead' && (
-                    <PrimButton
-                        onClick={() =>
-                            act('outbox:retry:' + x.id, () =>
-                                api('outbox/' + x.id + '/retry', { body: {} }),
-                            )
-                        }
-                    >
-                        {text('重试')}
-                    </PrimButton>
-                )}
-            </div>
-            <div style={{ fontSize: 10, color: T.fg3 }}>{text(x.last_error ?? x.id)}</div>
-        </div>
-    ));
+
+    const outboxRows = cc?.outbox ?? [];
+    const explainers = [
+        [bi('Domain Events · 状态事实', 'Domain events · State facts'), t('eventsExplain')],
+        [bi('Audit · 操作责任', 'Audit · Accountability'), t('auditExplain')],
+        [bi('Outbox · 消息投递', 'Outbox · Message delivery'), t('outboxExplain')],
+    ];
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Card title="如何阅读可观测性数据">
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: narrow ? '1fr' : 'repeat(3,1fr)',
-                        gap: 10,
-                    }}
-                >
-                    {[
-                        ['Domain Events · 状态事实', t('eventsExplain')],
-                        ['Audit · 操作责任', t('auditExplain')],
-                        ['Outbox · 消息投递', t('outboxExplain')],
-                    ].map(([a, b]) => (
-                        <div
-                            style={{
-                                background: T.layer1,
-                                border: `1px solid ${T.borderSoft}`,
-                                borderRadius: R.inner,
-                                padding: 10,
-                            }}
-                        >
-                            <b style={{ fontSize: FS.meta }}>{text(a)}</b>
-                            <div
-                                style={{
-                                    fontSize: FS.meta,
-                                    color: T.fg2,
-                                    marginTop: 5,
-                                }}
-                            >
-                                {text(b)}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </Card>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: narrow ? '1fr' : '1fr 1fr',
-                    gap: 12,
+                    gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
+                    gap: 16,
                 }}
             >
-                <Card title={['Domain Events', eventRows.length ? ` (${eventRows.length})` : '']}>
-                    <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 8 }}>
-                        {text(
-                            t('logsExplain') +
-                                (lang === 'zh'
-                                    ? ' 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。'
-                                    : ' This is not process stdout/stderr; host-level logs remain in DSH/Node runtime logging.'),
-                        )}
+                {explainers.map(([heading, desc]) => (
+                    <div key={heading}>
+                        <div style={{ ...TYPO.label, color: T.fg3 }}>{heading}</div>
+                        <div style={{ ...TYPO.meta, color: T.fg2, marginTop: 4 }}>{desc}</div>
                     </div>
-                    {events.length ? events : <EmptyState>{text('暂无领域事件。')}</EmptyState>}
-                </Card>
-                <Card title={['Audit Log', auditRows.length ? ` (${auditRows.length})` : '']}>
-                    <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 8 }}>
-                        {t('auditExplain')}
-                    </div>
-                    {audits.length ? audits : <EmptyState>{text('暂无审计记录。')}</EmptyState>}
-                </Card>
-                <Card title={['Outbox', outbox.length ? ` (${outbox.length})` : '']}>
-                    {outbox.length ? outbox : <EmptyState>{text('Outbox 队列为空。')}</EmptyState>}
-                </Card>
-                <WorktreeAudit />
+                ))}
             </div>
+
+            <Section title={bi('领域事件', 'Domain Events')} count={eventRows.length}>
+                <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
+                    {t('logsExplain') +
+                        bi(
+                            ' 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。',
+                            ' This is not process stdout/stderr; host-level logs remain in DSH/Node runtime logging.',
+                        )}
+                </div>
+                <Timeline
+                    events={eventRows}
+                    empty={bi('暂无领域事件。', 'No domain events yet.')}
+                />
+            </Section>
+
+            <Section title={bi('审计日志', 'Audit Log')} count={auditRows.length}>
+                <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
+                    {t('auditExplain')}
+                </div>
+                {auditRows.length ? (
+                    auditRows.map((entry) => <AuditRow key={entry.id} entry={entry} />)
+                ) : (
+                    <EmptyState>{bi('暂无审计记录。', 'No audit records yet.')}</EmptyState>
+                )}
+            </Section>
+
+            <Section
+                title={bi('发件箱', 'Outbox')}
+                count={outboxRows.length}
+                extra={
+                    <PrimButton
+                        variant="text"
+                        busy={busy === 'outbox:drain'}
+                        disabled={busy != null}
+                        onClick={() =>
+                            act('outbox:drain', () => api('outbox/drain', { body: { limit: 100 } }))
+                        }
+                    >
+                        {bi('立即处理事件队列', 'Process event queue now')}
+                    </PrimButton>
+                }
+            >
+                <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 8 }}>
+                    {bi(
+                        `待处理：${cc?.counts?.pending_outbox ?? 0} · Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。`,
+                        `Pending: ${cc?.counts?.pending_outbox ?? 0} · Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.`,
+                    )}
+                </div>
+                {outboxRows.length ? (
+                    outboxRows.map((x) => (
+                        <div
+                            key={x.id}
+                            style={{
+                                borderTop: `1px solid ${T.hairline}`,
+                                padding: PAD.rowSub,
+                                display: 'flex',
+                                gap: 8,
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            <b style={{ ...TYPO.meta, fontWeight: 600 }}>{x.kind}</b>
+                            <Pill s={x.status} />
+                            <span
+                                style={{
+                                    ...TYPO.meta,
+                                    color: T.fg3,
+                                    overflowWrap: 'anywhere',
+                                }}
+                            >
+                                {x.last_error ?? x.id}
+                            </span>
+                            <span style={{ flex: 1 }} />
+                            {x.status === 'dead' && (
+                                <PrimButton
+                                    onClick={() =>
+                                        act('outbox:retry:' + x.id, () =>
+                                            api(`outbox/${x.id}/retry`, { body: {} }),
+                                        )
+                                    }
+                                >
+                                    {t('retry')}
+                                </PrimButton>
+                            )}
+                        </div>
+                    ))
+                ) : (
+                    <EmptyState>{bi('Outbox 队列为空。', 'Outbox queue is empty.')}</EmptyState>
+                )}
+            </Section>
+
+            <WorktreeAudit />
         </div>
     );
 }
+
 export { Observability };

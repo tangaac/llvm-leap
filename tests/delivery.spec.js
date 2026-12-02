@@ -323,6 +323,10 @@ test('scheduled dispatch with upstream_ref converges duplicate triggers onto one
 test('assertBaseReachable rejects a PatchSet base that is ahead of the internal target branch', async () => {
     const { assertBaseReachable } = await import('../platform/integrations/gitlab.js');
     const realFetch = globalThis.fetch;
+    // 远端请求已被 fetch 打桩；凭据检查仍会先执行，故注入测试凭据，
+    // 使该用例不依赖开发机是否配置了真实 GitLab token（AGENTS §6）。
+    const prevToken = process.env.GITLAB_TOKEN;
+    process.env.GITLAB_TOKEN = 'test-token';
     try {
         // 非法 sha 直接拒绝（不发任何请求）。
         let fetchCalls = 0;
@@ -354,6 +358,8 @@ test('assertBaseReachable rejects a PatchSet base that is ahead of the internal 
         assert.equal(ok.reachable, true);
     } finally {
         globalThis.fetch = realFetch;
+        if (prevToken === undefined) delete process.env.GITLAB_TOKEN;
+        else process.env.GITLAB_TOKEN = prevToken;
     }
 });
 

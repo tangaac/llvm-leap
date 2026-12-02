@@ -1,470 +1,208 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { STATUS_META, KIND_META, PRIORITY_META } from './styles.js';
+import { formatElapsed } from './format.js';
 
-const STATIC_EN = {
-    总览: 'Overview',
-    工程工单: 'Work items',
-    'LAEP API 正常响应': 'LAEP API responding',
-    'LAEP API 暂不可用': 'LAEP API unavailable',
-    工作流运行: 'Workflow runs',
-    执行中: 'Running',
-    等待人工: 'Needs review',
-    PatchSet: 'Patch sets',
-
-    新建工单: 'New work item',
-    刷新: 'Refresh',
-    '加载中…': 'Loading…',
-    '暂无运行。左侧「新建工单」创建并启动。':
-        'No runs yet. Create a work item to start a workflow.',
-    '还没有工单。': 'No work items yet.',
-    '暂无工作流运行。': 'No workflow runs yet.',
-    '暂无 PatchSet。': 'No PatchSets yet.',
-    详情: 'Details',
-    查看轨迹: 'View trace',
-    '复制 Session ID': 'Copy Session ID',
-    '复制父会话 ID': 'Copy parent session ID',
-    关闭详情: 'Close details',
-    '查看 Diff': 'View diff',
-    审查通过: 'Accept review',
-    要求修改: 'Request changes',
-    确认记录: 'Save decision',
-    '实际检查命令': 'Check command',
-    '实际检查结果': 'Check result',
-    '批准理由': 'Approval reason',
-    '审查结论': 'Review summary',
-    '审查发现': 'Findings',
-    '实际检查命令，例如 ninja check-llvm': 'Command actually run, for example ninja check-llvm',
-    '实际检查结果摘要': 'Summary of the observed result',
-    '要求修改的原因': 'Reason for requesting changes',
-    '每行填写一条审查发现标题，可留空': 'Enter one finding title per line, or leave empty',
-    '批准前需要先记录已接受的人工审查。': 'Record an accepted maintainer review before approval.',
-    '请填写结论或理由': 'Enter a conclusion or reason',
-    '请填写实际检查命令和结果摘要': 'Enter the command actually run and its result',
-    '人工检查结论备注': 'Maintainer checkpoint note',
-    '填写检查结论，否决时说明原因': 'Record the decision, or explain why it was rejected',
-    记录测试通过: 'Record passing test',
-    'Maintainer 批准': 'Maintainer approval',
-    标记已解决: 'Mark resolved',
-    完成人工检查点并继续流程: 'Complete checkpoint and continue',
-    检查点通过: 'Checkpoint passed',
-    以失败结束该检查点: 'Fail this checkpoint',
-    否决: 'Reject',
-    暂停: 'Pause',
-    恢复: 'Resume',
-    取消运行: 'Cancel run',
-    重新运行: 'Retry run',
-    '载入中…': 'Loading…',
-    复制为新版本: 'Fork as new version',
-    校验并发布: 'Validate and publish',
-    保存连接配置: 'Save connection settings',
-    测试连接: 'Test connection',
-    '安全保存 Token': 'Save token securely',
-    新建工程工单: 'New work item',
-    创建工单: 'Create work item',
-    取消: 'Cancel',
-    创建并启动: 'Create and start',
-    创建工单失败: 'Failed to create work item',
-    工单已创建: 'Work item created',
-    工单详情: 'Issue details',
-    返回工单列表: 'Back to issue list',
-    查看对话: 'Open conversation',
-    此步骤尚未关联会话: 'No session is linked to this step',
-    状态与事件历史: 'Status and event history',
-    执行流程图: 'Execution flow',
-    关联会话: 'Related sessions',
-    代码变更: 'Code changes',
-    系统提示词: 'System prompt',
-    工具权限: 'Tool permissions',
-    禁止操作: 'Forbidden actions',
-    'Domain Events': 'Domain events',
-    'Audit Log': 'Audit log',
-    处理事件队列: 'Drain event queue',
-    '暂无调度。': 'No schedules yet.',
-    '暂无匹配知识条目。': 'No matching knowledge entries.',
-    保存为待审核草稿: 'Save draft for review',
-    批准发布: 'Approve and publish',
-    归档: 'Archive',
-    '保存 Token': 'Save token',
-    立即处理事件队列: 'Process event queue now',
-    加载更多事件: 'Load more events',
-    '暂无历史事件。': 'No history events.',
-    '尚未捕获到 Agent Session。角色会话运行后，事件轨迹会自动归档到 Issue。':
-        'No Agent sessions captured yet. Traces are archived after a role session runs.',
-    '选择左侧会话查看脱敏后的执行轨迹。原始思考内容、工具参数和原始工具输出不会在此页面默认展示。':
-        'Select a session to inspect its redacted execution trace. Hidden reasoning, tool arguments and raw tool output are not shown by default.',
-    'DSH 会话导航信息已复制': 'DSH session navigation target copied',
-    '没有填写描述。': 'No description provided.',
-    无分支: 'No branch',
-    '质量门：': 'Quality gate:',
-    '✓ 已评审': '✓ Reviewed',
-    '— 未评审': '— Not reviewed',
-    '✓ 测试通过': '✓ Tests passed',
-    '— 无通过的检查': '— No passing checks',
-    '✓ 已批准': '✓ Approved',
-    '— 未批准': '— Not approved',
-    '✓ 无阻塞 finding': '✓ No blocking findings',
-    载入并创建下一版本: 'Fork next version',
-    载入示例: 'Load example',
-    '知识条目已保存为草稿：': 'Knowledge saved as draft:',
-    刚刚: 'just now',
-    待执行: 'Pending',
-    就绪: 'Ready',
-    完成: 'Done',
-    失败: 'Failed',
-    已取消: 'Cancelled',
-    跳过: 'Skipped',
-    已暂停: 'Paused',
-    不可执行: 'Not runnable',
-    新建: 'New',
-    已受理: 'Accepted',
-    进行中: 'Active',
-    阻塞: 'Blocked',
-    已提交: 'Submitted',
-    拒绝: 'Rejected',
-    通过: 'Passed',
-    已批准: 'Approved',
-    未解决: 'Open',
-    已解决: 'Resolved',
-    不修: "Won't fix",
-    误报: 'False positive',
-    接受风险: 'Accepted risk',
-    功能: 'Feature',
-    评审: 'Review',
-    性能: 'Performance',
-    调研: 'Research',
-    'CI 故障': 'CI failure',
-    文档: 'Documentation',
-    技术债: 'Technical debt',
-    '失败：': 'Failed: ',
-    '无法加载工单：': 'Unable to load issue: ',
-    '已记录 Session ID，但尚未归档可展示的会话。':
-        'Session ID is recorded, but no replayable transcript is archived.',
-    '人工结论备注（可留空）：': 'Human decision note (optional):',
-    人工否决: 'Rejected by maintainer',
-    '就绪任务请在 DSH 会话中调用 ': 'Ready tasks must be executed from a DSH session using ',
-    '（run_id：': ' (run_id: ',
-    '）': ')',
-    '该运行有 ': 'This run has ',
-    ' 个人工检查点待处理。': ' pending human checkpoint(s).',
-    '⌂ 隔离工作区': '⌂ Isolated workspace',
-    '正在读取工单完整记录…': 'Loading issue history…',
-    '审阅 Diff': 'Review diff',
-    '依赖：': 'Depends on: ',
-    运行详情: 'Run details',
-    '该工单尚未启动工作流。': 'No workflow has been started for this issue.',
-    '暂无已关联的 Agent 会话。': 'No Agent sessions are linked yet.',
-
-    '暂无相关审计操作。': 'No related audit actions.',
-
-    '浏览器阻止了弹窗，请允许打开 Diff。': 'Popup blocked. Allow popups to open the diff viewer.',
-    'Diff 元信息': 'Diff metadata',
-    变更文件: 'Changed files',
-    '人工审查结论（通过）：': 'Human review summary (accepted):',
-    '要求修改的理由：': 'Reason for requesting changes:',
-    回归风险: 'Regression risk',
-    说明: 'Description',
-    '必须是 JSON 数组': 'Must be a JSON array',
-    'Findings 无效：': 'Invalid findings: ',
-    '测试命令 / 检查名称：': 'Test command / check name:',
-    '测试摘要：': 'Test summary:',
-    'lit 回归通过': 'lit regression tests passed',
-    '必须先有 accepted review': 'An accepted review is required first',
-    'Maintainer 批准（绑定当前 diff SHA）': 'Maintainer approval (bound to current diff SHA)',
-    '必须先有 accepted review 才能批准': 'An accepted review is required before approval',
-    'Maintainer 批准理由：': 'Maintainer approval reason:',
-    'Session ID 已复制': 'Session ID copied',
-    'Parent Session ID 已复制': 'Parent Session ID copied',
-    时间未知: 'Time unknown',
-    '可访问 GitLab Projects': 'Accessible GitLab projects',
-    连接测试完成: 'Connection test completed',
-    '当前 Token：': 'Current token: ',
-    未配置: 'Not configured',
-    '更新 Personal Access Token': 'Update Personal Access Token',
-    'GitLab 数据已刷新': 'GitLab data refreshed',
-    '刷新 GitLab 数据': 'Refresh GitLab data',
-    'GitLab 项目连接': 'GitLab project connection',
-    '用于读取项目和 Merge Request': 'Used to read projects and Merge Requests',
-    可访问项目: 'Accessible projects',
-    'Merge Requests': 'Merge Requests',
-    '没有已加载的 Merge Request。': 'No Merge Requests loaded.',
-    '需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。':
-        'Token needs project and Merge Request read access. It is saved to ~/.laep-gitlab-token (0600) and only shown masked.',
-    'GitLab 连接测试': 'GitLab connection test',
-    '服务端执行 · 浏览器关闭不影响调度':
-        'Server-side execution · schedules continue when the browser closes',
-    编辑: 'Edit',
-    立即执行: 'Run now',
-    启用: 'Enable',
-    '删除该调度配置？不会删除 DSH 原生任务。':
-        'Delete this schedule? The native DSH task will not be deleted.',
-    '下次：': 'Next: ',
-    '上次：': 'Previous: ',
-    从未执行: 'Never run',
-    '结果：': 'Result: ',
-    '暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。':
-        'No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools.',
-    新建调度: 'Create schedule',
-    任务名称: 'Task name',
-    调度目标: 'Schedule target',
-    'LAEP Workflow（推荐）': 'LAEP Workflow (recommended)',
-    'DSH Schedule Task': 'DSH Schedule Task',
-    'DSH Task ID': 'DSH Task ID',
-    'DSH Schedule Task ID': 'DSH Schedule Task ID',
-    '选择会调用 laep_run_next_scheduled_task 的 DSH 任务':
-        'Choose a DSH task that calls laep_run_next_scheduled_task.',
-    自动生成工单标题: 'Generated work item title',
-    默认使用调度名称: 'Defaults to schedule name',
-    调度类型: 'Schedule type',
-    固定间隔: 'Interval',
-    'Cron 表达式': 'Cron expression',
-    间隔分钟: 'Interval (minutes)',
-    'Cron（分 时 日 月 周）': 'Cron (min hour day month weekday)',
-    时区: 'Timezone',
-    错过执行时间: 'Misfire policy',
-    恢复后补执行一次: 'Fire once after recovery',
-    跳过过期执行: 'Skip missed runs',
-    失败重试次数: 'Retry count',
-    '调度定义、租约和运行历史由 LAEP 持久化。Workflow 目标会创建 LAEP WorkItem / Run；Agent 执行仍必须通过 DSH Harness。':
-        'Schedule definitions, leases and run history are persisted by LAEP. Workflow targets create a WorkItem / Run; Agent execution still requires DSH Harness.',
-    保存调度修改: 'Save schedule changes',
-    创建调度: 'Create schedule',
-    取消编辑: 'Cancel editing',
-    收起任务: 'Collapse tasks',
-    '查看 DAG / Tasks': 'View DAG / tasks',
-    固定版本执行契约: 'Pinned execution contract',
-    '确认取消该 Run？取消会阻止后续任务；已经启动的 DSH 子会话可能继续运行到当前调用结束，其迟到结果会被忽略。':
-        'Cancel this Run? No further tasks will start. Already-running DSH subagents may finish their current call; late results will be ignored.',
-    '暂无 Workflow Run。': 'No Workflow Runs.',
-    调度执行历史: 'Schedule execution history',
-    '暂无调度执行记录。': 'No schedule execution records.',
-    '统计基于 LAEP 持久化数据。': 'Metrics use persisted LAEP data.',
-    重试: 'Retry',
-    如何阅读可观测性数据: 'How to read observability data',
-    'Domain Events · 状态事实': 'Domain events · State facts',
-    'Audit · 操作责任': 'Audit · Accountability',
-    'Outbox · 消息投递': 'Outbox · Message delivery',
-    ' 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。':
-        ' This page is not process stdout/stderr. Host-level logs remain in DSH/Node runtime logging.',
-    '发布版本化 Workflow': 'Publish versioned workflow',
-    '搜索知识条目…': 'Search knowledge entries…',
-    '归档该知识条目？': 'Archive this knowledge entry?',
-    提交知识条目: 'Submit knowledge entry',
-    标题: 'Title',
-    'LoongArch ABI / TableGen 规则': 'LoongArch ABI / TableGen rules',
-    分类: 'Category',
-    '标签（逗号分隔）': 'Tags (comma-separated)',
-    'Markdown 内容': 'Markdown content',
-    '背景、规则、示例、来源和注意事项': 'Background, rules, examples, sources and caveats',
-    '只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。':
-        'Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.',
-    留空禁用: 'Leave empty to disable',
-    关闭: 'Disable',
-    开启: 'Enable',
-    '允许定时任务创建并启动 AI 修复 Workflow':
-        'Allow schedules to create and start AI-fix workflows',
-    '待处理：': 'Pending: ',
-    'Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。':
-        'Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.',
-    '此开关只控制自动调度；人工启动的 Workflow 不受影响。':
-        'This switch only controls automatic schedules; manually started Workflows are unaffected.',
-    'Agent 通过 DSH Harness Tool Context 执行；HTTP API 不执行 Agent。GitHub 上游自动化只读。':
-        'Agents run through the DSH Harness tool context; HTTP APIs do not execute Agents. GitHub upstream is read-only for automation.',
-    '创建失败：': 'Creation failed: ',
-    '例如：LoongArch 某指令选择错误':
-        'Example: incorrect instruction selection for a LoongArch opcode',
-    '描述 / 验收标准': 'Description / acceptance criteria',
-    '问题背景、复现步骤、预期行为': 'Context, reproduction steps and expected behavior',
-    '隔离 workspace 路径（实施任务必填，不能是主 checkout；留空则实施转人工）':
-        'Isolated workspace path (required for implementation; never use the primary checkout; empty means manual handoff)',
-    工作流: 'Workflow',
-    创建后立即启动: 'Start immediately after creation',
-    '搜索 Issue / WorkItem…': 'Search issues / work items…',
-    '尚无 LAEP 工程工单。': 'No LAEP work items yet.',
-    '暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。':
-        'No PatchSets. The issue-fix workflow registers one after implementation completes.',
-    '工作流是怎么工作的？': 'How do workflows work?',
-    点击角色查看完整提示词: 'Select a role to inspect its prompt',
-    项工具权限: 'tool permissions',
-    无提示词文件: 'no prompt file',
-    角色定义: 'Role definition',
-    '角色目录定义职责与工具权限；它本身不是注入模型的完整提示词。实际执行模板见下方。':
-        'The role catalog defines responsibilities and tool permissions; it is not the full prompt injected into the model. See the runtime templates below.',
-    'LAEP Agent 实际提示词': 'LAEP Agent runtime prompts',
-    '以下是 gate / worker / checker 运行时加载的原始 Markdown 模板。{{变量}} 会在执行前填充；worker 和 checker 还包含 fix / revise 等模式。':
-        'Raw Markdown templates loaded by gate / worker / checker. {{variables}} are filled before execution; worker and checker also include fix / revise modes.',
-    有工单等待人工检查点: 'A work item is waiting at a human checkpoint',
-    'Language / 语言': 'Language',
-    中文: 'Chinese',
-    '＋ 新建工单': '＋ New work item',
-    '手动刷新（每 20s 自动刷新）': 'Manual refresh (auto-refresh every 20s)',
-    'API 加载失败：': 'API error: ',
-    'LAEP 平台': 'LAEP platform',
-    'LAEP 统一工单': 'LAEP work items',
-    操作审计: 'Administrative audit',
-    持久化调度: 'Persisted schedules',
-    'Agent 角色目录': 'Agent role catalog',
-    '暂无领域事件。': 'No domain events yet.',
-    '暂无审计记录。': 'No audit records yet.',
-    'Outbox 队列为空。': 'Outbox queue is empty.',
+// 审计动作中英文对照；未登记动作原样展示便于排查。
+const AUDIT_LABEL = {
+    'work_item.create': ['工单已创建', 'Work item created'],
+    'work_item.cancel': ['工单已取消', 'Work item cancelled'],
+    'work_item.workspace_provision': ['已准备工作区', 'Workspace provisioned'],
+    'workflow.start': ['运行已启动', 'Run started'],
+    'workflow.cancel': ['运行已取消', 'Run cancelled'],
+    'workflow.queued': ['运行已入队', 'Run queued'],
+    'workflow.running': ['运行已开始', 'Run running'],
+    'workflow.paused': ['运行已暂停', 'Run paused'],
+    'workflow.waiting_human': ['运行等待人工', 'Run awaiting review'],
+    'workflow.publish': ['工作流已发布', 'Workflow published'],
+    'workflow.run_requested': ['已请求运行', 'Run requested'],
+    'patchset.create': ['补丁集已创建', 'Patch set created'],
+    'delivery.request': ['已请求投递', 'Delivery requested'],
+    'delivery.record': ['已记录投递', 'Delivery recorded'],
+    'schedule.create': ['计划已创建', 'Schedule created'],
+    'schedule.update': ['计划已更新', 'Schedule updated'],
+    'schedule.delete': ['计划已删除', 'Schedule deleted'],
+    'knowledge.create': ['知识条目已创建', 'Knowledge entry created'],
+    'knowledge.update': ['知识条目已更新', 'Knowledge entry updated'],
+    'knowledge.approve': ['知识条目已通过', 'Knowledge entry approved'],
+    'knowledge.archive': ['知识条目已归档', 'Knowledge entry archived'],
+    'dsh-task.create': ['DSH 任务已创建', 'DSH task created'],
+    'worktree.reclaim': ['工作区已回收', 'Worktree reclaimed'],
+    'automation.settings.update': ['自动化设置已更新', 'Automation settings updated'],
+    'gitlab.config': ['GitLab 配置已更新', 'GitLab settings updated'],
+    'gitlab.token': ['GitLab Token 已更新', 'GitLab token updated'],
+    'mock.scenario.seed': ['模拟场景已初始化', 'Mock scenario seeded'],
+    'mock.knowledge.seed': ['模拟知识条目已初始化', 'Mock knowledge seeded'],
+    'mock.fixture_set.seed': ['模拟夹具集已初始化', 'Mock fixture set seeded'],
 };
 
+const EVENT_LABEL = {
+    WorkItemCreated: ['工单已创建', 'Work item created'],
+    WorkItemCancelled: ['工单已取消', 'Work item cancelled'],
+    WorkItemWorkspaceProvisioned: ['工作区已就绪', 'Workspace provisioned'],
+    WorkflowRunStarted: ['运行已启动', 'Run started'],
+    WorkflowRunCancelled: ['运行已取消', 'Run cancelled'],
+    WorkflowRunPaused: ['运行已暂停', 'Run paused'],
+    WorkflowRunQueued: ['运行已排队', 'Run queued'],
+    WorkflowRunReadyForExecution: ['运行待执行', 'Run ready for execution'],
+    TaskTransitioned: ['步骤状态变更', 'Step transitioned'],
+    TaskTransitionGroup: ['步骤进度', 'Step progress'],
+    TaskLeaseExpired: ['步骤租约过期', 'Step lease expired'],
+    PatchSetCreated: ['补丁已生成', 'Patch set created'],
+    ReviewSubmitted: ['审查已提交', 'Review submitted'],
+    FindingResolved: ['审查发现已处理', 'Finding resolved'],
+    QualityCheckRecorded: ['质量检查已记录', 'Quality check recorded'],
+    ApprovalRecorded: ['审批已记录', 'Approval recorded'],
+    GitlabDeliveryRequested: ['已请求 GitLab 投递', 'GitLab delivery requested'],
+    GitlabMrRecorded: ['Merge Request 已登记', 'Merge Request recorded'],
+    GitlabDeliveryReconciled: ['投递已对账', 'Delivery reconciled'],
+    OutboxDelivered: ['事件已投递', 'Event delivered'],
+    OutboxDeliveryDeferred: ['投递已延后', 'Delivery deferred'],
+    OutboxDeadLettered: ['投递已死信', 'Delivery dead-lettered'],
+    OutboxRetryRequested: ['已请求重试投递', 'Delivery retry requested'],
+    ScheduleCreated: ['调度已创建', 'Schedule created'],
+    ScheduleUpdated: ['调度已更新', 'Schedule updated'],
+    ScheduleDeleted: ['调度已删除', 'Schedule deleted'],
+    ScheduleMisfireSkipped: ['过期执行已跳过', 'Misfire skipped'],
+    ScheduleRunDelivered: ['调度已执行', 'Schedule run delivered'],
+    ScheduleRunFailed: ['调度执行失败', 'Schedule run failed'],
+    KnowledgeEntryCreated: ['知识条目已创建', 'Knowledge entry created'],
+    KnowledgeEntryUpdated: ['知识条目已更新', 'Knowledge entry updated'],
+    KnowledgeEntryApproved: ['知识条目已批准', 'Knowledge entry approved'],
+    KnowledgeEntryArchived: ['知识条目已归档', 'Knowledge entry archived'],
+    AutomationSettingsUpdated: ['自动化设置已更新', 'Automation settings updated'],
+    MockFixtureSetSeeded: ['模拟夹具集已初始化', 'Mock fixture set seeded'],
+};
+
+// 高频共享短词典（[zh, en]），支持 {param} 占位替换；长说明文案就近使用 bi(zh, en)。
 const I18N = {
-    zh: {
-        dash: '总览',
-        issues: '工单中心',
-        runs: '工作流运行',
-        review: '代码审查',
-        workflows: '自动化配置',
-        team: 'Agent 与提示词',
-        schedules: '定时任务',
-        gitlab: 'GitLab 审阅平台',
-        sessions: 'AI 会话',
-        knowledge: '知识库',
-        analytics: '分析',
-        logs: '可观测性',
-        settings: '设置',
-        back: '返回工单列表',
-        detail: '工单详情',
-        history: '状态与事件历史',
-        flow: '执行流程图',
-        conversations: '关联会话',
-        changes: '代码变更',
-        overview: '概览',
-        description: '问题描述',
-        created: '创建时间',
-        updated: '最近更新',
-        owner: '负责人',
-        role: '角色',
-        prompt: '系统提示词',
-        tools: '工具权限',
-        forbidden: '禁止操作',
-        noPrompt: '该角色尚未配置独立提示词文件。',
-        openSession: '查看对话',
-        noSession: '此步骤尚未关联会话',
-        output: '任务输出',
-        input: '任务输入',
-        event: '事件',
-        audit: '审计记录',
-        logsExplain: '系统内部运行与状态变化的事实记录，用于定位故障和还原执行顺序。',
-        auditExplain: '用户或系统执行的管理操作记录，用于回答谁在何时对哪个对象做了什么。',
-        eventsExplain: '领域事件驱动工作流和状态同步；它不是 Agent 对话。',
-        outboxExplain: '待投递的后台事件队列；失败事件可重试，dead 表示达到重试上限。',
-        sessionsExplain:
-            'Agent 的执行会话。这里展示捕获到的消息、工具调用和任务结果；未捕获原始消息的适配器会明确标注。',
-        promptExplain:
-            '这是 Agent 实际使用的角色提示词文件（代码仓库版本）。修改它需要提交代码并重新发布插件。',
-        status: '状态',
-        priority: '优先级',
-        kind: '类型',
-        run: '运行',
-        task: '步骤',
-        patch: '补丁',
-        files: '文件',
-        timeline: '时间线',
-        noHistory: '暂无历史事件。',
-        noChanges: '尚无代码变更。',
-        copyTarget: '复制 DSH 会话入口',
-        conversationUnavailable:
-            '当前 DSH 适配器未暴露完整原始消息流；下方展示任务状态、输入输出与事件。',
-        wtNoChanges: '工作树暂无未提交变更。',
-        wtOpenHint:
-            'Diff / 文件在 better-sidebar 侧栏打开；要求当前会话工作区位于本仓库检出（主检出或其任一 worktree）内。',
-        wtDiffBtn: 'Diff',
-        wtFileBtn: '文件',
-        wtSidebarDiff: '侧栏 Diff',
-        workspaceNote:
-            '变更产物以 PatchSet 快照为准（refs/laep/patchsets）；工作树在每次尝试后复位基线。',
-        wtAuditTitle: '工作树对账',
-        wtStatusReferenced: '引用中',
-        wtStatusOrphan: '孤儿',
-        wtStatusOrphanDirty: '脏孤儿（需人工）',
-        wtReclaimBtn: '回收',
-        wtReclaimed: '工作树已回收',
-        wtOrphanDirtyHint: '脏树永不自动回收；请人工检查后手动清理。',
-        wtAuditEmpty: '尚未对账；点击刷新拉取。',
-    },
-    en: {
-        dash: 'Overview',
-        issues: 'Issue Center',
-        runs: 'Workflow Runs',
-        review: 'Code Review',
-        workflows: 'Automation',
-        team: 'Agents & Prompts',
-        schedules: 'Schedules',
-        gitlab: 'GitLab Review Platform',
-        sessions: 'AI Sessions',
-        knowledge: 'Knowledge Base',
-        analytics: 'Analytics',
-        logs: 'Observability',
-        settings: 'Settings',
-        back: 'Back to issues',
-        detail: 'Issue details',
-        history: 'Status & event history',
-        flow: 'Execution flow',
-        conversations: 'Related sessions',
-        changes: 'Code changes',
-        overview: 'Overview',
-        description: 'Description',
-        created: 'Created',
-        updated: 'Updated',
-        owner: 'Owner',
-        role: 'Role',
-        prompt: 'System prompt',
-        tools: 'Tool permissions',
-        forbidden: 'Forbidden actions',
-        noPrompt: 'No dedicated prompt file is configured for this role.',
-        openSession: 'Open conversation',
-        noSession: 'No session is linked to this step yet',
-        output: 'Task output',
-        input: 'Task input',
-        event: 'Event',
-        audit: 'Audit record',
-        logsExplain:
-            'Operational facts about runtime behavior and state transitions. Use these records to diagnose failures and reconstruct execution order.',
-        auditExplain:
-            'Administrative actions performed by a person or system: who did what to which object, and when.',
-        eventsExplain:
-            'Domain events drive workflow state and synchronization. They are not Agent conversations.',
-        outboxExplain:
-            'Background delivery queue. Failed messages can be retried; dead means the retry limit was reached.',
-        sessionsExplain:
-            'Agent execution sessions. Captured messages, tool calls and task results appear here. Adapters without raw message capture are clearly identified.',
-        promptExplain:
-            'The role prompt file used by the Agent (versioned in source control). Changes require a code commit and plugin redeployment.',
-        status: 'Status',
-        priority: 'Priority',
-        kind: 'Type',
-        run: 'Run',
-        task: 'Step',
-        patch: 'Patch',
-        files: 'Files',
-        timeline: 'Timeline',
-        noHistory: 'No history events yet.',
-        noChanges: 'No code changes have been recorded.',
-        copyTarget: 'Copy DSH session entry',
-        conversationUnavailable:
-            'The current DSH adapter does not expose the full raw message stream. Task state, input/output and available events are shown below.',
-        wtNoChanges: 'No uncommitted changes in the worktree.',
-        wtOpenHint:
-            'Diff / File open in the better-sidebar sidebar; the active session workspace must be inside this repository checkout (main checkout or any of its worktrees).',
-        wtDiffBtn: 'Diff',
-        wtFileBtn: 'File',
-        wtSidebarDiff: 'Sidebar diff',
-        workspaceNote:
-            'Artifacts live in PatchSet snapshots (refs/laep/patchsets); the workspace resets to baseline after each attempt.',
-        wtAuditTitle: 'Worktree audit',
-        wtStatusReferenced: 'Referenced',
-        wtStatusOrphan: 'Orphan',
-        wtStatusOrphanDirty: 'Dirty orphan (needs human)',
-        wtReclaimBtn: 'Reclaim',
-        wtReclaimed: 'Worktree reclaimed',
-        wtOrphanDirtyHint: 'Dirty trees are never auto-reclaimed; inspect and clean up manually.',
-        wtAuditEmpty: 'No audit yet; click refresh to pull.',
-    },
+    dash: ['总览', 'Overview'],
+    issues: ['工单中心', 'Issue Center'],
+    runs: ['工作流运行', 'Workflow Runs'],
+    review: ['代码审查', 'Code Review'],
+    workflows: ['工作流与角色', 'Workflows & Agents'],
+    schedules: ['定时任务', 'Schedules'],
+    sessions: ['AI 会话', 'AI Sessions'],
+    knowledge: ['知识库', 'Knowledge Base'],
+    analytics: ['分析', 'Analytics'],
+    logs: ['可观测性', 'Observability'],
+    settings: ['设置', 'Settings'],
+    detail: ['工单详情', 'Issue details'],
+    back: ['返回工单列表', 'Back to issues'],
+    refresh: ['刷新', 'Refresh'],
+    newWorkItem: ['新建工单', 'New work item'],
+    cancel: ['取消', 'Cancel'],
+    delete: ['删除', 'Delete'],
+    retry: ['重试', 'Retry'],
+    pause: ['暂停', 'Pause'],
+    resume: ['恢复', 'Resume'],
+    cancelRun: ['取消运行', 'Cancel run'],
+    retryRun: ['重新运行', 'Retry run'],
+    collapse: ['收起', 'Collapse'],
+    overview: ['概览', 'Overview'],
+    changes: ['代码变更', 'Code changes'],
+    conversations: ['关联会话', 'Related sessions'],
+    history: ['状态与事件历史', 'Status & event history'],
+    flow: ['执行流程图', 'Execution flow'],
+    created: ['创建时间', 'Created'],
+    updated: ['最近更新', 'Updated'],
+    owner: ['负责人', 'Owner'],
+    tools: ['工具权限', 'Tool permissions'],
+    forbidden: ['禁止操作', 'Forbidden actions'],
+    openSession: ['查看对话', 'Open conversation'],
+    noSession: ['此步骤尚未关联会话', 'No session is linked to this step yet'],
+    status: ['状态', 'Status'],
+    priority: ['优先级', 'Priority'],
+    kind: ['类型', 'Type'],
+    task: ['步骤', 'Step'],
+    timeline: ['时间线', 'Timeline'],
+    noHistory: ['暂无历史事件。', 'No history events yet.'],
+    noChanges: ['尚无代码变更。', 'No code changes have been recorded.'],
+    copyTarget: ['复制 DSH 会话入口', 'Copy DSH session entry'],
+    conversationUnavailable: [
+        '当前 DSH 适配器未暴露完整原始消息流；下方展示任务状态、输入输出与事件。',
+        'The current DSH adapter does not expose the full raw message stream. Task state, input/output and available events are shown below.',
+    ],
+    logsExplain: [
+        '系统内部运行与状态变化的事实记录，用于定位故障和还原执行顺序。',
+        'Operational facts about runtime behavior and state transitions. Use these records to diagnose failures and reconstruct execution order.',
+    ],
+    auditExplain: [
+        '用户或系统执行的管理操作记录，用于回答谁在何时对哪个对象做了什么。',
+        'Administrative actions performed by a person or system: who did what to which object, and when.',
+    ],
+    eventsExplain: [
+        '领域事件驱动工作流和状态同步；它不是 Agent 对话。',
+        'Domain events drive workflow state and synchronization. They are not Agent conversations.',
+    ],
+    outboxExplain: [
+        '待投递的后台事件队列；失败事件可重试，dead 表示达到重试上限。',
+        'Background delivery queue. Failed messages can be retried; dead means the retry limit was reached.',
+    ],
+    wtOpenHint: [
+        'Diff / 文件在 better-sidebar 侧栏打开；要求当前会话工作区位于本仓库检出（主检出或其任一 worktree）内。',
+        'Diff / File open in the better-sidebar sidebar; the active session workspace must be inside this repository checkout (main checkout or any of its worktrees).',
+    ],
+    wtSidebarDiff: ['侧栏 Diff', 'Sidebar diff'],
+    workspaceNote: [
+        '变更产物以 PatchSet 快照为准（refs/laep/patchsets）；工作树在每次尝试后复位基线。',
+        'Artifacts live in PatchSet snapshots (refs/laep/patchsets); the workspace resets to baseline after each attempt.',
+    ],
+    wtAuditTitle: ['工作树对账', 'Worktree audit'],
+    wtStatusReferenced: ['引用中', 'Referenced'],
+    wtStatusOrphan: ['孤儿', 'Orphan'],
+    wtStatusOrphanDirty: ['脏孤儿（需人工）', 'Dirty orphan (needs human)'],
+    wtReclaimBtn: ['回收', 'Reclaim'],
+    wtReclaimed: ['工作树已回收', 'Worktree reclaimed'],
+    wtOrphanDirtyHint: [
+        '脏树永不自动回收；请人工检查后手动清理。',
+        'Dirty trees are never auto-reclaimed; inspect and clean up manually.',
+    ],
+    wtAuditEmpty: ['尚未对账；点击刷新拉取。', 'No audit yet; click refresh to pull.'],
+    recentActivity: ['最近活动', 'Recent activity'],
+    gitlabDelivery: ['GitLab 投递', 'GitLab deliveries'],
+    tokenUsage: ['Token 用量', 'Token usage'],
+    rawEvent: ['原始事件', 'Raw event'],
+    mergeRequest: ['合并请求', 'Merge Request'],
+    retryCount: ['重试次数', 'Retries'],
+    noDeliveries: ['暂无投递记录。', 'No delivery records yet.'],
+    noActivity: ['暂无活动。', 'No activity yet.'],
+    elapsed: ['总耗时', 'Elapsed'],
+    stepProgress: ['步骤完成度', 'Step progress'],
+    deliveryRetry: ['重试投递', 'Retry delivery'],
+    apiLiveness: [
+        '仅表示 API 存活，不代表各集成与执行器健康。',
+        'Reflects API liveness only; it does not claim every integration or worker is healthy.',
+    ],
+    workItems: ['工程工单', 'Work items'],
+    workflowRuns: ['工作流运行', 'Workflow runs'],
+    patchSets: ['PatchSet', 'Patch sets'],
+    pendingHuman: ['待人工', 'Needs review'],
+    running: ['执行中', 'Running'],
+    sessionCount: ['会话记录', 'Sessions captured'],
+    notRecorded: ['未记录', 'Not recorded'],
+    usageNotCaptured: ['未采集', 'Unavailable'],
+    runSuccessRate: ['运行成功率', 'Run success rate'],
+    workItemStatus: ['工单状态分布', 'Work item status'],
+    runStatus: ['运行状态分布', 'Run status'],
+    taskStatus: ['步骤状态分布', 'Task status'],
+    qualityChecks: ['质量检查', 'Quality checks'],
+    passRate: ['通过率', 'Pass rate'],
+    checkCount: ['检查总数', 'Checks'],
+    analyticsNote: [
+        '统计基于 LAEP 持久化数据。',
+        'Statistics are derived from LAEP persisted data.',
+    ],
+    noData: ['暂无数据。', 'No data yet.'],
+    confirmCancelRun: [
+        '确认取消该 Run？取消会阻止后续任务；已经启动的 DSH 子会话可能继续运行到当前调用结束，其迟到结果会被忽略。',
+        'Cancel this Run? No further tasks will start. Already-running DSH subagents may finish their current call; late results will be ignored.',
+    ],
 };
 
-// Group pages by operator intent: monitor, deliver, inspect, configure, and govern.
-// The sidebar grouping follows Backstage's configurable navigation groups; execution
-// detail remains a browse-then-inspect flow like Temporal Web UI. GitLab belongs
+function pick(pair, lang, fallback = '') {
+    if (!pair) return fallback;
+    return lang === 'en' ? (pair[1] ?? pair[0]) : pair[0];
+}
 
 function relTime(iso, lang) {
     if (!iso) return '';
@@ -474,48 +212,83 @@ function relTime(iso, lang) {
     if (m < 60) return lang === 'en' ? `${m} min ago` : `${m} 分钟前`;
     const hr = Math.round(m / 60);
     if (hr < 24) return lang === 'en' ? `${hr} hr ago` : `${hr} 小时前`;
-    return lang === 'en'
-        ? ((d) => `${d} day${d > 1 ? 's' : ''} ago`)(Math.round(hr / 24))
-        : `${Math.round(hr / 24)} 天前`;
+    const days = Math.round(hr / 24);
+    return lang === 'en' ? `${days} day${days > 1 ? 's' : ''} ago` : `${days} 天前`;
 }
 
-// 时间戳按当前语言渲染（浏览器默认 locale 会让 zh 界面出现 en-US 格式）
 function fmtTime(iso, lang) {
     return iso ? new Date(iso).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US') : '';
 }
 
 function statusLabel(value, lang) {
-    if (lang === 'zh') return value;
-    const labels = {
-        queued: 'Queued',
-        pending: 'Pending',
-        ready: 'Ready',
-        running: 'Running',
-        waiting_human: 'Needs review',
-        succeeded: 'Succeeded',
-        failed: 'Failed',
-        cancelled: 'Cancelled',
-        paused: 'Paused',
-        new: 'New',
-        accepted: 'Accepted',
-        active: 'Active',
-        blocked: 'Blocked',
-        done: 'Done',
-        skipped: 'Skipped',
-        submitted: 'Submitted',
-        changes_requested: 'Changes requested',
-        rejected: 'Rejected',
-        passed: 'Passed',
-        approved: 'Approved',
-        open: 'Open',
-        resolved: 'Resolved',
-        wont_fix: "Won't fix",
-        false_positive: 'False positive',
-        accepted_risk: 'Accepted risk',
-        gate_ready: 'Ready',
-        gate_blocked: 'Blocked',
-    };
-    return labels[value] ?? value;
+    if (!value) return '';
+    const meta = STATUS_META[value];
+    if (!meta) return value;
+    return lang === 'en' ? meta.en : meta.zh;
+}
+
+function eventSummary(event, tasks, lang) {
+    const payload = event?.payload ?? {};
+    const label = (value) => statusLabel(value, lang);
+    switch (event?.type) {
+        case 'TaskTransitionGroup': {
+            const task = (tasks ?? []).find((row) => row.id === event.aggregate_id);
+            const chain = (event.timeline_events ?? [])
+                .map(
+                    (row) =>
+                        `${label(row.payload?.from) || row.payload?.from || '—'} → ${
+                            label(row.payload?.to) || row.payload?.to || '—'
+                        }`,
+                )
+                .join(' → ');
+            return [task?.title ?? event.aggregate_id ?? '', chain].filter(Boolean).join(' · ');
+        }
+        case 'TaskTransitioned': {
+            const task = (tasks ?? []).find((row) => row.id === event.aggregate_id);
+            const name = task?.title ?? payload.task_id ?? event.aggregate_id ?? '';
+            const from = label(payload.from) || payload.from || '—';
+            const to = label(payload.to) || payload.to || '—';
+            return `${name} · ${from} → ${to}`;
+        }
+        case 'WorkflowRunStarted':
+        case 'WorkflowRunReadyForExecution':
+        case 'WorkflowRunQueued':
+        case 'WorkflowRunPaused':
+        case 'WorkflowRunCancelled':
+            return [
+                payload.workflow_id ?? event.aggregate_id,
+                payload.version ? `v${payload.version}` : null,
+            ]
+                .filter(Boolean)
+                .join(' · ');
+        case 'QualityCheckRecorded':
+            return [payload.check_type, label(payload.status) || payload.status]
+                .filter(Boolean)
+                .join(' · ');
+        case 'ApprovalRecorded':
+            return [payload.actor_role, label(payload.decision) || payload.decision]
+                .filter(Boolean)
+                .join(' · ');
+        case 'ReviewSubmitted':
+            return label(payload.status) || payload.status || '';
+        case 'FindingResolved':
+            return label(payload.resolution) || payload.resolution || '';
+        case 'GitlabMrRecorded':
+            return payload.mr_url ?? payload.url ?? payload.iid ?? '';
+        case 'ScheduleRunFailed':
+            return payload.error ?? payload.reason ?? '';
+        case 'TaskLeaseExpired':
+            return payload.lease_owner ?? payload.owner ?? '';
+        default:
+            return (
+                payload.summary ??
+                payload.reason ??
+                payload.title ??
+                payload.status ??
+                payload.action ??
+                ''
+            );
+    }
 }
 
 const LanguageContext = createContext(null);
@@ -529,34 +302,51 @@ export function LanguageProvider({ children }) {
         }
     });
 
-    function setLanguage(next) {
+    const setLanguage = useCallback((next) => {
         setLang(next);
         try {
             localStorage.setItem('laep-lang', next);
         } catch {}
-    }
+    }, []);
 
-    const locale = {
-        lang,
-        setLanguage,
-        t: (key) => I18N[lang]?.[key] ?? I18N.zh[key] ?? key,
-        text: (value) =>
-            typeof value === 'string' && lang === 'en' && Object.hasOwn(STATIC_EN, value)
-                ? STATIC_EN[value]
-                : value,
-        evidenceLabel: (zh, en) => (lang === 'zh' ? zh : en),
-        fmtTime: (iso) => fmtTime(iso, lang),
-        relTime: (iso) => relTime(iso, lang),
-        statusLabel: (value) => statusLabel(value, lang),
-        duration: (ms) =>
-            ms == null
-                ? lang === 'zh'
-                    ? '未采集'
-                    : 'Unavailable'
-                : ms < 1000
-                  ? `${ms} ms`
-                  : `${(ms / 1000).toFixed(1)} s`,
-    };
+    const locale = useMemo(() => {
+        const bi = (zh, en) => (lang === 'en' ? en : zh);
+        const t = (key, vars) => {
+            let out = pick(I18N[key], lang, key);
+            if (vars) {
+                for (const [k, v] of Object.entries(vars)) {
+                    out = out.replaceAll(`{${k}}`, String(v));
+                }
+            }
+            return out;
+        };
+        return {
+            lang,
+            setLanguage,
+            bi,
+            t,
+            fmtTime: (iso) => fmtTime(iso, lang),
+            relTime: (iso) => relTime(iso, lang),
+            statusLabel: (value) => statusLabel(value, lang),
+            kindLabel: (kind) => {
+                const meta = KIND_META[kind];
+                return meta ? (lang === 'en' ? meta.en : meta.zh) : (kind ?? '');
+            },
+            priorityLabel: (priority) => {
+                const meta = PRIORITY_META[priority] ?? PRIORITY_META.P2;
+                return lang === 'en' ? meta.en : meta.zh;
+            },
+            priorityDesc: (priority) => {
+                const meta = PRIORITY_META[priority] ?? PRIORITY_META.P2;
+                return lang === 'en' ? meta.enDesc : meta.zhDesc;
+            },
+            auditAction: (action) => pick(AUDIT_LABEL[action], lang, action ?? ''),
+            eventLabel: (type) => pick(EVENT_LABEL[type], lang, type ?? ''),
+            eventSummary: (event, tasks) => eventSummary(event, tasks, lang),
+            duration: (ms) => formatElapsed(ms) ?? bi('未采集', 'Unavailable'),
+        };
+    }, [lang, setLanguage]);
+
     return <LanguageContext.Provider value={locale}>{children}</LanguageContext.Provider>;
 }
 

@@ -1,21 +1,73 @@
 import React from 'react';
-import { T, PRIORITY_META, PAD, KIND_LABEL, PRIO_COLOR } from './styles.js';
-
+import { T, TYPO, PAD } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
-import { Pill } from './components.jsx';
+import { Pill, PriorityChip, TagChip } from './components.jsx';
 
-function WorkItemRow({ item: w }) {
-    const { lang, text, relTime } = useLanguage();
+// compact：仪表盘上的一行摘要。标题、优先级、状态同排一行，其余元信息压到第二行。
+function WorkItemRow({ item: w, compact = false }) {
+    const { bi, relTime, kindLabel } = useLanguage();
     const { openWorkItem } = useWorkspace();
-    const priority = PRIORITY_META[w.priority] ?? PRIORITY_META.P2;
-    const priorityName = lang === 'zh' ? priority[0] : priority[2];
-    const priorityHelp = lang === 'zh' ? priority[1] : priority[3];
+    const metaText = [kindLabel(w.kind), relTime(w.updated_at)].filter(Boolean).join(' · ');
+    const title = (
+        <button
+            type="button"
+            onClick={() => openWorkItem(w.id)}
+            style={{
+                background: 'transparent',
+                padding: 0,
+                border: 0,
+                color: T.link,
+                cursor: 'pointer',
+                textAlign: 'left',
+                ...TYPO.body,
+                fontWeight: 600,
+                overflowWrap: 'anywhere',
+            }}
+        >
+            {w.title}
+        </button>
+    );
+
+    if (compact) {
+        return (
+            <div
+                style={{
+                    borderTop: `1px solid ${T.hairline}`,
+                    padding: '7px 0',
+                    display: 'flex',
+                    gap: 8,
+                    alignItems: 'baseline',
+                    flexWrap: 'wrap',
+                }}
+            >
+                <span style={{ flex: '1 1 200px', minWidth: 0 }}>{title}</span>
+                <PriorityChip priority={w.priority} />
+                <Pill s={w.status} />
+                <div
+                    style={{
+                        display: 'flex',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        flex: '1 1 100%',
+                        color: T.fg2,
+                        fontSize: 12,
+                    }}
+                >
+                    <span>{metaText}</span>
+                    {(w.subsystem_tags ?? []).map((tag) => (
+                        <TagChip key={tag} tag={tag} compact />
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div
-            key={w.id}
             style={{
-                borderTop: `1px solid ${T.borderSoft}`,
+                borderTop: `1px solid ${T.hairline}`,
                 padding: PAD.row,
                 display: 'flex',
                 alignItems: 'center',
@@ -24,30 +76,8 @@ function WorkItemRow({ item: w }) {
             }}
         >
             <div style={{ flex: '1 1 150px', minWidth: 0 }}>
-                <button
-                    type="button"
-                    onClick={() => openWorkItem(w.id)}
-                    style={{
-                        background: 'transparent',
-                        padding: 0,
-                        border: 0,
-                        color: T.link,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        fontSize: 14,
-                        fontWeight: 650,
-                        overflowWrap: 'anywhere',
-                    }}
-                >
-                    {text(w.title)}
-                </button>
-                <div style={{ color: T.fg2, fontSize: 12, marginTop: 3 }}>
-                    {text(
-                        [KIND_LABEL[w.kind] ?? w.kind, relTime(w.updated_at)]
-                            .filter(Boolean)
-                            .join(' · '),
-                    )}
-                </div>
+                {title}
+                <div style={{ color: T.fg2, fontSize: 12, marginTop: 3 }}>{metaText}</div>
                 <div
                     style={{
                         display: 'flex',
@@ -57,40 +87,14 @@ function WorkItemRow({ item: w }) {
                         marginTop: 6,
                     }}
                 >
-                    <span
-                        title={priorityHelp}
-                        style={{
-                            display: 'inline-flex',
-                            gap: 5,
-                            alignItems: 'center',
-                            border: `1px solid ${PRIO_COLOR[w.priority] ?? T.border}`,
-                            borderRadius: 999,
-                            padding: '2px 8px',
-                            color: PRIO_COLOR[w.priority] ?? T.fg2,
-                            fontSize: 11,
-                            fontWeight: 650,
-                        }}
-                    >
-                        {`${w.priority} · ${priorityName}`}
-                    </span>
+                    <PriorityChip priority={w.priority} />
                     {(w.subsystem_tags ?? []).map((tag) => (
-                        <span
-                            key={tag}
-                            style={{
-                                borderRadius: 999,
-                                background: T.layer2,
-                                color: T.fg2,
-                                padding: '2px 8px',
-                                fontSize: 10,
-                            }}
-                        >
-                            {text(tag)}
-                        </span>
+                        <TagChip key={tag} tag={tag} />
                     ))}
                 </div>
                 {w.workspace_path && (
-                    <span title={w.workspace_path} style={{ color: T.fg2, fontSize: 11 }}>
-                        {text('⌂ 隔离工作区')}
+                    <span title={w.workspace_path} style={{ color: T.fg2, ...TYPO.meta }}>
+                        {bi('⌂ 隔离工作区', '⌂ Isolated workspace')}
                     </span>
                 )}
             </div>
@@ -98,4 +102,5 @@ function WorkItemRow({ item: w }) {
         </div>
     );
 }
+
 export { WorkItemRow };

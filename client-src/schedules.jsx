@@ -1,27 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { useHost } from './host.jsx';
-import { Card, Pill, PrimButton, EmptyState, Field, PrimInput } from './components.jsx';
+import { Section, Pill, PrimButton, EmptyState, Field, PrimInput } from './components.jsx';
 import { T, PAD, FS, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
 
 function Schedules() {
-    const {
-        act,
-        editingSchedule,
-        setEditingSchedule,
-        narrow,
-        schedules,
-        busy,
-        setView,
-        wfs,
-        dshSchedules,
-    } = useWorkspace();
+    const { act, narrow, schedules, scheduleRuns, busy, wfs, dshSchedules } = useWorkspace();
     const { api } = useHost();
-    const { text, fmtTime } = useLanguage();
+    const { bi, t, fmtTime } = useLanguage();
+    const [editingSchedule, setEditingSchedule] = useState(null);
+
     const submit = async (e) => {
         e.preventDefault();
-        const f = new FormData(e.target);
+        const form = e.target;
+        const f = new FormData(form);
         const workflowRef = String(f.get('workflow_ref') ?? '');
         const [workflowId, workflowVersion] = workflowRef.split('@');
         const body = {
@@ -46,296 +39,370 @@ function Schedules() {
         };
         await act(editingSchedule ? 'schedule:update' : 'schedule:create', async () => {
             const out = await api(
-                editingSchedule ? 'schedules/' + editingSchedule.id : 'schedules',
+                editingSchedule ? `schedules/${editingSchedule.id}` : 'schedules',
                 { body },
             );
-            e.target.reset();
+            form.reset();
             setEditingSchedule(null);
             return out;
         });
     };
+
     return (
-        <div
-            style={{
-                display: 'grid',
-                gridTemplateColumns: narrow ? '1fr' : 'minmax(0, 1.6fr) minmax(280px, .8fr)',
-                gap: 12,
-            }}
-        >
-            <Card
-                title={['持久化调度', schedules.length ? ` (${schedules.length})` : '']}
-                extra={
-                    <span style={{ fontSize: 11, color: T.fg3 }}>
-                        {text('服务端执行 · 浏览器关闭不影响调度')}
-                    </span>
-                }
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: narrow ? '1fr' : 'minmax(0, 1.5fr) minmax(280px, .85fr)',
+                    gap: 20,
+                    alignItems: 'start',
+                }}
             >
-                {schedules.length ? (
-                    schedules.map((x) => (
-                        <div
-                            key={x.id}
-                            style={{
-                                borderTop: `1px solid ${T.borderSoft}`,
-                                padding: PAD.row,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 6,
-                            }}
-                        >
+                <Section
+                    title={bi('持久化调度', 'Persisted schedules')}
+                    count={schedules.length}
+                    extra={
+                        <span style={{ fontSize: 11, color: T.fg3 }}>
+                            {bi(
+                                '服务端执行 · 浏览器关闭不影响调度',
+                                'Server-side execution · schedules continue when the browser closes',
+                            )}
+                        </span>
+                    }
+                >
+                    {schedules.length ? (
+                        schedules.map((x) => (
                             <div
+                                key={x.id}
                                 style={{
+                                    borderTop: `1px solid ${T.hairline}`,
+                                    padding: PAD.row,
                                     display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 8,
-                                    flexWrap: 'wrap',
+                                    flexDirection: 'column',
+                                    gap: 6,
                                 }}
                             >
-                                <b style={{ fontSize: FS.title }}>{text(x.name)}</b>
-                                <Pill s={x.enabled ? 'running' : 'paused'} />
-                                <span style={{ flex: 1 }} />
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() => {
-                                        setEditingSchedule(x);
-                                        setView('schedules');
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        flexWrap: 'wrap',
                                     }}
                                 >
-                                    {text('编辑')}
-                                </PrimButton>
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() =>
-                                        act('schedule:run:' + x.id, () =>
-                                            api('schedules/' + x.id + '/run', {
-                                                body: {},
-                                            }),
-                                        )
-                                    }
-                                >
-                                    {text('立即执行')}
-                                </PrimButton>
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() =>
-                                        act('schedule:toggle:' + x.id, () =>
-                                            api('schedules/' + x.id, {
-                                                body: { enabled: !x.enabled },
-                                            }),
-                                        )
-                                    }
-                                >
-                                    {text(x.enabled ? '暂停' : '启用')}
-                                </PrimButton>
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() => {
-                                        if (confirm('删除该调度配置？不会删除 DSH 原生任务。'))
-                                            act('schedule:delete:' + x.id, () =>
-                                                api('schedules/' + x.id, {
-                                                    method: 'DELETE',
+                                    <b style={{ fontSize: FS.title }}>{x.name}</b>
+                                    <Pill s={x.enabled ? 'running' : 'paused'} />
+                                    <span style={{ flex: 1 }} />
+                                    <PrimButton
+                                        disabled={busy != null}
+                                        onClick={() => setEditingSchedule(x)}
+                                    >
+                                        {bi('编辑', 'Edit')}
+                                    </PrimButton>
+                                    <PrimButton
+                                        disabled={busy != null}
+                                        onClick={() =>
+                                            act('schedule:run:' + x.id, () =>
+                                                api(`schedules/${x.id}/run`, { body: {} }),
+                                            )
+                                        }
+                                    >
+                                        {bi('立即执行', 'Run now')}
+                                    </PrimButton>
+                                    <PrimButton
+                                        disabled={busy != null}
+                                        onClick={() =>
+                                            act('schedule:toggle:' + x.id, () =>
+                                                api(`schedules/${x.id}`, {
+                                                    body: { enabled: !x.enabled },
                                                 }),
-                                            );
-                                    }}
-                                >
-                                    {text('删除')}
-                                </PrimButton>
-                            </div>
-                            <div style={{ fontSize: 11, color: T.fg3 }}>
-                                {text(
-                                    (x.kind === 'interval'
-                                        ? `每 ${x.interval_minutes} 分钟`
+                                            )
+                                        }
+                                    >
+                                        {x.enabled ? t('pause') : bi('启用', 'Enable')}
+                                    </PrimButton>
+                                    <PrimButton
+                                        disabled={busy != null}
+                                        onClick={() => {
+                                            if (
+                                                confirm(
+                                                    bi(
+                                                        '删除该调度配置？不会删除 DSH 原生任务。',
+                                                        'Delete this schedule? The native DSH task will not be deleted.',
+                                                    ),
+                                                )
+                                            ) {
+                                                act('schedule:delete:' + x.id, () =>
+                                                    api(`schedules/${x.id}`, { method: 'DELETE' }),
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        {t('delete')}
+                                    </PrimButton>
+                                </div>
+                                <div style={{ fontSize: 11, color: T.fg3 }}>
+                                    {(x.kind === 'interval'
+                                        ? bi(
+                                              `每 ${x.interval_minutes} 分钟`,
+                                              `Every ${x.interval_minutes} min`,
+                                          )
                                         : `Cron ${x.cron}`) +
                                         ` · ${x.timezone} · ` +
                                         (x.target_type === 'workflow'
-                                            ? 'Workflow ' + x.workflow_id + '@' + x.workflow_version
-                                            : 'DSH Schedule Task ' + x.dsh_task_id),
-                                )}
-                            </div>
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    gap: 14,
-                                    flexWrap: 'wrap',
-                                    fontSize: 11,
-                                    color: T.fg3,
-                                }}
-                            >
-                                <span>
-                                    {text(
-                                        '下次：' +
+                                            ? `Workflow ${x.workflow_id}@${x.workflow_version}`
+                                            : `DSH Schedule Task ${x.dsh_task_id}`)}
+                                </div>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        gap: 14,
+                                        flexWrap: 'wrap',
+                                        fontSize: 11,
+                                        color: T.fg3,
+                                    }}
+                                >
+                                    <span>
+                                        {bi('下次：', 'Next: ') +
                                             ((x.retry_at ?? x.next_run_at)
                                                 ? fmtTime(x.retry_at ?? x.next_run_at)
-                                                : '暂停'),
-                                    )}
-                                </span>
-                                <span>
-                                    {text(
-                                        '上次：' +
-                                            (x.last_run_at ? fmtTime(x.last_run_at) : '从未执行'),
-                                    )}
-                                </span>
-                                <span>
-                                    {text(
-                                        '结果：' +
+                                                : t('pause'))}
+                                    </span>
+                                    <span>
+                                        {bi('上次：', 'Previous: ') +
+                                            (x.last_run_at
+                                                ? fmtTime(x.last_run_at)
+                                                : bi('从未执行', 'Never run'))}
+                                    </span>
+                                    <span>
+                                        {bi('结果：', 'Result: ') +
                                             x.last_status +
-                                            (x.last_error ? ' · ' + x.last_error : ''),
-                                    )}
-                                </span>
+                                            (x.last_error ? ' · ' + x.last_error : '')}
+                                    </span>
+                                </div>
                             </div>
+                        ))
+                    ) : (
+                        <EmptyState>
+                            {bi(
+                                '暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。',
+                                'No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools.',
+                            )}
+                        </EmptyState>
+                    )}
+                </Section>
+
+                <Section
+                    title={
+                        editingSchedule
+                            ? bi('编辑调度', 'Edit schedule')
+                            : bi('新建调度', 'Create schedule')
+                    }
+                >
+                    <form key={editingSchedule?.id ?? 'new'} onSubmit={submit}>
+                        <Field label={bi('任务名称', 'Task name')}>
+                            <PrimInput
+                                name="name"
+                                required
+                                defaultValue={editingSchedule?.name ?? ''}
+                                placeholder={bi('定时 LLVM 工作流', 'Scheduled LLVM workflow')}
+                            />
+                        </Field>
+                        <Field label={bi('调度目标', 'Schedule target')}>
+                            <select
+                                name="target_type"
+                                defaultValue={editingSchedule?.target_type ?? 'workflow'}
+                                style={inputStyle}
+                            >
+                                <option value="workflow">
+                                    {bi('LAEP Workflow（推荐）', 'LAEP Workflow (recommended)')}
+                                </option>
+                                <option value="dsh_task">DSH Schedule Task</option>
+                            </select>
+                        </Field>
+                        <Field label="LAEP Workflow">
+                            <select
+                                name="workflow_ref"
+                                defaultValue={
+                                    editingSchedule
+                                        ? `${editingSchedule.workflow_id}@${editingSchedule.workflow_version}`
+                                        : undefined
+                                }
+                                style={inputStyle}
+                            >
+                                {wfs.map((w) => (
+                                    <option
+                                        key={`${w.id}@${w.version}`}
+                                        value={`${w.id}@${w.version}`}
+                                    >
+                                        {`${w.name} · ${w.id}@v${w.version}`}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field
+                            label="DSH Schedule Task ID"
+                            hint={bi(
+                                '选择会调用 laep_run_next_scheduled_task 的 DSH 任务',
+                                'Choose a DSH task that calls laep_run_next_scheduled_task.',
+                            )}
+                        >
+                            {dshSchedules.items.length ? (
+                                <select
+                                    name="dsh_task_id"
+                                    defaultValue={editingSchedule?.dsh_task_id ?? undefined}
+                                    style={inputStyle}
+                                >
+                                    {dshSchedules.items.map((x) => (
+                                        <option key={x.id} value={x.id}>
+                                            {`${x.title} · ${x.id}`}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : (
+                                <PrimInput
+                                    name="dsh_task_id"
+                                    defaultValue={editingSchedule?.dsh_task_id ?? ''}
+                                    placeholder="DSH Schedule Task ID"
+                                />
+                            )}
+                        </Field>
+                        <Field label={bi('自动生成工单标题', 'Generated work item title')}>
+                            <PrimInput
+                                name="item_title"
+                                defaultValue={editingSchedule?.work_item_template?.title ?? ''}
+                                placeholder={bi('默认使用调度名称', 'Defaults to schedule name')}
+                            />
+                        </Field>
+                        <Field label={bi('调度类型', 'Schedule type')}>
+                            <select
+                                name="kind"
+                                defaultValue={editingSchedule?.kind ?? 'interval'}
+                                style={inputStyle}
+                            >
+                                <option value="interval">{bi('固定间隔', 'Interval')}</option>
+                                <option value="cron">{bi('Cron 表达式', 'Cron expression')}</option>
+                            </select>
+                        </Field>
+                        <Field label={bi('间隔分钟', 'Interval (minutes)')}>
+                            <PrimInput
+                                name="interval_minutes"
+                                type="number"
+                                min={1}
+                                defaultValue={editingSchedule?.interval_minutes ?? 30}
+                            />
+                        </Field>
+                        <Field
+                            label={bi(
+                                'Cron（分 时 日 月 周）',
+                                'Cron (min hour day month weekday)',
+                            )}
+                        >
+                            <PrimInput
+                                name="cron"
+                                defaultValue={editingSchedule?.cron ?? ''}
+                                placeholder="*/30 * * * *"
+                            />
+                        </Field>
+                        <Field label={bi('时区', 'Timezone')}>
+                            <PrimInput
+                                name="timezone"
+                                defaultValue={editingSchedule?.timezone ?? 'Asia/Shanghai'}
+                            />
+                        </Field>
+                        <Field label={bi('说明', 'Description')}>
+                            <textarea
+                                name="description"
+                                defaultValue={editingSchedule?.description ?? ''}
+                                rows={2}
+                                style={inputStyle}
+                            />
+                        </Field>
+                        <Field label={bi('错过执行时间', 'Misfire policy')}>
+                            <select
+                                name="misfire_policy"
+                                defaultValue={editingSchedule?.misfire_policy ?? 'fire_once'}
+                                style={inputStyle}
+                            >
+                                <option value="fire_once">
+                                    {bi('恢复后补执行一次', 'Fire once after recovery')}
+                                </option>
+                                <option value="skip">
+                                    {bi('跳过过期执行', 'Skip missed runs')}
+                                </option>
+                            </select>
+                        </Field>
+                        <Field label={bi('失败重试次数', 'Retry count')}>
+                            <PrimInput
+                                name="max_retries"
+                                type="number"
+                                min={0}
+                                max={10}
+                                defaultValue={editingSchedule?.max_retries ?? 2}
+                            />
+                        </Field>
+                        <div style={{ fontSize: 11, color: T.fg3, marginBottom: 10 }}>
+                            {bi(
+                                '调度定义、租约和运行历史由 LAEP 持久化。Workflow 目标会创建 LAEP WorkItem / Run；Agent 执行仍必须通过 DSH Harness。',
+                                'Schedule definitions, leases and run history are persisted by LAEP. Workflow targets create a WorkItem / Run; Agent execution still requires DSH Harness.',
+                            )}
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                            <PrimButton
+                                variant="primary"
+                                type="submit"
+                                busy={busy === 'schedule:create' || busy === 'schedule:update'}
+                            >
+                                {editingSchedule
+                                    ? bi('保存调度修改', 'Save schedule changes')
+                                    : bi('创建调度', 'Create schedule')}
+                            </PrimButton>
+                            {editingSchedule && (
+                                <PrimButton onClick={() => setEditingSchedule(null)}>
+                                    {bi('取消编辑', 'Cancel editing')}
+                                </PrimButton>
+                            )}
+                        </div>
+                    </form>
+                </Section>
+            </div>
+
+            <Section
+                title={bi('调度执行历史', 'Schedule execution history')}
+                count={scheduleRuns.length}
+            >
+                {scheduleRuns.length ? (
+                    scheduleRuns.slice(0, 30).map((x) => (
+                        <div
+                            key={x.id}
+                            style={{
+                                borderTop: `1px solid ${T.hairline}`,
+                                padding: PAD.rowSub,
+                                display: 'flex',
+                                gap: 8,
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            <b style={{ fontSize: FS.title }}>{x.schedule_id}</b>
+                            <Pill s={x.status} />
+                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                                {fmtTime(x.started_at)}
+                            </span>
+                            <span style={{ flex: 1 }} />
+                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                                {x.error ?? x.result?.summary ?? ''}
+                            </span>
                         </div>
                     ))
                 ) : (
                     <EmptyState>
-                        {text('暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。')}
+                        {bi('暂无调度执行记录。', 'No schedule execution records.')}
                     </EmptyState>
                 )}
-            </Card>
-            <Card title="新建调度">
-                <form onSubmit={submit}>
-                    <Field label="任务名称">
-                        <PrimInput
-                            name="name"
-                            required
-                            defaultValue={editingSchedule?.name ?? ''}
-                            placeholder="定时 LLVM 工作流"
-                        />
-                    </Field>
-                    <Field label="调度目标">
-                        <select
-                            name="target_type"
-                            defaultValue={editingSchedule?.target_type ?? 'workflow'}
-                            style={inputStyle}
-                        >
-                            <option value="workflow">{text('LAEP Workflow（推荐）')}</option>
-                            <option value="dsh_task">{text('DSH Schedule Task')}</option>
-                        </select>
-                    </Field>
-                    <Field label="LAEP Workflow">
-                        <select
-                            name="workflow_ref"
-                            defaultValue={
-                                editingSchedule
-                                    ? `${editingSchedule.workflow_id}@${editingSchedule.workflow_version}`
-                                    : undefined
-                            }
-                            style={inputStyle}
-                        >
-                            {wfs.map((w) => (
-                                <option key={w.id + '@' + w.version} value={w.id + '@' + w.version}>
-                                    {text(w.name + ' · ' + w.id + '@v' + w.version)}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Field
-                        label="DSH Schedule Task ID"
-                        hint="选择会调用 laep_run_next_scheduled_task 的 DSH 任务"
-                    >
-                        {dshSchedules.items.length ? (
-                            <select
-                                name="dsh_task_id"
-                                defaultValue={editingSchedule?.dsh_task_id ?? undefined}
-                                style={inputStyle}
-                            >
-                                {dshSchedules.items.map((x) => (
-                                    <option key={x.id} value={x.id}>
-                                        {`${x.title} · ${x.id}`}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : (
-                            <PrimInput
-                                name="dsh_task_id"
-                                defaultValue={editingSchedule?.dsh_task_id ?? ''}
-                                placeholder="DSH Schedule Task ID"
-                            />
-                        )}
-                    </Field>
-                    <Field label="自动生成工单标题">
-                        <PrimInput
-                            name="item_title"
-                            defaultValue={editingSchedule?.work_item_template?.title ?? ''}
-                            placeholder="默认使用调度名称"
-                        />
-                    </Field>
-                    <Field label="调度类型">
-                        <select
-                            name="kind"
-                            defaultValue={editingSchedule?.kind ?? 'interval'}
-                            style={inputStyle}
-                        >
-                            <option value="interval">{text('固定间隔')}</option>
-                            <option value="cron">{text('Cron 表达式')}</option>
-                        </select>
-                    </Field>
-                    <Field label="间隔分钟">
-                        <PrimInput
-                            name="interval_minutes"
-                            type="number"
-                            min={1}
-                            defaultValue={editingSchedule?.interval_minutes ?? 30}
-                        />
-                    </Field>
-                    <Field label="Cron（分 时 日 月 周）">
-                        <PrimInput
-                            name="cron"
-                            defaultValue={editingSchedule?.cron ?? ''}
-                            placeholder="*/30 * * * *"
-                        />
-                    </Field>
-                    <Field label="时区">
-                        <PrimInput
-                            name="timezone"
-                            defaultValue={editingSchedule?.timezone ?? 'Asia/Shanghai'}
-                        />
-                    </Field>
-                    <Field label="说明">
-                        <textarea
-                            name="description"
-                            defaultValue={editingSchedule?.description ?? ''}
-                            rows={2}
-                            style={inputStyle}
-                        />
-                    </Field>
-                    <Field label="错过执行时间">
-                        <select
-                            name="misfire_policy"
-                            defaultValue={editingSchedule?.misfire_policy ?? 'fire_once'}
-                            style={inputStyle}
-                        >
-                            <option value="fire_once">{text('恢复后补执行一次')}</option>
-                            <option value="skip">{text('跳过过期执行')}</option>
-                        </select>
-                    </Field>
-                    <Field label="失败重试次数">
-                        <PrimInput
-                            name="max_retries"
-                            type="number"
-                            min={0}
-                            max={10}
-                            defaultValue={editingSchedule?.max_retries ?? 2}
-                        />
-                    </Field>
-                    <div style={{ fontSize: 11, color: T.fg3, marginBottom: 10 }}>
-                        {text(
-                            '调度定义、租约和运行历史由 LAEP 持久化。Workflow 目标会创建 LAEP WorkItem / Run；Agent 执行仍必须通过 DSH Harness。',
-                        )}
-                    </div>
-                    <PrimButton
-                        variant="primary"
-                        type="submit"
-                        busy={busy === 'schedule:create' || busy === 'schedule:update'}
-                    >
-                        {text(editingSchedule ? '保存调度修改' : '创建调度')}
-                    </PrimButton>
-                    {editingSchedule && (
-                        <PrimButton onClick={() => setEditingSchedule(null)}>
-                            {text('取消编辑')}
-                        </PrimButton>
-                    )}
-                </form>
-            </Card>
+            </Section>
         </div>
     );
 }
+
 export { Schedules };

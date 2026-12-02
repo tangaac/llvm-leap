@@ -1,40 +1,31 @@
 import React from 'react';
 import { T } from './styles.js';
 import { useLanguage } from './language.jsx';
+import { useWorkspace } from './workspace-state.js';
 
 const NAV_GROUPS = [
     { id: 'workspace', label: ['工作台', 'Workspace'], pages: ['dash', 'analytics'] },
-    {
-        id: 'delivery',
-        label: ['研发交付', 'Delivery'],
-        pages: ['issues', 'runs', 'review'],
-    },
-    {
-        id: 'operations',
-        label: ['会话与记录', 'Sessions & logs'],
-        pages: ['sessions', 'logs'],
-    },
-    {
-        id: 'automation',
-        label: ['自动化配置', 'Automation'],
-        pages: ['schedules', 'workflows'],
-    },
+    { id: 'delivery', label: ['研发交付', 'Delivery'], pages: ['issues', 'runs', 'review'] },
+    { id: 'operations', label: ['会话与记录', 'Sessions & logs'], pages: ['sessions', 'logs'] },
+    { id: 'automation', label: ['自动化配置', 'Automation'], pages: ['schedules', 'workflows'] },
     { id: 'knowledge', label: ['知识库', 'Knowledge'], pages: ['knowledge'] },
     { id: 'settings', label: ['设置', 'Settings'], pages: ['settings'] },
 ];
 
-function WorkspaceNav({ view, setView, narrow, lang, t }) {
-    const { text } = useLanguage();
-    const navView = view === 'team' ? 'workflows' : view;
-    const activeGroup = NAV_GROUPS.find((group) => group.pages.includes(navView)) ?? NAV_GROUPS[0];
+function WorkspaceNav() {
+    const { view, setView, narrow } = useWorkspace();
+    const { bi, lang, t } = useLanguage();
+    const activeGroup = NAV_GROUPS.find((group) => group.pages.includes(view)) ?? NAV_GROUPS[0];
+    const groupLabel = (group) => group.label[lang === 'en' ? 1 : 0];
+
     return (
         <nav
-            aria-label={lang === 'zh' ? '主导航' : 'Main navigation'}
+            aria-label={bi('主导航', 'Main navigation')}
             style={
                 narrow
-                    ? { borderBottom: `1px solid ${T.borderSoft}`, padding: '8px 14px' }
+                    ? { borderBottom: `1px solid ${T.hairline}`, padding: '8px 14px' }
                     : {
-                          borderRight: `1px solid ${T.borderSoft}`,
+                          borderRight: `1px solid ${T.hairline}`,
                           padding: '18px 10px',
                           overflowY: 'auto',
                       }
@@ -64,18 +55,18 @@ function WorkspaceNav({ view, setView, narrow, lang, t }) {
                             borderRadius: 4,
                             whiteSpace: 'nowrap',
                             fontWeight: group.id === activeGroup.id ? 650 : 400,
-                            background: group.id === activeGroup.id ? T.layer2 : 'transparent',
+                            background: group.id === activeGroup.id ? T.active : 'transparent',
                             color: group.id === activeGroup.id ? T.fg : T.fg2,
                         }}
                     >
-                        {text(group.label[lang === 'en' ? 1 : 0])}
+                        {groupLabel(group)}
                     </button>
                 ))}
             </div>
             {activeGroup.pages.length > 1 && (
                 <div
                     role="group"
-                    aria-label={activeGroup.label[lang === 'en' ? 1 : 0]}
+                    aria-label={groupLabel(activeGroup)}
                     style={{
                         display: 'flex',
                         flexDirection: narrow ? 'row' : 'column',
@@ -83,7 +74,7 @@ function WorkspaceNav({ view, setView, narrow, lang, t }) {
                         gap: 3,
                         marginTop: narrow ? 7 : 12,
                         paddingTop: narrow ? 7 : 10,
-                        borderTop: `1px solid ${T.borderSoft}`,
+                        borderTop: `1px solid ${T.hairline}`,
                     }}
                 >
                     {activeGroup.pages.map((page) => (
@@ -91,7 +82,7 @@ function WorkspaceNav({ view, setView, narrow, lang, t }) {
                             key={page}
                             type="button"
                             onClick={() => setView(page)}
-                            aria-current={page === navView ? 'page' : undefined}
+                            aria-current={page === view ? 'page' : undefined}
                             style={{
                                 textAlign: 'left',
                                 cursor: 'pointer',
@@ -100,9 +91,9 @@ function WorkspaceNav({ view, setView, narrow, lang, t }) {
                                 border: 'none',
                                 borderRadius: 4,
                                 whiteSpace: 'nowrap',
-                                fontWeight: page === navView ? 600 : 400,
-                                background: page === navView ? T.layer1 : 'transparent',
-                                color: page === navView ? T.fg : T.fg3,
+                                fontWeight: page === view ? 600 : 400,
+                                background: page === view ? T.active : 'transparent',
+                                color: page === view ? T.fg : T.fg3,
                             }}
                         >
                             {t(page)}
@@ -113,7 +104,5 @@ function WorkspaceNav({ view, setView, narrow, lang, t }) {
         </nav>
     );
 }
-
-// ---------------------------------------------------------------- app
 
 export { NAV_GROUPS, WorkspaceNav };

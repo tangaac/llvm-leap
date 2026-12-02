@@ -1,55 +1,142 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { Card, EmptyState, Pill, PrimButton } from './components.jsx';
+import {
+    EmptyState,
+    Pill,
+    PriorityChip,
+    TagChip,
+    TabBar,
+    PrimButton,
+    Section,
+    Kpi,
+    KpiStrip,
+    Timeline,
+    AuditRow,
+    WorkspacePath,
+} from './components.jsx';
 import { useLanguage } from './language.jsx';
-import { T, FS, R, inputStyle, PRIORITY_META, PRIO_COLOR, KIND_LABEL } from './styles.js';
+import { T, FS, R, TYPO, inputStyle } from './styles.js';
 import { useHost } from './host.jsx';
 import { TaskGraph } from './task-graph.jsx';
-import { WorkspacePath } from './worktree.jsx';
+import { CheckpointActions, RunActionBar } from './checkpoint.jsx';
 import { PatchCard } from './patch-review.jsx';
+import { SessionRunTree } from './sessions.jsx';
+import {
+    isMockTitle,
+    stripMockPrefix,
+    elapsedOf,
+    formatElapsed,
+    sumTasksUsage,
+    groupTimelineEvents,
+} from './format.js';
 
-function IssueDetail() {
-    const [checkpointNote, setCheckpointNote] = useState('');
-    const {
-        issueDetail,
-        setIssueDetail,
-        act,
-        selectedTask,
-        openTaskSession,
-        narrow,
-        setIssueSection,
-        setExpanded,
-        loadPatch,
-        issueWorkflowChoice,
-        wfs,
-        busy,
-        setIssueWorkflowChoice,
-        sessions,
-        openSession,
-        setSelectedWorkItem,
-        issueSection,
-    } = useWorkspace();
-    const { t, text, fmtTime, evidenceLabel, relTime, lang } = useLanguage();
+const SMALL = { fontSize: 11, color: T.fg3 };
+
+function IssueHeader({ w, onBack }) {
+    const { bi, t, fmtTime, relTime, kindLabel } = useLanguage();
+    const isMock = isMockTitle(w.title);
+    const title = stripMockPrefix(w.title);
+    return (
+        <div style={{ padding: '2px 0 4px' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+                    <h2 style={{ ...TYPO.pageTitle, margin: '0 0 8px', color: T.fg }}>{title}</h2>
+                    <div
+                        style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}
+                    >
+                        <Pill s={w.status} />
+                        <PriorityChip priority={w.priority} size="md" />
+                        <Pill s={kindLabel(w.kind)} color={T.fg3} />
+                        {isMock && <Pill s={bi('模拟数据', 'Mock data')} color={T.fg3} />}
+                    </div>
+                </div>
+                <PrimButton variant="text" onClick={onBack}>
+                    {t('back')}
+                </PrimButton>
+            </div>
+            <div
+                style={{
+                    marginTop: 8,
+                    ...TYPO.body,
+                    color: T.fg2,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    maxWidth: 760,
+                }}
+            >
+                {w.description || bi('没有填写描述。', 'No description was provided.')}
+            </div>
+            <div
+                style={{
+                    display: 'flex',
+                    gap: 10,
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    marginTop: 8,
+                    ...TYPO.meta,
+                    color: T.fg3,
+                }}
+            >
+                <span>{`${t('updated')}: ${relTime(w.updated_at)}`}</span>
+                {w.subsystem_tags?.length > 0 && (
+                    <span style={{ display: 'inline-flex', gap: 5, flexWrap: 'wrap' }}>
+                        {w.subsystem_tags.map((tag) => (
+                            <TagChip key={tag} tag={tag} />
+                        ))}
+                    </span>
+                )}
+            </div>
+            <details
+                style={{
+                    marginTop: 10,
+                    borderTop: `1px solid ${T.hairline}`,
+                    paddingTop: 4,
+                    color: T.fg3,
+                }}
+            >
+                <summary
+                    style={{
+                        cursor: 'pointer',
+                        fontSize: 11,
+                        minHeight: 34,
+                        display: 'flex',
+                        alignItems: 'center',
+                    }}
+                >
+                    {bi('创建、来源与技术信息', 'Created, source and technical details')}
+                </summary>
+                <div
+                    style={{
+                        display: 'flex',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        fontSize: 11,
+                        paddingBottom: 6,
+                    }}
+                >
+                    <span>{`${bi('工单 ID', 'Work item ID')}: ${w.id}`}</span>
+                    <span>{`v${w.version}`}</span>
+                    <span>{`${t('created')}: ${fmtTime(w.created_at)}`}</span>
+                    <span>{`${t('owner')}: ${w.created_by ?? 'system'}`}</span>
+                    {w.source_ref && (
+                        <span>
+                            {`${bi('来源', 'Source')}: ${w.source_ref.system ?? '—'}${w.source_ref.id ? ' · ' + w.source_ref.id : ''}`}
+                        </span>
+                    )}
+                </div>
+            </details>
+        </div>
+    );
+}
+
+function IssueOverviewTab({ w, newestRuns, tasks, patches, sessionsForIssue, refreshIssue }) {
+    const { narrow, selectedTask, openTaskSession, wfs, busy, act } = useWorkspace();
+    const { bi, t, fmtTime } = useLanguage();
     const { api } = useHost();
-    const w = issueDetail;
-    if (!w)
-        return (
-            <Card title={t('detail')}>
-                <EmptyState>{text('正在读取工单完整记录…')}</EmptyState>
-            </Card>
-        );
-    const runs = w.runs ?? [],
-        tasks = w.tasks ?? [],
-        sessionsForIssue = w.sessions ?? [],
-        events = w.events ?? [],
-        patches = w.patchsets ?? [];
-    const isMockIssue = /^\[MOCK\]/i.test(w.title ?? '');
-    const displayIssueTitle =
-        (w.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || w.title;
-    const small = { fontSize: 11, color: T.fg3 };
-    const newestRuns = runs
-        .slice()
-        .sort((a, b) => Date.parse(b.created_at ?? 0) - Date.parse(a.created_at ?? 0));
+    const [workflowChoice, setWorkflowChoice] = useState('');
+
     const latestRun = newestRuns[0] ?? null;
     const runTasks = latestRun?.tasks ?? [];
     const waitingTask = runTasks.find((task) => task.status === 'waiting_human');
@@ -61,888 +148,409 @@ function IssueDetail() {
     const finishedTasks = runTasks.filter((task) =>
         ['succeeded', 'skipped'].includes(task.status),
     ).length;
-    const refreshIssue = async () => {
-        const detail = await api('work-items/' + w.id);
-        setIssueDetail(detail);
-        return detail;
-    };
-    const completeCheckpoint = (task, decision) => {
-        const note = checkpointNote.trim() || (decision === 'failed' ? '人工否决' : '');
-        act('task:' + task.id, async () => {
-            await api('tasks/' + task.id + '/complete', { body: { decision, note } });
-            await refreshIssue();
-            setCheckpointNote('');
-            return {
-                summary: decision === 'succeeded' ? '检查点已通过' : '检查点已否决',
-            };
-        });
-    };
-    const runAction = (run, action) =>
-        act('run:' + action + run.id, async () => {
-            await api('runs/' + run.id + '/' + action, { body: {} });
-            await refreshIssue();
-            return {
-                summary:
-                    action === 'pause'
-                        ? '运行已暂停'
-                        : action === 'resume'
-                          ? '运行已恢复'
-                          : '运行已取消',
-            };
-        });
-    const olderRunRows = newestRuns.slice(1).map((run) => (
-        <details key={run.id} open={selectedTask?.run_id === run.id} style={{ marginTop: 8 }}>
-            <summary style={{ cursor: 'pointer', fontSize: FS.meta, color: T.fg2 }}>
-                {`${run.workflow_id}@${run.workflow_version} · ${fmtTime(run.created_at)} `}
-                <Pill s={run.status} />
-            </summary>
-            <TaskGraph run={run} openSession={openTaskSession} inspectedTask={selectedTask} />
-        </details>
-    ));
+    const elapsed = formatElapsed(elapsedOf(latestRun));
+    const usage = sumTasksUsage(tasks);
+    const tokenTotal = usage ? usage.input_tokens + usage.output_tokens : null;
 
-    const stateLabel = (value) =>
-        ({
-            pending: '待执行',
-            ready: '就绪',
-            running: '执行中',
-            waiting_human: '等待人工',
-            succeeded: '完成',
-            failed: '失败',
-            skipped: '跳过',
-            accepted: '已受理',
-            passed: '通过',
-            approved: '已批准',
-            resolved: '已解决',
-        })[value] ??
-        value ??
-        '未知';
-    const timelineEvents = [];
-    const taskTransitionGroups = new Map();
-    events.forEach((event) => {
-        if (event.type !== 'TaskTransitioned') {
-            timelineEvents.push(event);
-            return;
-        }
-        let group = taskTransitionGroups.get(event.aggregate_id);
-        if (!group) {
-            group = {
-                id: `task-progress:${event.aggregate_id}`,
-                type: 'TaskTransitionGroup',
-                aggregate_id: event.aggregate_id,
-                occurred_at: event.occurred_at,
-                timeline_events: [],
-            };
-            taskTransitionGroups.set(event.aggregate_id, group);
-        }
-        group.occurred_at = event.occurred_at;
-        group.timeline_events.push(event);
-    });
-    timelineEvents.push(...taskTransitionGroups.values());
-    timelineEvents.sort((a, b) => Date.parse(b.occurred_at ?? 0) - Date.parse(a.occurred_at ?? 0));
-    const history = timelineEvents.map((e) => {
-        const payload = e.payload ?? {};
-        const task = tasks.find((row) => row.id === e.aggregate_id);
-        const patch = patches.find((row) => row.id === e.aggregate_id);
-        const label =
-            {
-                WorkItemCreated: '创建工单',
-                WorkflowRunStarted: '启动工作流',
-                WorkflowRunReadyForExecution: '运行已就绪',
-                TaskTransitionGroup: '步骤进度',
-                PatchSetCreated: '登记代码变更',
-                ReviewSubmitted: '提交审查',
-                QualityCheckRecorded: '记录质量检查',
-                ApprovalRecorded: '记录批准',
-                FindingResolved: '处理审查意见',
-            }[e.type] ?? e.type;
-        const transitions = e.timeline_events ?? [];
-        const transitionSummary = transitions.length
-            ? `${stateLabel(transitions[0].payload?.from)} → ${transitions.map((row) => stateLabel(row.payload?.to)).join(' → ')}`
-            : '';
-        const summary =
-            e.type === 'TaskTransitionGroup'
-                ? `${task?.title ?? '步骤'} · ${transitionSummary}`
-                : e.type === 'WorkflowRunStarted'
-                  ? `${{ 'llvm.issue-fix': evidenceLabel('缺陷修复流程', 'Issue fix workflow'), 'llvm.patch-review': evidenceLabel('补丁审查流程', 'Patch review workflow') }[payload.workflow_id] ?? payload.workflow_id ?? '工作流'}${payload.version ? ' · v' + payload.version : ''}`
-                  : e.type === 'WorkflowRunReadyForExecution'
-                    ? '已进入 DSH Agent 执行队列'
-                    : e.type === 'PatchSetCreated'
-                      ? `PatchSet #${patch?.sequence ?? '?'} · ${patch?.changed_files?.length ?? 0} 个变更文件`
-                      : e.type === 'QualityCheckRecorded'
-                        ? `${payload.check_type ?? '质量检查'} · ${stateLabel(payload.status)}`
-                        : e.type === 'ApprovalRecorded'
-                          ? `维护者${stateLabel(payload.decision)}`
-                          : e.type === 'ReviewSubmitted'
-                            ? `审查${stateLabel(payload.status)}`
-                            : e.type === 'WorkItemCreated'
-                              ? displayIssueTitle
-                              : (payload.summary ??
-                                payload.reason ??
-                                payload.title ??
-                                payload.status ??
-                                payload.action ??
-                                '状态已更新');
-        const detail = transitions.length
-            ? transitions.map((row) => ({ at: row.occurred_at, ...row.payload }))
-            : payload;
-        return (
-            <div
-                key={e.id}
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: narrow
-                        ? '16px minmax(0,1fr)'
-                        : 'minmax(100px,30%) 22px minmax(0,1fr)',
-                    gap: narrow ? '0 8px' : '0 4px',
-                    padding: '8px 0 14px',
-                }}
-            >
-                <div
-                    style={
-                        narrow
-                            ? {
-                                  gridColumn: 2,
-                                  gridRow: 1,
-                                  fontSize: 10,
-                                  color: T.fg3,
-                                  paddingBottom: 3,
-                              }
-                            : { textAlign: 'right', paddingTop: 4 }
-                    }
-                >
-                    <b style={{ fontSize: 11 }}>{text(label)}</b>
-                    <div style={small}>{fmtTime(e.occurred_at)}</div>
-                </div>
-                <span
-                    aria-hidden={true}
-                    style={{
-                        gridColumn: narrow ? 1 : 2,
-                        gridRow: narrow ? '1 / span 2' : 1,
-                        justifySelf: 'center',
-                        alignSelf: 'start',
-                        marginTop: narrow ? 4 : 6,
-                        width: 12,
-                        height: 12,
-                        borderRadius: '50%',
-                        background: e.type === 'TaskTransitionGroup' ? T.accent : T.layer1,
-                        border: `2px solid ${e.type === 'TaskTransitionGroup' ? T.accent : T.fg3}`,
-                        zIndex: 1,
-                    }}
+    const actionHint =
+        focusedTask?.status === 'waiting_human'
+            ? bi('需要人工检查后才能继续。', 'Awaiting maintainer review before continuing.')
+            : focusedTask?.status === 'running'
+              ? bi('Agent 正在处理这一步。', 'An Agent is currently working on this step.')
+              : focusedTask?.status === 'failed'
+                ? bi(
+                      '最近一步执行失败，可查看会话轨迹或重试运行。',
+                      'The latest step failed; inspect the trace or retry the run.',
+                  )
+                : focusedTask
+                  ? bi(
+                        '此步骤已就绪，请在 DSH 会话中调用 laep_run_next_task。',
+                        'This step is ready; invoke laep_run_next_task from a DSH session.',
+                    )
+                  : latestRun?.status === 'paused'
+                    ? bi('运行已暂停，可从此处恢复。', 'Run is paused and can be resumed here.')
+                    : latestRun?.status === 'succeeded'
+                      ? bi('工作流已完成。', 'Workflow completed.')
+                      : latestRun?.status === 'failed'
+                        ? bi(
+                              '工作流运行失败，可查看失败步骤并重试。',
+                              'Workflow failed; inspect the failing step and retry.',
+                          )
+                        : latestRun
+                          ? bi('暂无需要人工处理的步骤。', 'No steps currently require review.')
+                          : bi(
+                                '该工单尚未启动工作流。',
+                                'No workflow has been started for this issue.',
+                            );
+
+    const activeChoice = workflowChoice || (wfs[0] ? `${wfs[0].id}@${wfs[0].version}` : '');
+    const chosenWorkflow = wfs.find((flow) => `${flow.id}@${flow.version}` === activeChoice);
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <KpiStrip columns={narrow ? 2 : 5}>
+                <Kpi
+                    label={t('stepProgress')}
+                    value={`${finishedTasks}/${runTasks.length}`}
+                    hint={latestRun ? undefined : t('notRecorded')}
                 />
-                <div
-                    style={{
-                        gridColumn: narrow ? 2 : 3,
-                        gridRow: narrow ? 2 : 1,
-                        minWidth: 0,
-                        fontSize: 12,
-                        color: T.fg2,
-                        overflowWrap: 'anywhere',
-                        padding: '8px 10px',
-                        border: `1px solid ${T.borderSoft}`,
-                        borderRadius: R.inner,
-                        background: T.layer1,
-                    }}
+                <Kpi
+                    label={t('elapsed')}
+                    value={elapsed ?? '—'}
+                    hint={elapsed ? undefined : t('notRecorded')}
+                />
+                <Kpi
+                    label={t('tokenUsage')}
+                    value={tokenTotal != null ? tokenTotal.toLocaleString() : '—'}
+                    hint={tokenTotal != null ? undefined : t('usageNotCaptured')}
+                />
+                <Kpi label={t('patchSets')} value={patches.length} />
+                <Kpi label={t('sessionCount')} value={sessionsForIssue.length} />
+            </KpiStrip>
+
+            {latestRun ? (
+                <Section
+                    title={bi('当前进展', 'Current progress')}
+                    extra={<Pill s={latestRun.status} />}
                 >
-                    <div>{text(String(summary))}</div>
-                    <details style={{ marginTop: 4, color: T.fg3 }}>
-                        <summary style={{ cursor: 'pointer', fontSize: 10 }}>
-                            {text(
-                                transitions.length
-                                    ? `${transitions.length} 次状态变化`
-                                    : '事件详情',
-                            )}
-                        </summary>
-                        <pre
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 8,
+                            marginBottom: 8,
+                        }}
+                    >
+                        <b style={{ fontSize: FS.title }}>
+                            {`${latestRun.workflow_id}@${latestRun.workflow_version}`}
+                        </b>
+                        <span style={SMALL}>
+                            {`${finishedTasks}/${runTasks.length} ${bi('步骤完成', 'steps completed')}`}
+                        </span>
+                        <span style={{ ...SMALL, marginLeft: 'auto' }}>
+                            {fmtTime(latestRun.updated_at ?? latestRun.created_at)}
+                        </span>
+                    </div>
+                    <div
+                        style={{
+                            borderLeft: `3px solid ${waitingTask ? T.warn : focusedTask?.status === 'failed' ? T.err : T.accent}`,
+                            background: T.layer1,
+                            borderRadius: R.inner,
+                            padding: '10px 12px',
+                        }}
+                    >
+                        <div style={{ fontSize: 13, fontWeight: 650 }}>
+                            {focusedTask?.title ?? actionHint}
+                        </div>
+                        <div
                             style={{
-                                whiteSpace: 'pre-wrap',
-                                overflowWrap: 'anywhere',
-                                fontSize: 10,
-                                margin: '5px 0',
+                                ...SMALL,
+                                marginTop: 4,
+                                color: waitingTask ? T.warn : T.fg2,
                             }}
                         >
-                            {text(JSON.stringify(detail, null, 2))}
-                        </pre>
-                    </details>
-                </div>
-            </div>
-        );
-    });
-    const historyTimeline = (
-        <div style={{ position: 'relative' }}>
-            <span
-                aria-hidden={true}
-                style={{
-                    position: 'absolute',
-                    left: narrow ? 7 : 'calc(30% + 11px)',
-                    top: 12,
-                    bottom: 18,
-                    width: 2,
-                    background: T.borderSoft,
-                }}
-            />
-            {text(history)}
+                            {actionHint}
+                        </div>
+                        {focusedTask?.output?.summary && (
+                            <div
+                                style={{
+                                    fontSize: 12,
+                                    color: T.fg2,
+                                    marginTop: 6,
+                                    whiteSpace: 'pre-wrap',
+                                }}
+                            >
+                                {String(focusedTask.output.summary).slice(0, 360)}
+                            </div>
+                        )}
+                        {focusedTask?.error && (
+                            <div
+                                style={{
+                                    fontSize: 12,
+                                    color: T.err,
+                                    marginTop: 6,
+                                    whiteSpace: 'pre-wrap',
+                                }}
+                            >
+                                {String(focusedTask.error).slice(0, 360)}
+                            </div>
+                        )}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                        {waitingTask && (
+                            <CheckpointActions
+                                task={waitingTask}
+                                layout="stack"
+                                onDone={refreshIssue}
+                            />
+                        )}
+                        {focusedTask?.session_id && (
+                            <PrimButton variant="text" onClick={() => openTaskSession(focusedTask)}>
+                                {t('openSession')}
+                            </PrimButton>
+                        )}
+                        <RunActionBar run={latestRun} onDone={refreshIssue} emphasizePrimary />
+                    </div>
+                    <div style={{ ...TYPO.meta, color: T.fg3, marginTop: 9 }}>
+                        {`${bi('运行 ID：', 'Run ID: ')}${latestRun.id}`}
+                    </div>
+                </Section>
+            ) : (
+                <Section title={bi('开始执行', 'Start here')}>
+                    {wfs.length ? (
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            <span style={{ fontSize: 12, color: T.fg2 }}>
+                                {bi('选择工作流', 'Select workflow')}
+                            </span>
+                            <select
+                                value={activeChoice}
+                                onChange={(event) => setWorkflowChoice(event.target.value)}
+                                style={{ ...inputStyle, flex: '1 1 220px' }}
+                            >
+                                {wfs.map((flow) => (
+                                    <option
+                                        key={`${flow.id}@${flow.version}`}
+                                        value={`${flow.id}@${flow.version}`}
+                                    >
+                                        {`${flow.name} · ${flow.id}@v${flow.version}`}
+                                    </option>
+                                ))}
+                            </select>
+                            <PrimButton
+                                variant="primary"
+                                disabled={busy != null || !chosenWorkflow}
+                                onClick={() =>
+                                    act('run:start:' + w.id, async () => {
+                                        await api('runs', {
+                                            body: {
+                                                work_item_id: w.id,
+                                                workflow_id: chosenWorkflow.id,
+                                                workflow_version: chosenWorkflow.version,
+                                            },
+                                        });
+                                        await refreshIssue();
+                                        return { summary: bi('工作流已启动', 'Workflow started') };
+                                    })
+                                }
+                            >
+                                {bi('启动工作流', 'Start workflow')}
+                            </PrimButton>
+                        </div>
+                    ) : (
+                        <EmptyState>
+                            {bi(
+                                '没有可用的工作流定义。请先在自动化配置中发布工作流。',
+                                'No workflow definitions available. Publish one under Automation first.',
+                            )}
+                        </EmptyState>
+                    )}
+                </Section>
+            )}
+
+            {latestRun && (
+                <Section title={t('flow')}>
+                    <TaskGraph
+                        key={latestRun.id}
+                        run={latestRun}
+                        openSession={openTaskSession}
+                        inspectedTask={selectedTask}
+                    />
+                </Section>
+            )}
+
+            {newestRuns.length > 1 && (
+                <Section title={bi('运行历史', 'Previous runs')}>
+                    {newestRuns.slice(1).map((run) => (
+                        <details
+                            key={run.id}
+                            open={selectedTask?.run_id === run.id}
+                            style={{ marginTop: 8 }}
+                        >
+                            <summary style={{ cursor: 'pointer', fontSize: FS.meta, color: T.fg2 }}>
+                                {`${run.workflow_id}@${run.workflow_version} · ${fmtTime(run.created_at)} `}
+                                <Pill s={run.status} />
+                            </summary>
+                            <TaskGraph
+                                run={run}
+                                openSession={openTaskSession}
+                                inspectedTask={selectedTask}
+                            />
+                        </details>
+                    ))}
+                </Section>
+            )}
         </div>
     );
+}
+
+function IssueChangesTab({ w, patches }) {
+    const { bi, t } = useLanguage();
+    return (
+        <Section
+            title={bi('代码变更与质量证据', 'Code changes and quality evidence')}
+            count={patches.length}
+        >
+            {w.workspace_path && (
+                <WorkspacePath path={w.workspace_path} branch={patches.at(-1)?.branch} />
+            )}
+            {patches.length ? (
+                patches
+                    .slice()
+                    .reverse()
+                    .map((p) => <PatchCard key={p.id} patch={p} workspacePath={w.workspace_path} />)
+            ) : (
+                <EmptyState>{t('noChanges')}</EmptyState>
+            )}
+        </Section>
+    );
+}
+
+function IssueSessionsTab({ newestRuns, sessionsForIssue }) {
+    const { wfs, roles, openTaskSession } = useWorkspace();
+    const { bi, t } = useLanguage();
     const runById = new Map(newestRuns.map((run) => [run.id, run]));
     const taskById = new Map(
         newestRuns.flatMap((run) => (run.tasks ?? []).map((task) => [task.id, task])),
     );
-    const sessionsByRun = new Map();
-    sessionsForIssue.forEach((session) => {
-        const key = session.run_id ?? 'unlinked';
-        if (!sessionsByRun.has(key)) sessionsByRun.set(key, []);
-        sessionsByRun.get(key).push(session);
-    });
-    const sessionRunGroups = [...sessionsByRun.entries()].map(([runId, rows], index) => {
-        const run = runById.get(runId);
-        const workflowTitle = run
-            ? ({
-                  'llvm.issue-fix': evidenceLabel('缺陷修复流程', 'Issue fix workflow'),
-                  'llvm.patch-review': evidenceLabel('补丁审查流程', 'Patch review workflow'),
-              }[run.workflow_id] ?? run.workflow_id)
-            : evidenceLabel('未关联工作流', 'Unlinked workflow');
-        const byTask = new Map();
-        rows.forEach((session) => {
-            const taskKey = session.task_id ?? session.agent_role ?? 'agent';
-            if (!byTask.has(taskKey)) byTask.set(taskKey, []);
-            byTask.get(taskKey).push(session);
-        });
-        return (
-            <details
-                key={runId}
-                open={index === 0}
-                style={{
-                    borderTop: `1px solid ${T.borderSoft}`,
-                    padding: '8px 0 2px',
-                }}
+    return (
+        <Section title={t('conversations')} count={sessionsForIssue.length}>
+            <p style={{ ...SMALL, margin: '0 0 6px' }}>
+                {bi('按工作流运行和任务步骤归档', 'Grouped by workflow run and task step')}
+            </p>
+            {sessionsForIssue.length ? (
+                <SessionRunTree
+                    sessions={sessionsForIssue}
+                    runById={runById}
+                    taskById={taskById}
+                    wfs={wfs}
+                    roles={roles}
+                    showTechDetails
+                    onSelect={(session, task) =>
+                        openTaskSession({
+                            ...(task ?? {}),
+                            session_id: session.id,
+                            run_id: session.run_id,
+                        })
+                    }
+                />
+            ) : (
+                <EmptyState>
+                    {bi('暂无已关联的 Agent 会话。', 'No Agent sessions are linked yet.')}
+                </EmptyState>
+            )}
+        </Section>
+    );
+}
+
+function IssueHistoryTab({ w, tasks }) {
+    const { bi, t } = useLanguage();
+    const events = w.events ?? [];
+    const timelineEvents = groupTimelineEvents(events);
+    const audits = (w.audit ?? []).slice().reverse();
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <Section
+                title={bi('活动时间线', 'Activity timeline')}
+                count={timelineEvents.length}
+                extra={<span style={SMALL}>{`${events.length} ${bi('个事件', 'events')}`}</span>}
             >
-                <summary style={{ cursor: 'pointer', padding: '5px 0' }}>
-                    <b style={{ fontSize: FS.body }}>
-                        {text(run ? `${workflowTitle} · v${run.workflow_version}` : workflowTitle)}
-                    </b>
-                    <span style={{ ...small, marginLeft: 8 }}>
-                        {`${rows.length} ${evidenceLabel('个会话', 'sessions')}${run ? ' · ' + fmtTime(run.created_at) : ''}`}
-                    </span>
-                    {run && (
-                        <span style={{ marginLeft: 8 }}>
-                            <Pill s={run.status} />
-                        </span>
-                    )}
-                </summary>
-                {[...byTask.entries()].map(([taskId, taskSessions]) => {
-                    const task = taskById.get(taskId);
-                    return (
-                        <section
-                            key={taskId}
-                            style={{
-                                margin: '6px 0 8px 8px',
-                                paddingLeft: 12,
-                                borderLeft: `2px solid ${T.borderSoft}`,
-                            }}
-                        >
-                            <h4 style={{ margin: '8px 0 2px', fontSize: FS.meta }}>
-                                {text(
-                                    task?.title ??
-                                        taskSessions[0].agent_role ??
-                                        evidenceLabel('Agent 步骤', 'Agent step'),
-                                )}
-                            </h4>
-                            {taskSessions.map((session, sessionIndex) => (
-                                <div
-                                    key={session.id}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px 10px',
-                                        flexWrap: 'wrap',
-                                        padding: '8px 0',
-                                        borderTop: `1px solid ${T.borderSoft}`,
-                                    }}
-                                >
-                                    <span style={{ fontSize: FS.meta, fontWeight: 600 }}>
-                                        {text(
-                                            session.attempt_number ||
-                                                session.round ||
-                                                taskSessions.length > 1
-                                                ? `${evidenceLabel('尝试', 'Attempt')} #${session.attempt_number ?? session.round ?? sessionIndex + 1}`
-                                                : evidenceLabel('执行会话', 'Execution session'),
-                                        )}
-                                    </span>
-                                    <span style={{ ...small, flex: 1 }}>
-                                        {fmtTime(session.started_at)}
-                                    </span>
-                                    <Pill s={session.status} />
-                                    <details>
-                                        <summary style={{ cursor: 'pointer', ...small }}>
-                                            {evidenceLabel('技术信息', 'Technical details')}
-                                        </summary>
-                                        <div
-                                            style={{
-                                                ...small,
-                                                overflowWrap: 'anywhere',
-                                                padding: '4px 0',
-                                            }}
-                                        >
-                                            {`${evidenceLabel('会话', 'Session')}: ${session.id} · ${evidenceLabel('步骤', 'Step')}: ${session.task_id ?? '—'} · ${evidenceLabel('运行', 'Run')}: ${session.run_id ?? '—'}`}
-                                        </div>
-                                    </details>
-                                    <PrimButton
-                                        onClick={() =>
-                                            openTaskSession({
-                                                ...(task ?? {}),
-                                                session_id: session.id,
-                                                run_id: session.run_id,
-                                            })
-                                        }
-                                    >
-                                        {t('openSession')}
-                                    </PrimButton>
-                                </div>
-                            ))}
-                        </section>
-                    );
-                })}
-            </details>
+                <Timeline events={timelineEvents} tasks={tasks} empty={t('noHistory')} />
+            </Section>
+            <Section title={bi('操作审计', 'Audit trail')} count={audits.length}>
+                {audits.length ? (
+                    audits.map((entry) => <AuditRow key={entry.id} entry={entry} />)
+                ) : (
+                    <EmptyState>{bi('暂无相关审计操作。', 'No related audit actions.')}</EmptyState>
+                )}
+            </Section>
+        </div>
+    );
+}
+
+function IssueDetail() {
+    const { issueDetail, setIssueDetail, setExpanded, loadPatch, setSelectedWorkItem } =
+        useWorkspace();
+    const { bi, t } = useLanguage();
+    const { api } = useHost();
+    const [section, setSection] = useState('overview');
+
+    const w = issueDetail;
+    if (!w) {
+        return (
+            <Section title={t('detail')}>
+                <EmptyState>{bi('正在读取工单完整记录…', 'Loading issue history…')}</EmptyState>
+            </Section>
         );
-    });
-    const auditRows = (w.audit ?? [])
+    }
+
+    const newestRuns = (w.runs ?? [])
         .slice()
-        .reverse()
-        .map((a) => (
-            <div key={a.id} style={{ borderTop: `1px solid ${T.borderSoft}`, padding: '7px 0' }}>
-                <b style={{ fontSize: 11 }}>{text(a.action)}</b>
-                <div style={small}>
-                    {`${a.actor} · ${a.subject_type}:${a.subject_id} · ${relTime(a.created_at)}`}
-                </div>
-                <details>
-                    <summary style={{ cursor: 'pointer', fontSize: 10, color: T.fg3 }}>
-                        操作详情
-                    </summary>
-                    <pre
-                        style={{
-                            fontSize: 10,
-                            color: T.fg2,
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                        }}
-                    >
-                        {text(JSON.stringify(a.details ?? {}, null, 2))}
-                    </pre>
-                </details>
-            </div>
-        ));
-    const issueSections = [
-        ['overview', lang === 'zh' ? '概览' : 'Overview'],
-        ['changes', lang === 'zh' ? '代码与质量' : 'Code & quality'],
-        ['sessions', lang === 'zh' ? '会话' : 'Sessions'],
-        ['history', t('history')],
-    ];
-    const selectIssueSection = (id) => {
-        setIssueSection(id);
+        .sort((a, b) => Date.parse(b.created_at ?? 0) - Date.parse(a.created_at ?? 0));
+    const tasks = w.tasks ?? [];
+    const patches = w.patchsets ?? [];
+    const sessionsForIssue = w.sessions ?? [];
+
+    const refreshIssue = async () => {
+        const detail = await api(`work-items/${w.id}`);
+        setIssueDetail(detail);
+        return detail;
+    };
+
+    const selectSection = (id) => {
+        setSection(id);
         if (id !== 'changes') return;
         const newestPatch = patches.at(-1);
-        if (newestPatch) setExpanded((previous) => ({ ...previous, [newestPatch.id]: true }));
-        if (newestPatch) loadPatch(newestPatch.id);
+        if (newestPatch) {
+            setExpanded((previous) => ({ ...previous, [newestPatch.id]: true }));
+            loadPatch(newestPatch.id);
+        }
     };
-    const actionHint =
-        focusedTask?.status === 'waiting_human'
-            ? '需要人工检查后才能继续。'
-            : focusedTask?.status === 'running'
-              ? 'Agent 正在处理这一步。'
-              : focusedTask?.status === 'failed'
-                ? '最近一步执行失败，可查看会话轨迹或重试运行。'
-                : focusedTask
-                  ? '此步骤已就绪，请在 DSH 会话中调用 laep_run_next_task。'
-                  : latestRun?.status === 'paused'
-                    ? '运行已暂停，可从此处恢复。'
-                    : latestRun?.status === 'succeeded'
-                      ? '工作流已完成。'
-                      : latestRun?.status === 'failed'
-                        ? '工作流运行失败，可查看失败步骤并重试。'
-                        : latestRun
-                          ? '暂无需要人工处理的步骤。'
-                          : '该工单尚未启动工作流。';
-    const workflowChoice = issueWorkflowChoice || (wfs[0] ? `${wfs[0].id}@${wfs[0].version}` : '');
-    const chosenWorkflow = wfs.find((flow) => `${flow.id}@${flow.version}` === workflowChoice);
-    const issueContent = {
-        overview: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {latestRun ? (
-                    <Card title="当前进展" extra={<Pill s={latestRun.status} />}>
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexWrap: 'wrap',
-                                alignItems: 'center',
-                                gap: 8,
-                                marginBottom: 8,
-                            }}
-                        >
-                            <b style={{ fontSize: FS.title }}>
-                                {`${latestRun.workflow_id}@${latestRun.workflow_version}`}
-                            </b>
-                            <span style={small}>
-                                {`${finishedTasks}/${runTasks.length} 步骤完成`}
-                            </span>
-                            <span style={{ ...small, marginLeft: 'auto' }}>
-                                {fmtTime(latestRun.updated_at ?? latestRun.created_at)}
-                            </span>
-                        </div>
-                        <div
-                            style={{
-                                borderLeft: `3px solid ${waitingTask ? T.warn : focusedTask?.status === 'failed' ? T.err : T.accent}`,
-                                background: T.layer1,
-                                borderRadius: R.inner,
-                                padding: '10px 12px',
-                            }}
-                        >
-                            <div style={{ fontSize: 13, fontWeight: 650 }}>
-                                {text(focusedTask?.title ?? actionHint)}
-                            </div>
-                            <div
-                                style={{
-                                    ...small,
-                                    marginTop: 4,
-                                    color: waitingTask ? T.warn : T.fg2,
-                                }}
-                            >
-                                {text(actionHint)}
-                            </div>
-                            {focusedTask?.output?.summary && (
-                                <div
-                                    style={{
-                                        fontSize: 12,
-                                        color: T.fg2,
-                                        marginTop: 6,
-                                        whiteSpace: 'pre-wrap',
-                                    }}
-                                >
-                                    {text(String(focusedTask.output.summary).slice(0, 360))}
-                                </div>
-                            )}
-                            {focusedTask?.error && (
-                                <div
-                                    style={{
-                                        fontSize: 12,
-                                        color: T.err,
-                                        marginTop: 6,
-                                        whiteSpace: 'pre-wrap',
-                                    }}
-                                >
-                                    {text(String(focusedTask.error).slice(0, 360))}
-                                </div>
-                            )}
-                        </div>
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexWrap: 'wrap',
-                                gap: 6,
-                                marginTop: 10,
-                            }}
-                        >
-                            {waitingTask && (
-                                <textarea
-                                    aria-label={text('人工检查结论备注')}
-                                    placeholder={text('填写检查结论，否决时说明原因')}
-                                    rows={2}
-                                    value={checkpointNote}
-                                    onChange={(event) => setCheckpointNote(event.target.value)}
-                                    style={{ ...inputStyle, flex: '1 1 100%', resize: 'vertical' }}
-                                />
-                            )}
-                            {waitingTask && (
-                                <PrimButton
-                                    variant="primary"
-                                    disabled={busy != null}
-                                    onClick={() => completeCheckpoint(waitingTask, 'succeeded')}
-                                >
-                                    检查通过并继续
-                                </PrimButton>
-                            )}
-                            {waitingTask && (
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() => completeCheckpoint(waitingTask, 'failed')}
-                                >
-                                    否决此步骤
-                                </PrimButton>
-                            )}
-                            {focusedTask?.session_id && (
-                                <PrimButton onClick={() => openTaskSession(focusedTask)}>
-                                    {t('openSession')}
-                                </PrimButton>
-                            )}
-                            {latestRun.status === 'paused' && (
-                                <PrimButton
-                                    variant="primary"
-                                    busy={busy === 'run:resume' + latestRun.id}
-                                    disabled={busy != null}
-                                    onClick={() => runAction(latestRun, 'resume')}
-                                >
-                                    恢复运行
-                                </PrimButton>
-                            )}
-                            {['queued', 'running', 'waiting_human'].includes(latestRun.status) && (
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() => runAction(latestRun, 'pause')}
-                                >
-                                    {text('暂停')}
-                                </PrimButton>
-                            )}
-                            {['queued', 'running', 'waiting_human', 'paused'].includes(
-                                latestRun.status,
-                            ) && (
-                                <PrimButton
-                                    disabled={busy != null}
-                                    onClick={() => runAction(latestRun, 'cancel')}
-                                >
-                                    {text('取消运行')}
-                                </PrimButton>
-                            )}
-                            {['failed', 'cancelled', 'succeeded'].includes(latestRun.status) && (
-                                <PrimButton
-                                    variant="primary"
-                                    busy={busy === 'retry:' + latestRun.id}
-                                    disabled={busy != null}
-                                    onClick={() =>
-                                        act('retry:' + latestRun.id, async () => {
-                                            await api('runs/' + latestRun.id + '/retry', {
-                                                body: {},
-                                            });
-                                            await refreshIssue();
-                                            return {
-                                                summary: '已创建新的工作流运行',
-                                            };
-                                        })
-                                    }
-                                >
-                                    重试工作流
-                                </PrimButton>
-                            )}
-                        </div>
-                        <div style={{ ...small, marginTop: 9 }}>{`运行 ID：${latestRun.id}`}</div>
-                    </Card>
-                ) : (
-                    <Card title="开始执行">
-                        {wfs.length ? (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 8,
-                                    flexWrap: 'wrap',
-                                }}
-                            >
-                                <span style={{ fontSize: 12, color: T.fg2 }}>选择工作流</span>
-                                <select
-                                    value={workflowChoice}
-                                    onChange={(event) => setIssueWorkflowChoice(event.target.value)}
-                                    style={{ ...inputStyle, flex: '1 1 220px' }}
-                                >
-                                    {wfs.map((flow) => (
-                                        <option
-                                            key={`${flow.id}@${flow.version}`}
-                                            value={`${flow.id}@${flow.version}`}
-                                        >
-                                            {`${flow.name} · ${flow.id}@v${flow.version}`}
-                                        </option>
-                                    ))}
-                                </select>
-                                <PrimButton
-                                    variant="primary"
-                                    disabled={busy != null || !chosenWorkflow}
-                                    onClick={() =>
-                                        act('run:start:' + w.id, async () => {
-                                            await api('runs', {
-                                                body: {
-                                                    work_item_id: w.id,
-                                                    workflow_id: chosenWorkflow.id,
-                                                    workflow_version: chosenWorkflow.version,
-                                                },
-                                            });
-                                            await refreshIssue();
-                                            return { summary: '工作流已启动' };
-                                        })
-                                    }
-                                >
-                                    启动工作流
-                                </PrimButton>
-                            </div>
-                        ) : (
-                            <EmptyState>
-                                没有可用的工作流定义。请先在自动化配置中发布工作流。
-                            </EmptyState>
-                        )}
-                    </Card>
-                )}
-                {latestRun && (
-                    <Card title="执行流程图">
-                        <TaskGraph
-                            key={latestRun.id}
-                            run={latestRun}
-                            openSession={openTaskSession}
-                            inspectedTask={selectedTask}
-                        />
-                    </Card>
-                )}
-                {olderRunRows.length > 0 && (
-                    <Card title={evidenceLabel('运行历史', 'Previous runs')}>
-                        {text(olderRunRows)}
-                    </Card>
-                )}
-            </div>
-        ),
 
-        sessions: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <Card title={`${t('conversations')} · ${sessionsForIssue.length}`}>
-                    <p style={{ ...small, margin: '0 0 6px' }}>
-                        {evidenceLabel(
-                            '按工作流运行和任务步骤归档',
-                            'Grouped by workflow run and task step',
-                        )}
-                    </p>
-                    {sessionsForIssue.length ? (
-                        sessionRunGroups
-                    ) : (
-                        <EmptyState>{text('暂无已关联的 Agent 会话。')}</EmptyState>
-                    )}
-                </Card>
-            </div>
-        ),
-        changes: (
-            <Card
-                title="代码变更与质量证据"
-                extra={<span style={small}>{`${patches.length} 个 PatchSet`}</span>}
-            >
-                {w.workspace_path && (
-                    <WorkspacePath path={w.workspace_path} branch={patches.at(-1)?.branch} />
-                )}
-                {patches.length ? (
-                    patches
-                        .slice()
-                        .reverse()
-                        .map((p) => (
-                            <PatchCard key={p.id} patch={p} workspacePath={w.workspace_path} />
-                        ))
-                ) : (
-                    <EmptyState>{t('noChanges')}</EmptyState>
-                )}
-            </Card>
-        ),
-        history: (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <Card
-                    title="活动时间线"
-                    extra={
-                        <span style={small}>
-                            {`${history.length} 条摘要 · ${events.length} 个事件`}
-                        </span>
-                    }
-                >
-                    {history.length ? historyTimeline : <EmptyState>{t('noHistory')}</EmptyState>}
-                </Card>
-                <Card
-                    title="操作审计"
-                    extra={<span style={small}>{`${auditRows.length} 条记录`}</span>}
-                >
-                    {auditRows.length ? (
-                        <details>
-                            <summary style={{ cursor: 'pointer', fontSize: 12 }}>
-                                展开操作记录
-                            </summary>
-                            {text(auditRows)}
-                        </details>
-                    ) : (
-                        <EmptyState>{text('暂无相关审计操作。')}</EmptyState>
-                    )}
-                </Card>
-            </div>
-        ),
-    };
+    const tabs = [
+        ['overview', t('overview')],
+        ['changes', bi('代码与质量', 'Code & quality')],
+        ['sessions', bi('会话', 'Sessions')],
+        ['history', t('history')],
+    ];
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Card style={{ padding: '18px 18px 14px' }}>
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: 10,
-                        alignItems: 'flex-start',
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <div style={{ flex: '1 1 360px', minWidth: 0 }}>
-                        <h2
-                            style={{
-                                fontSize: 23,
-                                lineHeight: 1.3,
-                                margin: '0 0 8px',
-                                color: T.fg,
-                            }}
-                        >
-                            {text(displayIssueTitle)}
-                        </h2>
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: 7,
-                                flexWrap: 'wrap',
-                                alignItems: 'center',
-                            }}
-                        >
-                            <Pill s={w.status} />
-                            <span
-                                title={
-                                    lang === 'zh'
-                                        ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[1]
-                                        : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[3]
-                                }
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    border: `1px solid ${PRIO_COLOR[w.priority] ?? T.border}`,
-                                    borderRadius: 999,
-                                    padding: '3px 10px',
-                                    color: PRIO_COLOR[w.priority] ?? T.fg2,
-                                    fontSize: 12,
-                                    fontWeight: 650,
-                                }}
-                            >
-                                {`${w.priority} · ${lang === 'zh' ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[0] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[2]}`}
-                            </span>
-                            <Pill s={KIND_LABEL[w.kind] ?? w.kind} />
-                            {isMockIssue && (
-                                <Pill s={evidenceLabel('模拟数据', 'Mock data')} color={T.fg3} />
-                            )}
-                        </div>
-                    </div>
-                    <PrimButton
-                        onClick={() => {
-                            setSelectedWorkItem(null);
-                            setIssueDetail(null);
-                        }}
-                    >
-                        {t('back')}
-                    </PrimButton>
-                </div>
-                <div
-                    style={{
-                        marginTop: 8,
-                        fontSize: 14,
-                        lineHeight: 1.6,
-                        color: T.fg2,
-                        display: '-webkit-box',
-                        WebkitLineClamp: 3,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        maxWidth: 760,
-                    }}
-                >
-                    {text(
-                        w.description ||
-                            (lang === 'zh' ? '没有填写描述。' : 'No description was provided.'),
-                    )}
-                </div>
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: 10,
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        marginTop: 8,
-                        ...small,
-                    }}
-                >
-                    <span>{text(t('updated') + ': ' + relTime(w.updated_at))}</span>
-                    {w.subsystem_tags?.length > 0 && (
-                        <span style={{ display: 'inline-flex', gap: 5, flexWrap: 'wrap' }}>
-                            {w.subsystem_tags.map((tag) => (
-                                <span
-                                    key={tag}
-                                    style={{
-                                        borderRadius: 999,
-                                        padding: '2px 8px',
-                                        background: T.layer2,
-                                        color: T.fg2,
-                                    }}
-                                >
-                                    {text(tag)}
-                                </span>
-                            ))}
-                        </span>
-                    )}
-                </div>
-                <details
-                    style={{
-                        marginTop: 8,
-                        borderTop: `1px solid ${T.borderSoft}`,
-                        paddingTop: 4,
-                        color: T.fg3,
-                    }}
-                >
-                    <summary
-                        style={{
-                            cursor: 'pointer',
-                            fontSize: 11,
-                            minHeight: 34,
-                            display: 'flex',
-                            alignItems: 'center',
-                        }}
-                    >
-                        {text(
-                            lang === 'zh'
-                                ? '创建、来源与技术信息'
-                                : 'Created, source and technical details',
-                        )}
-                    </summary>
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: 12,
-                            flexWrap: 'wrap',
-                            fontSize: 11,
-                            paddingBottom: 6,
-                        }}
-                    >
-                        <span>{`${lang === 'zh' ? '工单 ID' : 'Work item ID'}: ${w.id}`}</span>
-                        <span>{`v${w.version}`}</span>
-                        <span>{`${t('created')}: ${fmtTime(w.created_at)}`}</span>
-                        <span>{`${t('owner')}: ${w.created_by ?? 'system'}`}</span>
-                        {w.source_ref && (
-                            <span>
-                                {`${lang === 'zh' ? '来源' : 'Source'}: ${w.source_ref.system ?? '—'}${w.source_ref.id ? ' · ' + w.source_ref.id : ''}`}
-                            </span>
-                        )}
-                    </div>
-                </details>
-            </Card>
-            <div
-                role="tablist"
-                aria-label={lang === 'zh' ? '工单详情分区' : 'Work item detail sections'}
-                style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 5,
-                    borderBottom: `1px solid ${T.borderSoft}`,
-                    paddingBottom: 8,
+            <IssueHeader
+                w={w}
+                onBack={() => {
+                    setSelectedWorkItem(null);
+                    setIssueDetail(null);
                 }}
-            >
-                {issueSections.map(([id, label]) => (
-                    <PrimButton
-                        key={id}
-                        role="tab"
-                        aria-selected={issueSection === id}
-                        variant={issueSection === id ? 'primary' : 'outline'}
-                        onClick={() => selectIssueSection(id)}
-                    >
-                        {text(label)}
-                    </PrimButton>
-                ))}
-            </div>
-            {text(issueContent[issueSection] ?? issueContent.overview)}
+            />
+            <TabBar
+                tabs={tabs}
+                active={section}
+                onChange={selectSection}
+                label={bi('工单详情分区', 'Work item detail sections')}
+            />
+            {section === 'overview' && (
+                <IssueOverviewTab
+                    w={w}
+                    newestRuns={newestRuns}
+                    tasks={tasks}
+                    patches={patches}
+                    sessionsForIssue={sessionsForIssue}
+                    refreshIssue={refreshIssue}
+                />
+            )}
+            {section === 'changes' && <IssueChangesTab w={w} patches={patches} />}
+            {section === 'sessions' && (
+                <IssueSessionsTab newestRuns={newestRuns} sessionsForIssue={sessionsForIssue} />
+            )}
+            {section === 'history' && <IssueHistoryTab w={w} tasks={tasks} />}
         </div>
     );
 }

@@ -2,261 +2,243 @@ import React from 'react';
 import { FS, T, PAD, R } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
-import { PrimButton, Pill, Evidence, EmptyState, Card } from './components.jsx';
+import { PrimButton, Pill, Evidence, EmptyState, Section } from './components.jsx';
 import { useHost } from './host.jsx';
 import { sessionPath } from './hooks.js';
+import {
+    groupSessionsByRun,
+    workflowLabel,
+    roleLabel,
+    isMockTitle,
+    stripMockPrefix,
+} from './format.js';
 
-function Sessions() {
-    const { evidenceLabel, text, fmtTime, duration, t } = useLanguage();
-    const {
-        sessions,
-        selectedSession,
-        openSession,
-        sessionReturn,
-        sessionDetail,
-        setSessionDetail,
-        say,
-        setView,
-        narrow,
-        setSelectedSession,
-        setSessionReturn,
-    } = useWorkspace();
-    const { api } = useHost();
-    const metaStyle = { fontSize: FS.meta, color: T.fg3, overflowWrap: 'anywhere' };
-    const roleTitle = (role) =>
-        ({
-            llvm_tech_lead: evidenceLabel('技术负责人', 'Technical lead'),
-            loongarch_backend_engineer: evidenceLabel(
-                'LoongArch 后端工程师',
-                'LoongArch backend engineer',
-            ),
-            test_engineer: evidenceLabel('测试工程师', 'Test engineer'),
-            independent_reviewer: evidenceLabel('独立审查员', 'Independent reviewer'),
-            security_reviewer: evidenceLabel('安全审查员', 'Security reviewer'),
-            maintainer: evidenceLabel('维护者', 'Maintainer'),
-        })[role] ?? (role ? role.replaceAll('_', ' ') : evidenceLabel('Agent', 'Agent'));
-    const groups = new Map();
-    for (const row of sessions) {
-        const key = row.run_id ?? `work-item:${row.work_item_id ?? 'unknown'}`;
-        if (!groups.has(key)) groups.set(key, new Map());
-        const tasks = groups.get(key),
-            taskKey = row.task_id ?? row.role ?? 'agent';
-        if (!tasks.has(taskKey)) tasks.set(taskKey, []);
-        tasks.get(taskKey).push(row);
-    }
-    const groupsView = [...groups].map(([id, tasks], index) => {
-        const first = tasks.values().next().value[0];
-        const active = [...tasks.values()].some((rows) =>
-            rows.some((row) => row.id === selectedSession?.id),
+const META = { fontSize: FS.meta, color: T.fg3, overflowWrap: 'anywhere' };
+
+// 共用的「按运行 → 步骤分组」会话树，供全局 AI 会话页与工单详情会话 Tab 复用。
+function SessionRunTree({
+    sessions,
+    runById,
+    taskById,
+    wfs,
+    roles,
+    selectedSessionId,
+    onSelect,
+    showIssueTitle = false,
+    showTechDetails = false,
+}) {
+    const { bi, lang, fmtTime, t } = useLanguage();
+    const groups = groupSessionsByRun(sessions);
+
+    return groups.map((group, index) => {
+        const first = group.first;
+        const run = runById?.get(group.runId);
+        const workflowId = run?.workflow_id ?? first.workflow_id;
+        const workflowVersion = run?.workflow_version ?? first.workflow_version;
+        const wfTitle = workflowId
+            ? workflowLabel(workflowId, wfs, lang)
+            : bi('未关联工作流', 'Unlinked workflow');
+        const active = group.tasks.some((taskGroup) =>
+            taskGroup.rows.some((row) => row.id === selectedSessionId),
         );
         const issueTitle = first.issue_title
-            ? first.issue_title.replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '[MOCK] ')
-            : evidenceLabel('未关联工单', 'Unlinked work item');
-        const workflowTitle =
-            {
-                'llvm.issue-fix': evidenceLabel('LLVM 问题修复', 'LLVM issue fix'),
-                'llvm.patch-review': evidenceLabel('补丁独立审查', 'Independent patch review'),
-            }[first.workflow_id] ??
-            first.workflow_id ??
-            evidenceLabel('Workflow', 'Workflow');
+            ? `${isMockTitle(first.issue_title) ? '[MOCK] ' : ''}${stripMockPrefix(first.issue_title)}`
+            : bi('未关联工单', 'Unlinked work item');
+
         return (
             <details
-                key={id}
+                key={group.key}
                 open={active || index === 0}
-                style={{ borderTop: `1px solid ${T.borderSoft}`, padding: PAD.row }}
+                style={{ borderTop: `1px solid ${T.hairline}`, padding: '8px 0 4px' }}
             >
                 <summary style={{ cursor: 'pointer', fontSize: FS.title, fontWeight: 650 }}>
-                    {text(issueTitle)}
-                    <span style={{ ...metaStyle, marginLeft: 7, fontWeight: 400 }}>
-                        {text(
-                            first.run_id
-                                ? `${workflowTitle}${first.workflow_version ? ' · v' + first.workflow_version : ''}`
-                                : evidenceLabel('未关联运行', 'Unlinked run'),
-                        )}
+                    {showIssueTitle
+                        ? issueTitle
+                        : workflowVersion
+                          ? `${wfTitle} · v${workflowVersion}`
+                          : wfTitle}
+                    <span style={{ ...META, marginLeft: 8, fontWeight: 400 }}>
+                        {showIssueTitle
+                            ? first.run_id
+                                ? `${wfTitle}${workflowVersion ? ' · v' + workflowVersion : ''}`
+                                : bi('未关联运行', 'Unlinked run')
+                            : `${group.count} ${bi('个会话', 'sessions')}${run ? ' · ' + fmtTime(run.created_at) : ''}`}
                     </span>
+                    {run && (
+                        <span style={{ marginLeft: 8 }}>
+                            <Pill s={run.status} />
+                        </span>
+                    )}
                 </summary>
-                <details style={{ marginTop: 4 }}>
-                    <summary style={{ cursor: 'pointer', ...metaStyle }}>
-                        {evidenceLabel('运行标识与来源', 'Run identifiers and source')}
-                    </summary>
-                    <div style={{ ...metaStyle, overflowWrap: 'anywhere', padding: '4px 0' }}>
-                        {`${evidenceLabel('运行', 'Run')}: ${first.run_id ?? '—'}${first.work_item_id ? ' · ' + evidenceLabel('工作项', 'Work item') + ': ' + first.work_item_id : ''}`}
-                    </div>
-                </details>
-                {[...tasks].map(([taskId, rows]) => (
-                    <section
-                        key={taskId}
-                        style={{
-                            borderLeft: `1px solid ${T.borderSoft}`,
-                            paddingLeft: 10,
-                            marginTop: 10,
-                        }}
-                    >
-                        <b style={{ fontSize: FS.meta }}>
-                            {text(rows[0].task_title ?? roleTitle(rows[0].role))}
-                        </b>
-                        {rows.map((row) => (
-                            <div
-                                key={row.id}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 7,
-                                    flexWrap: 'wrap',
-                                    paddingTop: 6,
-                                }}
-                            >
-                                <PrimButton
-                                    onClick={() => openSession(row, sessionReturn)}
-                                    variant={row.id === selectedSession?.id ? 'primary' : 'outline'}
-                                >
-                                    {text(
-                                        row.attempt_count || row.round
-                                            ? evidenceLabel('尝试', 'Attempt') +
-                                                  ' ' +
-                                                  (row.attempt_count ?? row.round)
-                                            : evidenceLabel('查看会话', 'Open session'),
-                                    )}
-                                </PrimButton>
-                                {row.status && <Pill s={row.status} />}
-                                <span style={metaStyle}>{fmtTime(row.started_at)}</span>
-                            </div>
-                        ))}
-                    </section>
-                ))}
+
+                {showIssueTitle && (
+                    <details style={{ marginTop: 4 }}>
+                        <summary style={{ cursor: 'pointer', ...META }}>
+                            {bi('运行标识与来源', 'Run identifiers and source')}
+                        </summary>
+                        <div style={{ ...META, padding: '4px 0' }}>
+                            {`${bi('运行', 'Run')}: ${first.run_id ?? '—'}${
+                                first.work_item_id
+                                    ? ` · ${bi('工作项', 'Work item')}: ${first.work_item_id}`
+                                    : ''
+                            }`}
+                        </div>
+                    </details>
+                )}
+
+                {group.tasks.map(({ taskKey, rows }) => {
+                    const task = taskById?.get(taskKey);
+                    const heading =
+                        task?.title ??
+                        rows[0].task_title ??
+                        roleLabel(rows[0].role ?? rows[0].agent_role, roles, lang);
+                    return (
+                        <section
+                            key={taskKey}
+                            style={{
+                                borderLeft: `2px solid ${T.hairline}`,
+                                paddingLeft: 10,
+                                margin: '8px 0 6px 4px',
+                            }}
+                        >
+                            <b style={{ fontSize: FS.meta }}>{heading}</b>
+                            {rows.map((row, rowIndex) => {
+                                const attemptNum =
+                                    row.attempt_number ?? row.attempt_count ?? row.round;
+                                const isSelected = row.id === selectedSessionId;
+                                const buttonLabel = showTechDetails
+                                    ? t('openSession')
+                                    : attemptNum
+                                      ? `${bi('尝试', 'Attempt')} ${attemptNum}`
+                                      : bi('查看会话', 'Open session');
+                                return (
+                                    <div
+                                        key={row.id}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '6px 10px',
+                                            flexWrap: 'wrap',
+                                            paddingTop: 6,
+                                        }}
+                                    >
+                                        {showTechDetails && (
+                                            <span style={{ fontSize: FS.meta, fontWeight: 600 }}>
+                                                {attemptNum || rows.length > 1
+                                                    ? `${bi('尝试', 'Attempt')} #${attemptNum ?? rowIndex + 1}`
+                                                    : bi('执行会话', 'Execution session')}
+                                            </span>
+                                        )}
+                                        {!showTechDetails && (
+                                            <PrimButton
+                                                onClick={() => onSelect(row, task)}
+                                                variant={isSelected ? 'primary' : 'outline'}
+                                            >
+                                                {buttonLabel}
+                                            </PrimButton>
+                                        )}
+                                        {row.status && <Pill s={row.status} />}
+                                        <span
+                                            style={{
+                                                ...META,
+                                                flex: showTechDetails ? 1 : undefined,
+                                            }}
+                                        >
+                                            {fmtTime(row.started_at)}
+                                        </span>
+                                        {showTechDetails && (
+                                            <>
+                                                <details>
+                                                    <summary style={{ cursor: 'pointer', ...META }}>
+                                                        {bi('技术信息', 'Technical details')}
+                                                    </summary>
+                                                    <div style={{ ...META, padding: '4px 0' }}>
+                                                        {`${bi('会话', 'Session')}: ${row.id} · ${bi('步骤', 'Step')}: ${row.task_id ?? '—'} · ${bi('运行', 'Run')}: ${row.run_id ?? '—'}`}
+                                                    </div>
+                                                </details>
+                                                <PrimButton onClick={() => onSelect(row, task)}>
+                                                    {buttonLabel}
+                                                </PrimButton>
+                                            </>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </section>
+                    );
+                })}
             </details>
         );
     });
-    const detail = sessionDetail;
-    const evidence = detail?.prompt,
-        metrics = detail?.metrics,
-        usage = metrics?.usage;
-    const attempt = detail?.attempt,
-        task = detail?.task;
-    const unknown = evidenceLabel('未采集', 'Unavailable');
-    const timeline = detail && (
-        <div>
-            {(detail.timeline ?? []).map((event, index) => (
-                <div
-                    key={index}
-                    style={{
-                        borderTop: `1px solid ${T.borderSoft}`,
-                        padding: PAD.rowSub,
-                    }}
-                >
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: 8,
-                            justifyContent: 'space-between',
-                        }}
-                    >
-                        <b style={{ fontSize: FS.meta }}>{text(event.type)}</b>
-                        <span style={metaStyle}>
-                            {text(event.time ? new Date(event.time).toLocaleTimeString() : '')}
-                        </span>
-                    </div>
-                    <div
-                        style={{
-                            fontSize: FS.title,
-                            color: T.fg2,
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                            marginTop: 4,
-                        }}
-                    >
-                        {text(event.summary)}
-                    </div>
-                </div>
-            ))}
-            {detail.next_offset != null && (
-                <PrimButton
-                    onClick={async () => {
-                        try {
-                            const more = await api(
-                                `${sessionPath(selectedSession)}?offset=${detail.next_offset}&limit=100`,
-                            );
-                            setSessionDetail((current) =>
-                                current?.meta.id === detail.meta.id &&
-                                current.next_offset === detail.next_offset
-                                    ? {
-                                          ...more,
-                                          timeline: [...current.timeline, ...more.timeline],
-                                      }
-                                    : current,
-                            );
-                        } catch (error) {
-                            say(String(error.message ?? error));
-                        }
-                    }}
-                >
-                    {text('加载更多事件')}
-                </PrimButton>
-            )}
-        </div>
-    );
-    const trace = detail ? (
+}
+
+function SessionTraceDetail({
+    detail,
+    selectedSession,
+    sessionReturn,
+    roles,
+    onReturn,
+    onLoadMore,
+}) {
+    const { bi, lang, duration, t } = useLanguage();
+    const { say } = useWorkspace();
+
+    if (!detail) {
+        return (
+            <EmptyState>
+                {bi(
+                    '选择一次执行查看提示词、工具调用和会话记录。',
+                    'Select an attempt to inspect the prompt, tools and transcript.',
+                )}
+            </EmptyState>
+        );
+    }
+
+    const evidence = detail.prompt;
+    const metrics = detail.metrics;
+    const usage = metrics?.usage;
+    const attempt = detail.attempt;
+    const task = detail.task;
+    const unknown = bi('未采集', 'Unavailable');
+
+    return (
         <div key={detail.meta.id}>
             <div style={{ fontSize: FS.title, fontWeight: 650, marginBottom: 6 }}>
-                {text(task?.title ?? roleTitle(detail.meta.role))}
+                {task?.title ?? roleLabel(detail.meta.role, roles, lang)}
             </div>
             <details style={{ marginBottom: 8 }}>
-                <summary style={{ cursor: 'pointer', ...metaStyle }}>
-                    {evidenceLabel('会话技术标识', 'Session identifiers')}
+                <summary style={{ cursor: 'pointer', ...META }}>
+                    {bi('会话技术标识', 'Session identifiers')}
                 </summary>
-                <div style={{ ...metaStyle, overflowWrap: 'anywhere', padding: '4px 0' }}>
-                    {text(detail.meta.id)}
-                </div>
+                <div style={{ ...META, padding: '4px 0' }}>{detail.meta.id}</div>
             </details>
-            <div style={{ ...metaStyle, margin: '8px 0', lineHeight: 1.7 }}>
-                {text(
-                    [
-                        roleTitle(detail.meta.role),
-                        duration(metrics?.duration_ms ?? attempt?.duration_ms),
-                        evidenceLabel('输入 token', 'Input tokens') +
-                            ' ' +
-                            (usage?.input_tokens ?? unknown),
-                        evidenceLabel('输出 token', 'Output tokens') +
-                            ' ' +
-                            (usage?.output_tokens ?? unknown),
-                        evidenceLabel('成本', 'Cost') +
-                            ' ' +
-                            (usage?.cost_usd == null ? unknown : '$' + usage.cost_usd),
-                        usage?.partial
-                            ? evidenceLabel('部分 token 数据', 'Partial token data')
-                            : null,
-                    ]
-                        .filter(Boolean)
-                        .join(' · '),
-                )}
+            <div style={{ ...META, margin: '8px 0', lineHeight: 1.7 }}>
+                {[
+                    roleLabel(detail.meta.role, roles, lang),
+                    duration(metrics?.duration_ms ?? attempt?.duration_ms),
+                    `${bi('输入 token', 'Input tokens')} ${usage?.input_tokens ?? unknown}`,
+                    `${bi('输出 token', 'Output tokens')} ${usage?.output_tokens ?? unknown}`,
+                    `${bi('成本', 'Cost')} ${usage?.cost_usd == null ? unknown : '$' + usage.cost_usd}`,
+                    usage?.partial ? bi('部分 token 数据', 'Partial token data') : null,
+                ]
+                    .filter(Boolean)
+                    .join(' · ')}
             </div>
-            <div
-                style={{
-                    display: 'flex',
-                    gap: 6,
-                    flexWrap: 'wrap',
-                    marginBottom: 10,
-                }}
-            >
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                 {sessionReturn && (
-                    <PrimButton onClick={() => setView(sessionReturn)}>
-                        {text(
-                            sessionReturn === 'issues'
-                                ? evidenceLabel('返回工单', 'Back to issue')
-                                : evidenceLabel(
-                                      '返回 Agent 与提示词',
-                                      'Back to agents and prompts',
-                                  ),
-                        )}
+                    <PrimButton onClick={onReturn}>
+                        {sessionReturn === 'issues'
+                            ? bi('返回工单', 'Back to issue')
+                            : bi('返回自动化配置', 'Back to automation')}
                     </PrimButton>
                 )}
                 <PrimButton
                     onClick={() => {
                         navigator.clipboard?.writeText(detail.meta.id);
-                        say('Session ID 已复制');
+                        say(bi('Session ID 已复制', 'Session ID copied'));
                     }}
                 >
-                    {text('复制 Session ID')}
+                    {bi('复制 Session ID', 'Copy Session ID')}
                 </PrimButton>
                 {detail.target && (
                     <PrimButton
@@ -270,7 +252,7 @@ function Sessions() {
                 )}
             </div>
             {detail.message && (
-                <p style={{ ...metaStyle, color: T.warn }}>{t('conversationUnavailable')}</p>
+                <p style={{ ...META, color: T.warn }}>{t('conversationUnavailable')}</p>
             )}
             {evidence ? (
                 <section
@@ -281,25 +263,20 @@ function Sessions() {
                         marginBottom: 10,
                     }}
                 >
-                    <div style={metaStyle}>
-                        {text(
-                            [evidence.path, evidence.mode, evidence.version?.slice(0, 12)]
-                                .filter(Boolean)
-                                .join(' · '),
-                        )}
+                    <div style={META}>
+                        {[evidence.path, evidence.mode, evidence.version?.slice(0, 12)]
+                            .filter(Boolean)
+                            .join(' · ')}
                     </div>
                     <Evidence
-                        label={evidenceLabel(
-                            '实际发送的提示词（脱敏）',
-                            'Rendered prompt (redacted)',
-                        )}
+                        label={bi('实际发送的提示词（脱敏）', 'Rendered prompt (redacted)')}
                         value={evidence.text}
-                        open={sessionReturn === 'team'}
+                        open={sessionReturn === 'workflows'}
                     />
                 </section>
             ) : (
-                <p style={metaStyle}>
-                    {evidenceLabel(
+                <p style={META}>
+                    {bi(
                         '该会话没有归档实际提示词。',
                         'No rendered prompt was archived for this session.',
                     )}
@@ -307,13 +284,13 @@ function Sessions() {
             )}
             {task && (
                 <Evidence
-                    label={evidenceLabel('输入摘要', 'Input summary')}
+                    label={bi('输入摘要', 'Input summary')}
                     value={attempt?.input_summary ?? task.input_artifacts}
                 />
             )}
             {task && (
                 <Evidence
-                    label={evidenceLabel('执行结论', 'Outcome')}
+                    label={bi('执行结论', 'Outcome')}
                     value={
                         attempt
                             ? (attempt.output ?? attempt.error)
@@ -325,29 +302,19 @@ function Sessions() {
             )}
             {detail.tool_calls?.length > 0 && (
                 <details style={{ margin: '12px 0' }}>
-                    <summary
-                        style={{
-                            fontSize: FS.title,
-                            fontWeight: 650,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        {text(
-                            evidenceLabel('工具调用', 'Tool calls') +
-                                ' · ' +
-                                detail.tool_calls.length,
-                        )}
+                    <summary style={{ fontSize: FS.title, fontWeight: 650, cursor: 'pointer' }}>
+                        {`${bi('工具调用', 'Tool calls')} · ${detail.tool_calls.length}`}
                     </summary>
                     {detail.tool_calls.map((call, index) => (
                         <div
                             key={index}
                             style={{
-                                ...metaStyle,
-                                borderTop: `1px solid ${T.borderSoft}`,
+                                ...META,
+                                borderTop: `1px solid ${T.hairline}`,
                                 padding: PAD.rowSub,
                             }}
                         >
-                            <b style={{ color: T.fg2, marginRight: 8 }}>{text(call.name)}</b>
+                            <b style={{ color: T.fg2, marginRight: 8 }}>{call.name}</b>
                             {duration(call.duration_ms)}
                             {call.status && (
                                 <span style={{ marginLeft: 6 }}>
@@ -358,59 +325,137 @@ function Sessions() {
                     ))}
                 </details>
             )}
-            {text(timeline)}
+            <div>
+                {(detail.timeline ?? []).map((event, index) => (
+                    <div
+                        key={index}
+                        style={{ borderTop: `1px solid ${T.hairline}`, padding: PAD.rowSub }}
+                    >
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+                            <b style={{ fontSize: FS.meta }}>{event.type}</b>
+                            <span style={META}>
+                                {event.time ? new Date(event.time).toLocaleTimeString() : ''}
+                            </span>
+                        </div>
+                        <div
+                            style={{
+                                fontSize: FS.title,
+                                color: T.fg2,
+                                whiteSpace: 'pre-wrap',
+                                overflowWrap: 'anywhere',
+                                marginTop: 4,
+                            }}
+                        >
+                            {event.summary}
+                        </div>
+                    </div>
+                ))}
+                {detail.next_offset != null && selectedSession && (
+                    <PrimButton onClick={onLoadMore}>
+                        {bi('加载更多事件', 'Load more events')}
+                    </PrimButton>
+                )}
+            </div>
         </div>
-    ) : (
-        <EmptyState>
-            {evidenceLabel(
-                '选择一次执行查看提示词、工具调用和会话记录。',
-                'Select an attempt to inspect the prompt, tools and transcript.',
-            )}
-        </EmptyState>
     );
+}
+
+function Sessions() {
+    const { bi } = useLanguage();
+    const {
+        sessions,
+        wfs,
+        roles,
+        selectedSession,
+        openSession,
+        sessionReturn,
+        sessionDetail,
+        setSessionDetail,
+        say,
+        setView,
+        narrow,
+        setSelectedSession,
+        setSessionReturn,
+    } = useWorkspace();
+    const { api } = useHost();
+
+    const loadMore = async () => {
+        if (!sessionDetail || !selectedSession) return;
+        try {
+            const more = await api(
+                `${sessionPath(selectedSession)}?offset=${sessionDetail.next_offset}&limit=100`,
+            );
+            setSessionDetail((current) =>
+                current?.meta.id === sessionDetail.meta.id &&
+                current.next_offset === sessionDetail.next_offset
+                    ? { ...more, timeline: [...current.timeline, ...more.timeline] }
+                    : current,
+            );
+        } catch (error) {
+            say(String(error.message ?? error));
+        }
+    };
+
     return (
         <div
             style={{
                 display: 'grid',
                 gridTemplateColumns: narrow ? '1fr' : 'minmax(0, .9fr) minmax(0, 1.3fr)',
-                gap: 12,
+                gap: 20,
                 alignItems: 'start',
             }}
         >
-            <Card title={evidenceLabel('运行轨迹', 'Run traces')}>
-                {groupsView.length ? (
-                    groupsView
+            <Section title={bi('运行轨迹', 'Run traces')} count={sessions.length}>
+                {sessions.length ? (
+                    <SessionRunTree
+                        sessions={sessions}
+                        wfs={wfs}
+                        roles={roles}
+                        selectedSessionId={selectedSession?.id}
+                        onSelect={(row) => openSession(row, sessionReturn)}
+                        showIssueTitle
+                    />
                 ) : (
                     <EmptyState>
-                        {text(
+                        {bi(
                             '尚未捕获到 Agent Session。角色会话运行后，事件轨迹会自动归档到 Issue。',
+                            'No Agent sessions captured yet. Traces are archived after a role session runs.',
                         )}
                     </EmptyState>
                 )}
-            </Card>
-            <Card
+            </Section>
+            <Section
                 title={
-                    detail
-                        ? evidenceLabel('会话详情', 'Session details')
-                        : evidenceLabel('执行轨迹', 'Execution trace')
+                    sessionDetail
+                        ? bi('会话详情', 'Session details')
+                        : bi('执行轨迹', 'Execution trace')
                 }
                 extra={
-                    detail && (
+                    sessionDetail && (
                         <PrimButton
+                            variant="text"
                             onClick={() => {
                                 setSessionDetail(null);
                                 setSelectedSession(null);
                                 setSessionReturn(null);
                             }}
                         >
-                            {text('关闭详情')}
+                            {bi('关闭详情', 'Close details')}
                         </PrimButton>
                     )
                 }
             >
-                {text(trace)}
-            </Card>
+                <SessionTraceDetail
+                    detail={sessionDetail}
+                    selectedSession={selectedSession}
+                    sessionReturn={sessionReturn}
+                    roles={roles}
+                    onReturn={() => setView(sessionReturn)}
+                    onLoadMore={loadMore}
+                />
+            </Section>
         </div>
     );
 }
-export { Sessions };
+
+export { Sessions, SessionRunTree };
