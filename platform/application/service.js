@@ -421,7 +421,13 @@ export class PlatformService {
                     const { id, base_commit_sha, head_commit_sha, diff_sha256, diff } = patch;
                     artifacts[key] = { id, base_commit_sha, head_commit_sha, diff_sha256, diff };
                 } else if (key === 'verification' && patch) {
-                    const verify = dependencies.find((dep) => dep.task_type === 'verification');
+                    // v4（ADR-004）：独立 verify 任务取消，验证产物来自实现任务的
+                    // 平台捕获 gate check；v2/v3 仍看 verification 依赖。
+                    const gateTypes =
+                        run.workflow_version >= 4
+                            ? ['verification', 'implementation']
+                            : ['verification'];
+                    const verify = dependencies.find((dep) => gateTypes.includes(dep.task_type));
                     artifacts[key] = Object.values(state.quality_checks ?? {}).find((check) =>
                         check.patchset_id === patch.id && check.patch_sha256 === patch.diff_sha256
                         && check.head_commit_sha === patch.head_commit_sha && check.status === 'passed'
@@ -465,7 +471,7 @@ export class PlatformService {
                 return { task, run, ignored: true };
             }
             const patch = state.patchsets[task.patchset_id];
-            if (check || review)
+            if (review)
                 assert(
                     patch && patch.run_id === run.id,
                     'task has no PatchSet for this run',
@@ -475,12 +481,6 @@ export class PlatformService {
                 assert(
                     task.task_type === 'implementation' && to === 'succeeded',
                     'unexpected implementation snapshot',
-                );
-            if (check)
-                assert(
-                    task.task_type === 'verification' &&
-                        check.head_commit_sha === patch.head_commit_sha,
-                    'verification evidence is for a different task or commit',
                 );
             if (review)
                 assert(
@@ -512,8 +512,40 @@ export class PlatformService {
                 run.patchset_id = patchset.id;
                 task.patchset_id = patchset.id;
             }
-            const quality_check = check ? saveCheck(state, patch.id, check, task) : null;
-            const submittedReview = review ? saveReview(state, patch.id, review) : null;
+            // v4（ADR-004）：实现任务的成功完成必须携带平台捕获的通过 gate，
+            // 且在 PatchSet 创建之后同一事务内绑定到该 PatchSet。
+            if (check) {
+                const boundPatch = patchset ?? patch;
+                const release = this.executionRelease(run);
+                const v4Implementation =
+                    task.task_type === 'implementation' &&
+                    release?.manifest?.workflow_version === 4;
+                assert(
+                    boundPatch && boundPatch.run_id === run.id,
+                    'task has no PatchSet for this run',
+                    'CONFLICT',
+                );
+                assert(
+                    task.task_type === 'verification' || v4Implementation,
+                    'quality checks are bound to verification or v4 implementation tasks',
+                    'CONFLICT',
+                );
+                assert(
+                    check.head_commit_sha === boundPatch.head_commit_sha,
+                    'verification evidence is for a different task or commit',
+                );
+            }
+            if (to === 'succeeded' && task.task_type === 'implementation') {
+                const release = this.executionRelease(run);
+                if (release?.manifest?.workflow_version === 4)
+                    assert(
+                        check?.status === 'passed',
+                        'v4 implementation requires a passing build-and-test gate',
+                    );
+            }
+            const boundPatch = patchset ?? patch;
+            const quality_check = check ? saveCheck(state, boundPatch.id, check, task) : null;
+            const submittedReview = review ? saveReview(state, boundPatch.id, review) : null;
             return {
                 ...updateTask(state, run, task, to, result),
                 patchset,

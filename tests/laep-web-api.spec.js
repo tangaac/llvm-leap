@@ -45,9 +45,9 @@ test('web-api: GET command-center / workflows / roles', async () => {
     assert.equal(res.payload.counts.work_items, 0);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/workflows'), res);
-    // listCurrent 只暴露每个 workflow 的最新版本：引入 v3 后即 v3（含 published contract）。
+    // listCurrent 只暴露每个 workflow 的最新版本：引入 v4 后即 v4（含 published contract）。
     const pilot = res.payload.find((row) => row.id === 'llvm.issue-fix');
-    assert.equal(pilot.version, 3);
+    assert.equal(pilot.version, 4);
     assert.equal(res.payload.some((row) => row.id === 'llvm.issue-fix' && row.version === 1), false);
     assert.match(pilot.published_contract.digest, /^[a-f0-9]{64}$/);
     res = fakeRes();

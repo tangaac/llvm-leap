@@ -137,10 +137,15 @@ export function patchsetGate(state, patchsetId) {
 }
 
 function isVerifiedRunCheck(state, patch, check) {
+    const run = state.workflow_runs?.[patch.run_id];
     const task = state.tasks?.[check.task_id];
+    // v4（ADR-004）：独立 verify 任务取消，质量门由实现任务的平台捕获
+    // gate 证据承担；v2/v3 仍只认 verification 任务。
+    const gateTypes =
+        run?.workflow_version >= 4 ? ['verification', 'implementation'] : ['verification'];
     return (
         task?.run_id === patch.run_id &&
-        task.task_type === 'verification' &&
+        gateTypes.includes(task.task_type) &&
         task.status === 'succeeded' &&
         task.patchset_id === patch.id &&
         check.head_commit_sha === patch.head_commit_sha &&

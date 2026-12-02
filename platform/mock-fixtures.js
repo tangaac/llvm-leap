@@ -86,7 +86,14 @@ export async function seedMockFixtures(home) {
             llvm_revision: `mock-rev-${spec.key}`,
             created_by: 'mock-fixture-seeder',
         });
-        const started = await service.startRun(item.id, spec.workflow, registry.latestVersion(spec.workflow), {
+        const started = await service.startRun(
+            item.id,
+            spec.workflow,
+            // v4 起实现角色自带构建/测试 gate（ADR-004），种子场景的旧形态
+            // 演示数据（verification 任务绑定）只在 v3 语义下成立；v4 由真实链
+            // 演练与单元测试覆盖。后续项：补充 v4 形态的种子场景。
+            spec.workflow === 'llvm.patch-review' ? registry.latestVersion(spec.workflow) : 3,
+            {
             created_by: 'mock-fixture-seeder',
             idempotency_key: `mock-suite:v1:run:${spec.key}`,
             config: { fixture: MARKER, scenario: spec.key },

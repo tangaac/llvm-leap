@@ -1,7 +1,20 @@
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
+import { platform as osPlatform, arch as osArch } from 'node:os';
 import { redactSessionText } from './redaction.js';
-import { bindRoleSession, rolePoliciesAvailable } from '../workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
+import {
+    bindRoleSession as bindIssueFixV2Session,
+    rolePoliciesAvailable as issueFixV2PoliciesAvailable,
+} from '../workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
+import {
+    bindRoleSession as bindIssueFixV3Session,
+    rolePoliciesAvailable as issueFixV3PoliciesAvailable,
+} from '../workflows/releases/llvm.issue-fix.v3/dsh-policy.js';
+import {
+    bindRoleSession as bindIssueFixV4Session,
+    createAttempt as createIssueFixV4Attempt,
+    rolePoliciesAvailable as issueFixV4PoliciesAvailable,
+} from '../workflows/releases/llvm.issue-fix.v4/dsh-policy.js';
 import { runDshAgent } from './dsh-agent.js';
 import { runtimeConfig } from './runtime-config.js';
 const schema = {
@@ -103,13 +116,39 @@ function redactOutput(value) {
     return value;
 }
 
+// 角色策略模块按运行钉住的契约版本选择（BUG-005 根因修复）：active Map
+// 与 preset 前缀都是版本私有状态（v2 前缀 `laep-issue-fix-v2-`，v3 前缀
+// `laep-issue-fix-v3-`）。此前 v3 运行也绑进 v2 模块，v2 的 agent/created
+// 守卫读不到 v2 前缀即判 "DSH selected an unexpected LAEP preset."。
+// 版本回退兼容：未知版本按 v2 处理（与 index.js 的双版本装配一致）。
+const ISSUE_FIX_POLICIES = {
+    2: {
+        bindRoleSession: bindIssueFixV2Session,
+        rolePoliciesAvailable: issueFixV2PoliciesAvailable,
+    },
+    3: {
+        bindRoleSession: bindIssueFixV3Session,
+        rolePoliciesAvailable: issueFixV3PoliciesAvailable,
+    },
+    4: {
+        bindRoleSession: bindIssueFixV4Session,
+        createAttempt: createIssueFixV4Attempt,
+        rolePoliciesAvailable: issueFixV4PoliciesAvailable,
+        buildCapable: true,
+    },
+};
+
+function issueFixPolicyFor(release) {
+    return ISSUE_FIX_POLICIES[release?.manifest?.workflow_version] ?? ISSUE_FIX_POLICIES[2];
+}
+
 export function dshExecutor(
     exec,
     {
         runAgent: runAgentFn = runDshAgent,
         mainCheckout = runtimeConfig().mainCheckout,
         writesEnabled = () => process.env.LAEP_ENABLE_AGENT_WRITES === '1',
-        policiesAvailable = rolePoliciesAvailable,
+        policiesAvailable: injectedPoliciesAvailable,
     } = {},
 ) {
     return async ({ role, task, workItem, context }) => {
@@ -129,6 +168,22 @@ export function dshExecutor(
         }
         const release = context?.release;
         const roleSpec = release?.roles[task.task_type];
+        const issueFixPolicies = issueFixPolicyFor(release);
+        if (
+            issueFixPolicies.buildCapable &&
+            task.task_type === 'implementation' &&
+            process.env.LAEP_ENABLE_AGENT_BUILDS !== '1'
+        ) {
+            return {
+                status: 'waiting_human',
+                summary: '实施需要启用 Agent 构建执行（LAEP_ENABLE_AGENT_BUILDS=1）。',
+            };
+        }
+        const attempt =
+            issueFixPolicies.createAttempt && task.task_type === 'implementation'
+                ? issueFixPolicies.createAttempt()
+                : null;
+        const policiesAvailable = injectedPoliciesAvailable ?? issueFixPolicies.rolePoliciesAvailable;
         const workspacePath = release ? context.workspacePath : context?.workspacePath ?? workItem.workspace_path;
         const patch = context?.patch;
         if (release && (roleSpec?.role !== role || roleSpec?.policy !== task.tool_policy_id))
@@ -168,7 +223,17 @@ export function dshExecutor(
                 modelRoute,
                 ...(roleSpec ? { roleSession: {
                     preset: roleSpec.preset,
-                    bind: (sessionId) => bindRoleSession(sessionId, roleSpec, workspacePath),
+                    bind: (sessionId) => {
+                        const handle = issueFixPolicies.bindRoleSession(
+                            sessionId,
+                            roleSpec,
+                            workspacePath,
+                            attempt,
+                        );
+                        // 测试与诊断口：executor 创建的尝试证据存储经绑定句柄暴露。
+                        if (attempt) handle.__attempt = attempt;
+                        return handle;
+                    },
                 } } : {}),
             });
         } catch (error) {
@@ -205,6 +270,65 @@ export function dshExecutor(
             };
         }
         const output = release ? redactOutput(result.structured) : result.structured;
+        // v4 实现质量门：声明 completed 必须有平台捕获的通过 gate，且 gate 之后
+        // 无新的源码写入（证据不可由模型叙述，只能由 laep_build_test 产生）。
+        let buildGate = null;
+        if (attempt && task.task_type === 'implementation') {
+            const gate = attempt.gate();
+            const gatePassed =
+                gate && !gate.stale && !gate.timed_out && gate.exit_code === 0;
+            const gateEvidence = attempt.events().map((entry) => ({
+                step: entry.step,
+                command: entry.argv,
+                exit_code: entry.exit_code,
+                signal: entry.signal ?? null,
+                timed_out: entry.timed_out ?? false,
+                duration_ms: entry.duration_ms ?? null,
+                output_sha256: entry.output_sha256 ?? null,
+                tail: entry.tail ?? '',
+                at: entry.at ?? null,
+            }));
+            if (output.status === 'completed' && !gatePassed) {
+                return {
+                    status: 'failed',
+                    summary: !gate
+                        ? 'Implementation reported completed without a passing laep_build_test gate.'
+                        : gate.stale
+                          ? 'Source files changed after the last passing laep_build_test gate.'
+                          : 'The laep_build_test gate did not pass.',
+                    session_id: result.sessionId ?? null,
+                    execution_evidence: evidence,
+                    build_gate: { status: 'failed', evidence: gateEvidence },
+                };
+            }
+            if (gatePassed) {
+                const litTarget = process.env.LAEP_LIT_TARGET ?? '';
+                buildGate = {
+                    status: 'passed',
+                    check_type: 'build_and_lit',
+                    exit_code: gate.exit_code,
+                    command: gate.argv,
+                    summary: 'Implementation gate passed after final edit (build + lit suite).',
+                    environment_fingerprint: createHash('sha256')
+                        .update(
+                            JSON.stringify({
+                                platform: osPlatform(),
+                                arch: osArch(),
+                                path: process.env.PATH ?? '/usr/bin:/bin',
+                                generator: 'Ninja',
+                                configuration: [
+                                    '-DCMAKE_BUILD_TYPE=Release',
+                                    '-DLLVM_ENABLE_ASSERTIONS=ON',
+                                    '-DLLVM_TARGETS_TO_BUILD=LoongArch',
+                                ],
+                                target: litTarget,
+                            }),
+                        )
+                        .digest('hex'),
+                    evidence: gateEvidence,
+                };
+            }
+        }
         const status =
             output.status === 'completed'
                 ? 'succeeded'
@@ -215,6 +339,7 @@ export function dshExecutor(
             ...output,
             session_id: result.sessionId ?? null,
             status,
+            ...(buildGate ? { build_gate: buildGate } : {}),
             ...(evidence ? { execution_evidence: evidence } : {}),
         };
     };

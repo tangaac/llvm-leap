@@ -174,9 +174,41 @@ export class WorkflowRunner {
                 };
             }
             if (task.task_type === 'implementation' && output.status === 'succeeded') {
+                // 平台层防线：v4 成功完成必须携带平台捕获的通过 gate（ADR-004）。
+                // executor 已强制，这里防 mock/future harness 绕过适配器。
+                if (
+                    release?.manifest?.workflow_version >= 4 &&
+                    output.build_gate?.status !== 'passed'
+                ) {
+                    return {
+                        output: {
+                            ...output,
+                            status: 'failed',
+                            error:
+                                'v4 implementation requires a passing build-and-test gate (platform-captured evidence).',
+                        },
+                    };
+                }
                 try {
                     const snapshot = capture?.();
-                    if (snapshot) return { output, snapshot };
+                    if (snapshot) {
+                        // v4：实现角色自带构建/测试 gate 证据（平台捕获），与
+                        // 捕获的不可变 PatchSet 在同一事务内绑定（ADR-004）。
+                        const gate = output.build_gate;
+                        const check = gate
+                            ? {
+                                  check_type: gate.check_type ?? 'build_and_lit',
+                                  status: gate.status === 'passed' ? 'passed' : 'failed',
+                                  exit_code: gate.exit_code ?? null,
+                                  command: gate.command ?? '',
+                                  head_commit_sha: snapshot.head_commit_sha,
+                                  environment_fingerprint: gate.environment_fingerprint ?? null,
+                                  summary: gate.summary ?? '',
+                                  evidence: gate.evidence ?? [],
+                              }
+                            : null;
+                        return { output, snapshot, check };
+                    }
                     output = {
                         ...output,
                         status: 'waiting_human',

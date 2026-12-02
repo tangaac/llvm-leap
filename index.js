@@ -1,5 +1,6 @@
 import { installRolePolicies as installIssueFixV2Policies } from './platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
 import { installRolePolicies as installIssueFixV3Policies } from './platform/workflows/releases/llvm.issue-fix.v3/dsh-policy.js';
+import { installRolePolicies as installIssueFixV4Policies } from './platform/workflows/releases/llvm.issue-fix.v4/dsh-policy.js';
 import { installSessionObservability } from './platform/runtime/session-observability.js';
 import { WorkflowRegistry } from './platform/workflows/registry.js';
 import { defineLaepTools } from './platform/dsh-tools.js';
@@ -25,6 +26,7 @@ export function apply(ctx) {
     for (const [install, version] of [
         [installIssueFixV2Policies, 2],
         [installIssueFixV3Policies, 3],
+        [installIssueFixV4Policies, 4],
     ]) {
         const release = registry.release('llvm.issue-fix', version);
         if (release) install(ctx, release.roles);
