@@ -286,6 +286,14 @@ test('provisionLaepWorkspace: creates + persists workspace on a work item (idemp
     configureLaepHome(path.join(HOME, 'laep'));
     const { getRuntime } = await import('../platform/runtime.js');
     const service = getRuntime().service;
+    // 预写基线同步节流 stamp：fixture 已携带 refs/laep/upstream-main，
+    // 避免 provision 触发真实 GitHub fetch（网络抖动会拖垮整个测试文件）。
+    mkdirSync(path.join(HOME, 'laep'), { recursive: true });
+    writeFileSync(
+        path.join(HOME, 'laep', '.laep-upstream-fetch'),
+        String(Date.now()),
+        { mode: 0o600 },
+    );
 
     const wi = await service.createWorkItem({
         title: 'P2 provision 冒烟工单',

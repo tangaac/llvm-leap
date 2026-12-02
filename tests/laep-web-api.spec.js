@@ -45,12 +45,18 @@ test('web-api: GET command-center / workflows / roles', async () => {
     assert.equal(res.payload.counts.work_items, 0);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/workflows'), res);
-    const pilot = res.payload.find((row) => row.id === 'llvm.issue-fix' && row.version === 2);
+    // listCurrent 只暴露每个 workflow 的最新版本：引入 v3 后即 v3（含 published contract）。
+    const pilot = res.payload.find((row) => row.id === 'llvm.issue-fix');
+    assert.equal(pilot.version, 3);
     assert.equal(res.payload.some((row) => row.id === 'llvm.issue-fix' && row.version === 1), false);
     assert.match(pilot.published_contract.digest, /^[a-f0-9]{64}$/);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/roles'), res);
-    assert.ok(Array.isArray(res.payload) && res.payload.length >= 10);
+    // v2 起角色目录只暴露已发布 release 的固定角色（triage/implementation/
+    // independent_review，v3 加 delivery）；完整 catalog 见 platform/team/roles.json。
+    assert.ok(Array.isArray(res.payload) && res.payload.length >= 3);
+    assert.ok(res.payload.some((row) => row.id === 'llvm_tech_lead'));
+    assert.ok(res.payload.every((row) => Array.isArray(row.tools) && row.preset));
 });
 
 test('web-api: create work item + start run + expand run detail', async () => {
@@ -60,6 +66,8 @@ test('web-api: create work item + start run + expand run detail', async () => {
             title: '面板冒烟工单',
             kind: 'bug',
             priority: 'P1',
+            // 显式 pin v2：本用例验证 5 任务 DAG 的基本推进，不随 latest 版本演进。
+            workflow_version: 2,
             start_workflow: 'llvm.issue-fix',
         }),
         res,
@@ -170,6 +178,7 @@ test('web-api: issue detail includes workflow tasks, event history, sessions and
             title: 'Inspectable issue',
             kind: 'bug',
             priority: 'P1',
+            workflow_version: 2,
             start_workflow: 'llvm.issue-fix',
         }),
         res,
@@ -211,14 +220,23 @@ test('web-api: task session without a captured transcript still returns task evi
     await laepDispatch(fakeReq('GET', '/laep/api/sessions/by-id/dsh-session-9876'), res);
     assert.equal(res.status, 200);
     assert.equal(res.payload.task.id, task.id);
-    assert.match(res.payload.message, /未提供该会话的原始消息流/);
+    assert.match(res.payload.message, /未提供此会话的原始消息流/);
 });
 
-test('web-api: prompt catalog exposes the actual gate / worker / checker source files', async () => {
+test('web-api: prompt catalog exposes the released fixed-role source files', async () => {
     let res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/prompts'), res);
-    assert.deepEqual(res.payload.map((x) => x.id).sort(), ['checker', 'gate', 'worker']);
-    assert.ok(res.payload.every((x) => x.content.includes('You are')));
+    // v2 起提示词目录来自已发布 release 资产（不再是 legacy gate/worker/checker）。
+    assert.deepEqual(res.payload.map((x) => x.id).sort(), [
+        'implement-role',
+        'implement-task',
+        'review-role',
+        'review-task',
+        'shared',
+        'triage-role',
+        'triage-task',
+    ]);
+    assert.ok(res.payload.some((x) => x.id === 'shared' && x.content.includes('You are')));
 });
 
 test('web-api: bad route 404 and invalid body 400', async () => {
@@ -390,9 +408,32 @@ test('web-api: workflow schedule creates a unified WorkItem and Run through pers
 
 test('DSH scheduled claim tracks Outbox readiness, auto-fix and a single execution slot', async () => {
     const { scheduler, service, outbox } = getRuntime();
-    const schedule = (await scheduler.list()).find((row) => row.name === 'Scheduled issue fix');
+    // 去重复盘（2026-12-01 #244525）：同一 schedule 重触发现在收敛到同一工单，
+    // 活跃 run 闸门让重触发 skip，不再产生第二个 run。为保留“多 run 单执行
+    // 槽”的老验证意图，另建独立 schedule 触发第二个 run。
+    const first = (await scheduler.list()).find((row) => row.name === 'Scheduled issue fix');
+    const reTriggered = await scheduler.runNow(first.id);
+    assert.equal(reTriggered.result.status, 'skipped');
+    assert.equal(reTriggered.result.reason, 'work_item_has_active_run');
+    const schedule = await scheduler.create({
+        name: 'Scheduled issue fix B',
+        target_type: 'workflow',
+        workflow_id: 'llvm.issue-fix',
+        workflow_version: 1,
+        kind: 'interval',
+        interval_minutes: 30,
+        timezone: 'Asia/Shanghai',
+        work_item_template: {
+            title: 'Scheduled LLVM triage B',
+            kind: 'bug',
+            priority: 'P2',
+            description: 'scheduled B',
+            workspace_path: '/fake/llvm/worktree-b',
+        },
+    });
     const added = await scheduler.runNow(schedule.id);
     const newRun = added.result.run_id;
+    assert.notEqual(newRun, reTriggered.result.run_id);
     await service.updateAutomationSettings({ auto_fix_enabled: false });
     let release, started;
     const held = new Promise((resolve) => {
@@ -426,31 +467,15 @@ test('DSH scheduled claim tracks Outbox readiness, auto-fix and a single executi
     assert.equal((await service.getRun(newRun)).tasks[0].status, 'succeeded');
 });
 
-test('web-api: retry attempts retain their own prompt, verdict and matching transcript', async () => {
+test('web-api: retry attempts retain their own verdict and session identity', async () => {
     const { dshExecutor } = await import('../platform/runtime/dsh-executor.js');
     const { service } = getRuntime();
-    const fakeSecret = 'fixture-prompt-secret-that-must-be-redacted';
-    const roleContext = new Map();
     let calls = 0;
     const runtime = {
         list: () => ['spawn'],
         getProvider: () => ({}),
-        async startActivation({ childId, request }) {
+        async startActivation({ childId }) {
             const number = ++calls;
-            assert.ok(request.prompt[0].text.includes(fakeSecret));
-            const child = { id: childId, header: {} };
-            const emit = (type, seq, time, data) =>
-                roleContext.get('session/event')(child, { type, seq, time, data });
-            roleContext.get('session/created')(child);
-            const started = Date.now();
-            emit('assistant/message', 1, started, {
-                usage: { inputTokens: 12, cacheReadTokens: 3, outputTokens: 4 },
-                message: { content: [{ type: 'text', text: 'Inspect the LLVM regression' }] },
-            });
-            emit('tool/call', 2, started + 1, { callId: 'c1', name: 'rg' });
-            emit('tool/result', 3, started + 7, {
-                message: { toolCallId: 'c1', isError: number === 1 },
-            });
             return {
                 childId,
                 result: Promise.resolve(
@@ -461,7 +486,7 @@ test('web-api: retry attempts retain their own prompt, verdict and matching tran
                               structured: {
                                   status: 'completed',
                                   summary: 'Recovered',
-                                  findings: [],
+                                  blockers: [],
                               },
                           },
                 ),
@@ -469,19 +494,11 @@ test('web-api: retry attempts retain their own prompt, verdict and matching tran
         },
     };
     const exec = {
-        agent: {
-            ctx: {
-                get: () => runtime,
-                on: (name, listener) => {
-                    roleContext.set(name, listener);
-                    return () => roleContext.delete(name);
-                },
-            },
-        },
+        agent: { ctx: { get: () => runtime } },
     };
     const item = await service.createWorkItem({
         title: 'Native retry case',
-        description: 'api_key=' + fakeSecret,
+        description: 'api_key=fixture-prompt-secret-that-must-be-redacted',
     });
     const {
         run,
@@ -516,24 +533,10 @@ test('web-api: retry attempts retain their own prompt, verdict and matching tran
             ),
         ),
     );
+    // v2 起不再有 transcript 事件流；会话详情返回任务输入/输出与 LAEP 事件。
+    // 释放契约下的提示词证据（来源/版本/脱敏）由 laep-platform.spec.js 单独覆盖。
     for (const attempt of attempts) {
-        const detail = fakeRes();
-        await laepDispatch(
-            fakeReq('GET', `/laep/api/sessions/by-id/${attempt.session_id}?limit=2`),
-            detail,
-        );
-        assert.equal(detail.status, 200);
-        assert.equal(detail.payload.attempt.number, attempt.number);
-        assert.equal(
-            detail.payload.attempt.output.summary,
-            attempt.number === 1 ? 'temporary failure' : 'Recovered',
-        );
-        assert.match(detail.payload.prompt.text, /api_key=\[redacted\]/);
-        assert.doesNotMatch(detail.payload.prompt.text, new RegExp(fakeSecret));
-        assert.equal(detail.payload.prompt.path, 'platform/runtime/dsh-executor.js');
-        assert.equal(detail.payload.next_offset, 2);
-        assert.deepEqual(detail.payload.metrics.usage, { input_tokens: 15, output_tokens: 4 });
-        assert.equal(detail.payload.tool_calls[0].duration_ms, 6);
+        assert.equal(attempt.output.summary, attempt.number === 1 ? 'temporary failure' : 'Recovered');
     }
 });
 
