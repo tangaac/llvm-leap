@@ -1,0 +1,95 @@
+{
+    "id": "repo.issue-fix",
+    "version": 1,
+    "pack_id": "generic",
+    "name": "Generic Repository Issue Fix",
+    "description": "General-purpose repository automation DAG: triage → implement (with VerifierProfile & TaskTrackerTool) → independent review (parallel subagents) → deliver MR/PR → maintainer approval.",
+    "input_kinds": [
+        "bug",
+        "feature",
+        "ci_failure",
+        "performance",
+        "tech_debt",
+        "docs"
+    ],
+    "executor": "dsh",
+    "verifier_profile": "node-npm",
+    "tasks": [
+        {
+            "id": "triage",
+            "type": "triage",
+            "title": "Issue triage & root-cause plan",
+            "role": "tech_lead",
+            "executor": "dsh",
+            "model_route": "deepseek-chat",
+            "tool_policy": "read-only",
+            "skills": ["repo-triage-protocol"],
+            "acceptance": [
+                "Minimal reproduction steps and affected files are documented",
+                "Structured implementation and verification plan is produced"
+            ]
+        },
+        {
+            "id": "implement",
+            "type": "implementation",
+            "title": "Implement & verify in isolated workspace",
+            "role": "software_engineer",
+            "depends_on": ["triage"],
+            "executor": "dsh",
+            "model_route": "deepseek-reasoner",
+            "tool_policy": "workspace-write-no-push",
+            "verifier_profile": "node-npm",
+            "requires_build_gate": true,
+            "skills": ["safe-patch-discipline"],
+            "acceptance": [
+                "Minimal PatchSet is captured in isolated workspace",
+                "VerifierProfile gate passes with platform-captured evidence",
+                "No commit or push is performed"
+            ]
+        },
+        {
+            "id": "review",
+            "type": "independent_review",
+            "title": "Independent correctness & security review",
+            "role": "independent_reviewer",
+            "depends_on": ["implement"],
+            "executor": "dsh",
+            "model_route": "deepseek-reasoner",
+            "tool_policy": "read-only",
+            "requires_patch": true,
+            "skills": ["independent-review-checklist"],
+            "subagents": [
+                { "role": "independent_reviewer", "tool_policy": "read-only", "model_route": "deepseek-reasoner" },
+                { "role": "security_reviewer", "tool_policy": "read-only", "model_route": "deepseek-reasoner" }
+            ],
+            "acceptance": [
+                "Findings are recorded against the immutable PatchSet",
+                "No unresolved critical or high findings remain"
+            ]
+        },
+        {
+            "id": "deliver",
+            "type": "delivery",
+            "title": "Deliver PatchSet via Outbox MR/PR",
+            "role": "delivery_automation",
+            "depends_on": ["review"],
+            "tool_policy": "gitlab-delivery",
+            "requires_patch": true,
+            "acceptance": [
+                "ai/* branch pushed through transactional Outbox",
+                "Merge Request opened for the exact PatchSet"
+            ]
+        },
+        {
+            "id": "maintainer",
+            "type": "human_checkpoint",
+            "title": "Maintainer approval",
+            "role": "maintainer",
+            "depends_on": ["deliver"],
+            "tool_policy": "human-only",
+            "acceptance": [
+                "Human approval is bound to the exact PatchSet digest"
+            ]
+        }
+    ]
+}

@@ -6,10 +6,12 @@ import { Pill, TagChip, PrimButton, Section, EmptyState, PrimInput, Field } from
 import { useHost } from './host.jsx';
 
 function Knowledge() {
-    const { knowledgeEntries, narrow, act, busy } = useWorkspace();
+    const { knowledgeEntries, packs, activePack, narrow, act, busy } = useWorkspace();
     const { bi, t } = useLanguage();
     const { api } = useHost();
     const [query, setQuery] = useState('');
+    const currentPackObj = packs.find((p) => p.id === activePack);
+    const defaultCategory = currentPackObj?.knowledge_categories?.[0] ?? 'general';
 
     const filtered = knowledgeEntries.filter(
         (x) =>
@@ -159,16 +161,20 @@ function Knowledge() {
                             name="title"
                             required
                             placeholder={bi(
-                                'LoongArch ABI / TableGen 规则',
-                                'LoongArch ABI / TableGen rules',
+                                '架构规范 / 测试约定 / 常见故障排查',
+                                'Architecture guidelines / testing conventions / troubleshooting',
                             )}
                         />
                     </Field>
                     <Field label={bi('分类', 'Category')}>
-                        <PrimInput name="category" defaultValue="llvm" />
+                        <PrimInput
+                            key={defaultCategory}
+                            name="category"
+                            defaultValue={defaultCategory}
+                        />
                     </Field>
                     <Field label={bi('标签（逗号分隔）', 'Tags (comma-separated)')}>
-                        <PrimInput name="tags" placeholder="loongarch, tablegen, abi" />
+                        <PrimInput name="tags" placeholder="architecture, testing, security" />
                     </Field>
                     <Field label={bi('Markdown 内容', 'Markdown content')}>
                         <textarea

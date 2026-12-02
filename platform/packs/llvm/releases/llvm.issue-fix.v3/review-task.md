@@ -1,0 +1,1 @@
+Inspect the supplied diff and its verification evidence. Give evidence-backed findings anchored to the changed file and line wherever possible. Mark blocking correctness or regression findings high or critical. If verification or scope cannot be assessed, explain the missing evidence.

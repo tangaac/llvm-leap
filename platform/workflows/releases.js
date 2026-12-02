@@ -1,15 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { assert } from '../domain/model.js';
-import * as issueFixV2 from './releases/llvm.issue-fix.v2/contract.js';
-import * as issueFixV3 from './releases/llvm.issue-fix.v3/contract.js';
-import * as issueFixV4 from './releases/llvm.issue-fix.v4/contract.js';
+import { defaultPackRegistry } from '../packs/registry.js';
 
-const contracts = new Map([
-    ['llvm.issue-fix.v2', issueFixV2],
-    ['llvm.issue-fix.v3', issueFixV3],
-    ['llvm.issue-fix.v4', issueFixV4],
-]);
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 
 export function canonicalJson(value) {
@@ -24,12 +17,12 @@ export function canonicalJson(value) {
     );
 }
 
-export function loadRelease(definition) {
+export function loadRelease(definition, packRegistry = defaultPackRegistry()) {
     const id = definition.release;
     if (!id) return null;
-    const contract = contracts.get(id);
-    assert(contract, `unsupported workflow release ${id}`);
-    const root = new URL(`./releases/${id}/`, import.meta.url);
+    const entry = packRegistry.releaseEntry(id);
+    assert(entry && entry.contract, `unsupported workflow release ${id}`);
+    const root = entry.rootUrl ?? new URL(`./releases/${id}/`, import.meta.url);
     const read = (file) => readFileSync(new URL(file, root), 'utf8');
     const manifest = JSON.parse(read('manifest.json'));
     assert(
@@ -38,8 +31,12 @@ export function loadRelease(definition) {
             manifest.workflow_version === definition.version,
         'release identity does not match workflow',
     );
+    // Compare canonical digest without transient pack_id metadata injected by PackRegistry.
+    const { pack_id: _packId, ...rawDefinition } = definition;
+    const rawDigest = hash(canonicalJson(rawDefinition));
+    const fullDigest = hash(canonicalJson(definition));
     assert(
-        manifest.definition_sha256 === hash(canonicalJson(definition)),
+        manifest.definition_sha256 === rawDigest || manifest.definition_sha256 === fullDigest,
         'workflow definition digest mismatch',
     );
     const assets = Object.fromEntries(
@@ -51,5 +48,15 @@ export function loadRelease(definition) {
     );
     const roles = JSON.parse(assets['roles.json']);
     const schemas = JSON.parse(assets['schemas.json']);
-    return { manifest, digest: hash(canonicalJson(manifest)), roles, schemas, assets, contract };
+    return {
+        manifest,
+        digest: hash(canonicalJson(manifest)),
+        roles,
+        schemas,
+        assets,
+        contract: entry.contract,
+        policy: entry.policy ?? null,
+        buildCapable: Boolean(entry.buildCapable),
+        pack_id: entry.pack_id ?? null,
+    };
 }

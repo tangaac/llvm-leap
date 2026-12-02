@@ -31,6 +31,9 @@ const empty = () => ({
     audit_log: [],
     analytics_snapshots: [],
     knowledge_entries: {},
+    action_approvals: {},
+    webhook_deliveries: [],
+    webhook_rules: null,
     automation: { auto_fix_enabled: false },
 });
 export class JsonStore {

@@ -267,4 +267,102 @@ function WaitingRow({ run, tasks }) {
     );
 }
 
-export { CheckpointActions, RunActionBar, WaitingRow };
+// 高危动作审批队列（SecurityPolicy ActionApprovalQueue 与 Stuck 人工接管）。
+function ActionApprovalQueue({ approvals }) {
+    const { act, busy } = useWorkspace();
+    const { api } = useHost();
+    const { bi, relTime } = useLanguage();
+    const pending = (approvals ?? []).filter((a) => a.status === 'pending');
+
+    if (!pending.length) {
+        return (
+            <div style={{ ...TYPO.meta, color: T.fg3 }}>
+                {bi(
+                    '当前没有待审批的高危动作或卡死升级请求。',
+                    'No pending high-risk action approvals or stuck escalations.',
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {pending.map((item) => (
+                <div
+                    key={item.id}
+                    style={{
+                        borderTop: `1px solid ${T.hairline}`,
+                        paddingTop: 8,
+                        paddingLeft: 10,
+                        borderLeft: `2px solid ${item.risk === 'high' || item.risk === 'critical' ? T.err : T.warn}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                    }}
+                >
+                    <div
+                        style={{
+                            display: 'flex',
+                            gap: 8,
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        <b style={{ ...TYPO.body, fontWeight: 600 }}>
+                            {item.tool ?? item.action_type ?? 'action'}
+                        </b>
+                        <Pill s={item.risk ?? 'high'} />
+                        <span style={{ ...TYPO.meta, color: T.fg3 }}>
+                            {[item.run_id && `run:${item.run_id}`, item.task_id && `task:${item.task_id}`]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        </span>
+                        <span style={{ flex: 1 }} />
+                        <span style={{ ...TYPO.meta, color: T.fg3 }}>
+                            {relTime(item.created_at)}
+                        </span>
+                    </div>
+                    <div style={{ ...TYPO.meta, color: T.fg2, overflowWrap: 'anywhere' }}>
+                        {item.action_summary || item.reason || item.command || item.file_path || ''}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <PrimButton
+                            variant="primary"
+                            busy={busy === `action:approve:${item.id}`}
+                            disabled={busy != null}
+                            onClick={() =>
+                                act(`action:approve:${item.id}`, () =>
+                                    api(`action-approvals/${encodeURIComponent(item.id)}/decide`, {
+                                        body: { decision: 'approved', actor: 'maintainer' },
+                                    }),
+                                )
+                            }
+                        >
+                            {bi('批准放行', 'Approve action')}
+                        </PrimButton>
+                        <PrimButton
+                            variant="danger"
+                            busy={busy === `action:deny:${item.id}`}
+                            disabled={busy != null}
+                            onClick={() =>
+                                act(`action:deny:${item.id}`, () =>
+                                    api(`action-approvals/${encodeURIComponent(item.id)}/decide`, {
+                                        body: {
+                                            decision: 'rejected',
+                                            actor: 'maintainer',
+                                            note: 'Rejected by maintainer',
+                                        },
+                                    }),
+                                )
+                            }
+                        >
+                            {bi('拒绝拦截', 'Reject action')}
+                        </PrimButton>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+export { CheckpointActions, RunActionBar, WaitingRow, ActionApprovalQueue };

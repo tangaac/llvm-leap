@@ -21,7 +21,7 @@ export function validateWorktree(workspacePath, mainCheckout) {
         workspace.startsWith(main + path.sep) ||
         main.startsWith(workspace + path.sep)
     )
-        throw new Error('workspace must be separate from the main LLVM checkout');
+        throw new Error('workspace must be separate from the main repository checkout');
     if (!lstatSync(path.join(workspace, '.git')).isFile())
         throw new Error('workspace must be a linked Git worktree (.git file), not a primary clone');
     const root = realpathSync(git(['rev-parse', '--show-toplevel'], workspace));
@@ -29,7 +29,7 @@ export function validateWorktree(workspacePath, mainCheckout) {
     const commonDir = (dir) =>
         realpathSync(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], dir));
     if (commonDir(workspace) !== commonDir(main))
-        throw new Error('workspace must belong to the configured LLVM checkout');
+        throw new Error('workspace must belong to the configured repository checkout');
     const branch = git(['branch', '--show-current'], workspace);
     if (!branch.startsWith('ai/')) throw new Error('worktree branch must use the ai/ namespace');
     return { workspace, branch };

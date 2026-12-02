@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { T, PAD, R, FS, mono, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { PrimButton, Section, TabBar, EmptyState, Evidence } from './components.jsx';
+import { PrimButton, Section, TabBar, EmptyState, Evidence, TagChip } from './components.jsx';
 import { useHost } from './host.jsx';
 import { AgentCatalog } from './agent-catalog.jsx';
 import { WorkflowGraph } from './task-graph.jsx';
@@ -16,36 +16,50 @@ function Workflows() {
     const [editorOpen, setEditorOpen] = useState(false);
 
     const example = {
-        id: 'llvm.custom-workflow',
+        id: 'repo.custom-workflow',
+        pack_id: 'generic',
         version:
             wfs
-                .filter((x) => x.id === 'llvm.custom-workflow')
+                .filter((x) => x.id === 'repo.custom-workflow')
                 .reduce((m, x) => Math.max(m, x.version), 0) + 1,
-        name: 'Custom Workflow',
-        description: '',
+        name: 'Custom Engineering Workflow',
+        description: 'General-purpose custom DAG workflow',
         tasks: [
             {
                 id: 'triage',
                 type: 'analysis',
                 title: 'Analyze Issue',
-                role: 'llvm_tech_lead',
+                role: 'tech_lead',
+                executor: 'dsh',
+                model_route: 'fast',
                 depends_on: [],
-                acceptance: [],
+                acceptance: ['Root cause and impacted files identified'],
+            },
+            {
+                id: 'implement',
+                type: 'implementation',
+                title: 'Implement & Verify',
+                role: 'software_engineer',
+                executor: 'dsh',
+                model_route: 'strong',
+                verifier_profile: 'node-npm',
+                depends_on: ['triage'],
+                acceptance: ['Scoped patch with passing verification gate'],
             },
             {
                 id: 'review',
                 type: 'human_checkpoint',
                 title: 'Maintainer Review',
                 role: 'maintainer',
-                depends_on: ['triage'],
-                acceptance: [],
+                depends_on: ['implement'],
+                acceptance: ['Maintainer approval recorded'],
             },
         ],
     };
 
     const tabs = [
         ['definitions', bi('工作流定义', 'Workflow definitions')],
-        ['agents', bi('Agent 与提示词', 'Agents & prompts')],
+        ['agents', bi('执行器、角色与 Skills', 'Executors, Agents & Skills')],
     ];
 
     return (
@@ -95,6 +109,10 @@ function Workflows() {
                                         <span style={{ ...mono, fontSize: FS.hint, color: T.fg3 }}>
                                             {`${w.id}@v${w.version}`}
                                         </span>
+                                        {w.pack_id && <TagChip tag={`pack:${w.pack_id}`} compact />}
+                                        {w.verifier_profile && (
+                                            <TagChip tag={`verifier:${w.verifier_profile}`} compact />
+                                        )}
                                         <span style={{ flex: 1 }} />
                                         {!w.published_contract && (
                                             <PrimButton
@@ -151,10 +169,36 @@ function Workflows() {
                                                         marginTop: 6,
                                                     }}
                                                 >
-                                                    {[task.role, task.tool_policy]
+                                                    {[
+                                                        task.role,
+                                                        task.executor && `exec:${task.executor}`,
+                                                        task.model_route && `model:${task.model_route}`,
+                                                        task.verifier_profile &&
+                                                            `verify:${task.verifier_profile}`,
+                                                        task.tool_policy,
+                                                    ]
                                                         .filter(Boolean)
                                                         .join(' · ') || task.type}
                                                 </div>
+                                                {Array.isArray(task.subagents) &&
+                                                    task.subagents.length > 0 && (
+                                                        <div
+                                                            style={{
+                                                                display: 'flex',
+                                                                gap: 4,
+                                                                flexWrap: 'wrap',
+                                                                marginTop: 5,
+                                                            }}
+                                                        >
+                                                            {task.subagents.map((sub, i) => (
+                                                                <TagChip
+                                                                    key={i}
+                                                                    tag={`subagent:${sub.role ?? sub.id ?? i}`}
+                                                                    compact
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                    )}
                                                 {(task.acceptance ?? []).length ? (
                                                     <ul
                                                         style={{

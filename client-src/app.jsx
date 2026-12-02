@@ -1,6 +1,6 @@
 import React from 'react';
 import { WorkspaceProvider, useWorkspace } from './workspace-state.js';
-import { T, R } from './styles.js';
+import { T, R, inputStyle } from './styles.js';
 import { LanguageProvider, useLanguage } from './language.jsx';
 import { Overview } from './overview.jsx';
 import { IssueDetail } from './issue-detail.jsx';
@@ -50,6 +50,9 @@ export function App({ ctx }) {
 function WorkspaceShell() {
     const {
         cc,
+        packs,
+        activePack,
+        setActivePack,
         refreshing,
         failures,
         data,
@@ -102,7 +105,38 @@ function WorkspaceShell() {
                     flexWrap: 'wrap',
                 }}
             >
-                <strong style={{ fontSize: 13 }}>LAEP · LLVM Engineering Platform</strong>
+                <strong style={{ fontSize: 13 }}>LAEP · AI Engineering Platform</strong>
+                {packs.length > 0 && (
+                    <label
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontSize: 11,
+                            color: T.fg3,
+                        }}
+                    >
+                        <span>{bi('领域包', 'Domain Pack')}</span>
+                        <select
+                            aria-label={bi('切换领域包', 'Select Domain Pack')}
+                            value={activePack}
+                            onChange={(e) => setActivePack(e.target.value)}
+                            style={{
+                                ...inputStyle,
+                                width: 'auto',
+                                padding: '3px 8px',
+                                fontSize: 11,
+                            }}
+                        >
+                            <option value="all">{bi('全部领域包', 'All Packs')}</option>
+                            {packs.map((pack) => (
+                                <option key={pack.id} value={pack.id}>
+                                    {`${pack.name} (${pack.id})`}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                )}
                 <span style={{ flex: 1 }} />
                 <PrimButton
                     onClick={() => setLanguage(lang === 'zh' ? 'en' : 'zh')}

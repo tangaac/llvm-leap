@@ -28,7 +28,14 @@ import {
     setGitlabToken,
     testGitlabConnection,
 } from './integrations/gitlab.js';
+import {
+    handleWebhookEvent,
+    getWebhookRules,
+    updateWebhookRules,
+    listWebhookDeliveries,
+} from './integrations/webhooks.js';
 import { laepPromptTemplate, dshExecutor } from './runtime/dsh-executor.js';
+import { getExecutionEvents, getSessionHierarchyTree } from './runtime/session-observability.js';
 
 function pageSession(detail, url) {
     const query = new URL(url, 'http://dsh.internal').searchParams;
@@ -49,47 +56,80 @@ function pageSession(detail, url) {
     };
 }
 
-function roles() {
-    // 跟随 llvm.issue-fix 的最新已发布版本（目录即最新契约的角色面）。
-    const release = getRuntime().registry.release(
-        'llvm.issue-fix',
-        getRuntime().registry.latestVersion('llvm.issue-fix'),
-    );
-    if (!release) return [];
-    const catalog = JSON.parse(
-        readFileSync(new URL('./team/roles.json', import.meta.url), 'utf8'),
-    );
-    return Object.entries(release.roles).map(([taskType, role]) => {
-        const source = catalog.find((entry) => entry.id === role.role) ?? {};
-        return {
-            ...source,
-            id: role.role,
-            tools: role.tools,
-            policy: role.policy,
-            preset: role.preset,
-            task_type: taskType,
-            prompt_file: role.prompt.join(', '),
-            prompt: [release.assets['shared.md'], ...role.prompt.map((file) => release.assets[file])]
-                .filter(Boolean)
-                .join('\n\n'),
-        };
-    });
+function roles(packId = null) {
+    const { registry } = getRuntime();
+    const packs = registry.packs;
+    const workflows = registry.listCurrent({ packId });
+    const catalog = packs.rolesForPack(packId);
+    const out = [];
+    const seen = new Set();
+    for (const wf of workflows) {
+        const release = registry.release(wf.id, wf.version);
+        if (!release?.roles) continue;
+        for (const [taskType, role] of Object.entries(release.roles)) {
+            const key = `${wf.pack_id ?? 'default'}:${wf.id}:${taskType}:${role.role}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const source = catalog.find((entry) => entry.id === role.role) ?? {};
+            out.push({
+                ...source,
+                id: role.role,
+                pack_id: wf.pack_id ?? release.pack_id ?? source.pack_id ?? null,
+                workflow_id: wf.id,
+                workflow_version: wf.version,
+                tools: role.tools,
+                policy: role.policy,
+                preset: role.preset,
+                task_type: taskType,
+                prompt_file: (role.prompt ?? []).join(', '),
+                prompt: [
+                    release.assets?.['shared.md'],
+                    ...(role.prompt ?? []).map((file) => release.assets?.[file]),
+                ]
+                    .filter(Boolean)
+                    .join('\n\n'),
+            });
+        }
+    }
+    const emittedRoleIds = new Set(out.map((r) => `${r.pack_id ?? ''}:${r.id}`));
+    for (const entry of catalog) {
+        const key = `${entry.pack_id ?? ''}:${entry.id}`;
+        if (emittedRoleIds.has(key)) continue;
+        emittedRoleIds.add(key);
+        out.push({
+            ...entry,
+            tools: Array.isArray(entry.tools) ? entry.tools : [],
+            policy: entry.policy ?? null,
+            preset: entry.preset ?? `${entry.pack_id ?? 'generic'}-${entry.id}`,
+            task_type: entry.task_type ?? null,
+            prompt_file: entry.prompt_file ?? '',
+            prompt: entry.prompt ?? '',
+        });
+    }
+    return out;
 }
 
-function releasedPrompts() {
-    const release = getRuntime().registry.release(
-        'llvm.issue-fix',
-        getRuntime().registry.latestVersion('llvm.issue-fix'),
-    );
-    if (!release) return [];
-    return Object.entries(release.assets)
-        .filter(([file]) => file.endsWith('.md'))
-        .map(([file, content]) => ({
-            id: file.replace(/\.md$/, ''),
-            file,
-            content,
-            version: release.digest,
-        }));
+function releasedPrompts(packId = null) {
+    const { registry } = getRuntime();
+    const workflows = registry.listCurrent({ packId });
+    const out = [];
+    for (const wf of workflows) {
+        const release = registry.release(wf.id, wf.version);
+        if (!release?.assets) continue;
+        for (const [file, content] of Object.entries(release.assets)) {
+            if (!file.endsWith('.md')) continue;
+            out.push({
+                id: file.replace(/\.md$/, ''),
+                file,
+                content,
+                version: release.digest,
+                pack_id: wf.pack_id ?? release.pack_id ?? null,
+                workflow_id: wf.id,
+                workflow_version: wf.version,
+            });
+        }
+    }
+    return out;
 }
 
 const seg = (req) =>
@@ -99,7 +139,7 @@ const seg = (req) =>
         .split('/')
         .filter(Boolean);
 
-async function readBody(req) {
+async function readRawBody(req) {
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
@@ -107,7 +147,11 @@ async function readBody(req) {
         if (size > 1024 * 1024) throw new Error('request body exceeds 1 MiB');
         chunks.push(chunk);
     }
-    const raw = Buffer.concat(chunks).toString('utf8');
+    return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readBody(req) {
+    const raw = await readRawBody(req);
     return raw ? JSON.parse(raw) : {};
 }
 
@@ -199,11 +243,112 @@ export async function laepDispatch(
                 return send(200, gitlabConfig(getRuntime().store));
             if (p[0] === 'integrations' && p[1] === 'dsh-schedules' && p.length === 2)
                 return send(200, await listDshSchedules());
-            if (p[0] === 'workflows') return send(200, getRuntime().registry.listCurrent());
-            if (p[0] === 'roles') return send(200, roles());
+            if (p[0] === 'packs' && p.length === 1)
+                return send(200, getRuntime().registry.packs.list());
+            if (p[0] === 'packs' && p.length === 2) {
+                const pack = getRuntime().registry.packs.list().find((x) => x.id === p[1]);
+                if (!pack) return send(404, { error: 'pack not found' });
+                return send(200, pack);
+            }
+            if (p[0] === 'skills' && p.length === 1) {
+                const q = new URL(req.url, 'http://dsh.internal').searchParams;
+                const rt = getRuntime();
+                const list = rt.skills
+                    ? rt.skills.list({
+                          role: q.get('role') ?? undefined,
+                          packId: q.get('pack') ?? undefined,
+                      })
+                    : [];
+                return send(200, list);
+            }
+            if (p[0] === 'executors' && p.length === 1) {
+                const rt = getRuntime();
+                return send(
+                    200,
+                    rt.executors
+                        ? rt.executors.list()
+                        : [
+                              {
+                                  id: 'dsh',
+                                  name: 'DeepSeek Harness (DSH)',
+                                  status: 'active',
+                                  default: true,
+                                  capabilities: {
+                                      subagents: true,
+                                      structured_output: true,
+                                      tool_guards: true,
+                                      session_projections: true,
+                                  },
+                              },
+                          ],
+                );
+            }
+            if (p[0] === 'verifiers' && p.length === 1) {
+                const packId =
+                    new URL(req.url, 'http://dsh.internal').searchParams.get('pack') ?? null;
+                return send(200, getRuntime().verifiers.list(packId));
+            }
+            if (p[0] === 'subagents' && p.length === 1) {
+                const q = new URL(req.url, 'http://dsh.internal').searchParams;
+                const runId = q.get('run_id') ?? null;
+                const rt = getRuntime();
+                return send(200, {
+                    tree: rt.subagents.getTree({ runId }),
+                    hierarchy: getSessionHierarchyTree({ runId }),
+                    sessions: rt.subagents.listSessions({ runId }),
+                    alerts: rt.stuckDetector.alerts(),
+                    budgets: rt.budgetGuard.listSnapshots(),
+                    events: getExecutionEvents({ runId, limit: 200 }),
+                });
+            }
+            if (p[0] === 'task-trackers' && p.length === 1) {
+                const q = new URL(req.url, 'http://dsh.internal').searchParams;
+                const taskId = q.get('task_id') ?? null;
+                const rt = getRuntime();
+                return send(
+                    200,
+                    taskId ? rt.taskTracker.summary(taskId) : rt.taskTracker.allSnapshots(),
+                );
+            }
+            if (p[0] === 'action-approvals' && p.length === 1) {
+                const q = new URL(req.url, 'http://dsh.internal').searchParams;
+                return send(
+                    200,
+                    getRuntime().actionApprovals.list({
+                        status: q.get('status') ?? null,
+                        run_id: q.get('run_id') ?? null,
+                    }),
+                );
+            }
+            if (p[0] === 'webhooks' && p[1] === 'rules' && p.length === 2)
+                return send(200, getWebhookRules(getRuntime().store));
+            if (p[0] === 'webhooks' && p[1] === 'logs' && p.length === 2) {
+                const q = new URL(req.url, 'http://dsh.internal').searchParams;
+                return send(
+                    200,
+                    listWebhookDeliveries(getRuntime().store, {
+                        provider: q.get('provider') ?? null,
+                        limit: Number(q.get('limit') ?? 100),
+                    }),
+                );
+            }
+            if (p[0] === 'workflows') {
+                const packId =
+                    new URL(req.url, 'http://dsh.internal').searchParams.get('pack') ?? null;
+                return send(200, getRuntime().registry.listCurrent({ packId }));
+            }
+            if (p[0] === 'roles') {
+                const packId =
+                    new URL(req.url, 'http://dsh.internal').searchParams.get('pack') ?? null;
+                return send(200, roles(packId));
+            }
             if (p[0] === 'prompts' && p[1] === 'laep' && p.length === 2)
                 return send(200, laepPromptTemplate());
-            if (p[0] === 'prompts') return send(200, releasedPrompts());
+            if (p[0] === 'prompts') {
+                const packId =
+                    new URL(req.url, 'http://dsh.internal').searchParams.get('pack') ?? null;
+                return send(200, releasedPrompts(packId));
+            }
             if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list());
             if (p[0] === 'work-items' && p.length === 2)
                 return send(200, await service.getWorkItem(p[1]));
@@ -345,7 +490,58 @@ export async function laepDispatch(
             return send(200, out);
         }
         if (req.method === 'POST') {
+            // Webhook receivers need the raw request body for HMAC-SHA256 verification.
+            if (
+                p[0] === 'webhooks' &&
+                p.length === 2 &&
+                ['gitlab', 'github'].includes(p[1])
+            ) {
+                const rawBody = await readRawBody(req);
+                const payload = rawBody ? JSON.parse(rawBody) : {};
+                const rt = getRuntime();
+                const out = await handleWebhookEvent({
+                    provider: p[1],
+                    headers: req.headers ?? {},
+                    rawBody,
+                    payload,
+                    store: rt.store,
+                    service: rt.service,
+                    registry: rt.registry,
+                });
+                return send(200, out);
+            }
             const body = await readBody(req);
+            if (p[0] === 'webhooks' && p[1] === 'rules' && p.length === 2)
+                return send(200, await updateWebhookRules(getRuntime().store, body, operator?.id ?? 'web-user'));
+            if (p[0] === 'action-approvals' && p.length === 1)
+                return send(201, await getRuntime().actionApprovals.requestApproval(body));
+            if (p[0] === 'action-approvals' && p.length === 3 && p[2] === 'decide')
+                return send(
+                    200,
+                    await getRuntime().actionApprovals.decide(p[1], {
+                        decision: body.decision,
+                        actor: operator?.id ?? body.actor ?? 'maintainer',
+                        note: body.note ?? '',
+                    }),
+                );
+            if (p[0] === 'subagents' && p.length === 3 && p[2] === 'pause')
+                return send(200, getRuntime().subagents.pause(p[1], body.reason));
+            if (p[0] === 'subagents' && p.length === 3 && p[2] === 'resume')
+                return send(200, getRuntime().subagents.resume(p[1]));
+            if (p[0] === 'subagents' && p.length === 3 && p[2] === 'cancel')
+                return send(200, getRuntime().subagents.cancel(p[1], body.reason));
+            if (p[0] === 'subagents' && p.length === 3 && p[2] === 'steer') {
+                const out = getRuntime().subagents.injectSteering(p[1], body.instruction, {
+                    actor: operator?.id ?? body.actor ?? 'operator',
+                    resumeIfPaused: Boolean(body.resume),
+                });
+                await getRuntime().store.transaction((s) =>
+                    audit(s, operator?.id ?? 'web-user', 'subagent.steer', 'subagent', p[1], {
+                        instruction: String(body.instruction ?? '').slice(0, 300),
+                    }),
+                );
+                return send(200, out);
+            }
             if (p[0] === 'workflows' && p.length === 1) {
                 if (
                     getRuntime()
@@ -410,6 +606,13 @@ export async function laepDispatch(
                         body.start_workflow,
                         body.workflow_version ??
                             getRuntime().registry.latestVersion(body.start_workflow),
+                        {
+                            pack_id: body.pack_id ?? w.pack_id ?? undefined,
+                            executor: body.executor ?? undefined,
+                            verifier_profile: body.verifier_profile ?? undefined,
+                            budget: body.budget ?? undefined,
+                            model_policy: body.model_policy ?? undefined,
+                        },
                     );
                     return send(200, { work_item: w, ...started });
                 }

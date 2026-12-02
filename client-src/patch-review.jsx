@@ -272,7 +272,7 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
     );
 }
 
-function PatchDecisionForm({ kind, draft, setDraft, busy, onSubmit, onCancel }) {
+function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, onCancel }) {
     const { bi, t } = useLanguage();
     const summaryLabel =
         kind === 'approve'
@@ -296,16 +296,33 @@ function PatchDecisionForm({ kind, draft, setDraft, busy, onSubmit, onCancel }) 
             style={{ flex: '1 1 100%', display: 'grid', gap: 8, marginTop: 8 }}
         >
             {kind === 'test' && (
-                <input
-                    style={inputStyle}
-                    aria-label={bi('实际检查命令', 'Check command')}
-                    placeholder={bi(
-                        '实际检查命令，例如 ninja check-llvm',
-                        'Command actually run, for example ninja check-llvm',
-                    )}
-                    value={draft.command}
-                    onChange={(e) => setDraft((v) => ({ ...v, command: e.target.value }))}
-                />
+                <>
+                    <select
+                        style={inputStyle}
+                        aria-label={bi('验证配置 (VerifierProfile)', 'VerifierProfile')}
+                        value={draft.check_type}
+                        onChange={(e) => setDraft((v) => ({ ...v, check_type: e.target.value }))}
+                    >
+                        <option value="verification">
+                            {bi('通用验证 (verification)', 'Generic verification')}
+                        </option>
+                        {(verifiers ?? []).map((v) => (
+                            <option key={v.id} value={v.check_type ?? v.id}>
+                                {`${v.name ?? v.id} (${v.id})`}
+                            </option>
+                        ))}
+                    </select>
+                    <input
+                        style={inputStyle}
+                        aria-label={bi('实际检查命令', 'Check command')}
+                        placeholder={bi(
+                            '实际检查命令，例如 npm test / cargo test / go test ./...',
+                            'Command actually run, e.g. npm test / cargo test / go test ./...',
+                        )}
+                        value={draft.command}
+                        onChange={(e) => setDraft((v) => ({ ...v, command: e.target.value }))}
+                    />
+                </>
             )}
             <textarea
                 style={inputStyle}
@@ -398,11 +415,17 @@ function PatchFindingsList({ findings, busy, onResolve }) {
 
 function PatchCard({ patch: p, workspacePath: ws }) {
     const openDiffViewer = useDiffViewer();
-    const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say } = useWorkspace();
+    const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say, verifiers } =
+        useWorkspace();
     const { bi, t } = useLanguage();
     const { api, betterSidebarService } = useHost();
     const [decisionForm, setDecisionForm] = useState(null);
-    const [decisionDraft, setDecisionDraft] = useState({ summary: '', command: '', findings: '' });
+    const [decisionDraft, setDecisionDraft] = useState({
+        summary: '',
+        command: '',
+        check_type: 'verification',
+        findings: '',
+    });
 
     const open = !!expanded[p.id];
     const d = patchDetails[p.id];
@@ -423,7 +446,12 @@ function PatchCard({ patch: p, workspacePath: ws }) {
 
     const beginDecision = (kind) => {
         setDecisionForm(kind);
-        setDecisionDraft({ summary: '', command: '', findings: '' });
+        setDecisionDraft({
+            summary: '',
+            command: '',
+            check_type: verifiers?.[0]?.check_type ?? 'verification',
+            findings: '',
+        });
     };
 
     const submitDecision = async (event) => {
@@ -466,7 +494,7 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                 await api(`patchsets/${p.id}/checks`, {
                     body: {
                         status: 'passed',
-                        check_type: 'llvm-test',
+                        check_type: decisionDraft.check_type || 'verification',
                         command: decisionDraft.command.trim(),
                         summary,
                         evidence: [decisionDraft.command.trim()],
@@ -604,6 +632,7 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                                 kind={decisionForm}
                                 draft={decisionDraft}
                                 setDraft={setDecisionDraft}
+                                verifiers={verifiers}
                                 busy={busy}
                                 onSubmit={submitDecision}
                                 onCancel={() => setDecisionForm(null)}

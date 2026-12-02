@@ -44,7 +44,7 @@ export class KnowledgeService {
                 id: id('know'),
                 title,
                 content,
-                category: String(input.category ?? 'llvm').slice(0, 80),
+                category: String(input.category ?? 'general').slice(0, 80),
                 tags,
                 status: 'draft',
                 source_ref: input.source_ref ?? null,

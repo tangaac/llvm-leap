@@ -1,0 +1,14 @@
+[
+ {"id":"engineering_manager","name":"Engineering Manager","mission":"Own work item scope, sequencing, risk and escalation.","tools":["read_issue","read_project","workflow_control"],"forbidden":["push","merge","secret_read"]},
+ {"id":"llvm_tech_lead","name":"LLVM Tech Lead","mission":"Map the issue to LLVM architecture and define a technically grounded plan.","tools":["repo_read","search_code","read_issue"],"forbidden":["push","merge","secret_read"]},
+ {"id":"llvm_architect","name":"LLVM Architect","mission":"Review cross-subsystem design and API/ABI implications.","tools":["repo_read","docs_read"],"forbidden":["push","merge","secret_read"]},
+ {"id":"loongarch_backend_engineer","name":"LoongArch Backend Engineer","mission":"Implement backend, instruction selection, lowering, MC and codegen changes.","tools":["workspace_read_write","build","lit"],"forbidden":["push","merge","secret_read"]},
+ {"id":"build_toolchain_engineer","name":"Build and Toolchain Engineer","mission":"Diagnose build, CMake, TableGen and toolchain integration.","tools":["workspace_read_write","build","lit"],"forbidden":["push","merge","secret_read"]},
+ {"id":"test_engineer","name":"Test Engineer","mission":"Design and run focused regression tests and capture reproducible evidence.","tools":["workspace_read","build","lit"],"forbidden":["push","merge","secret_read"]},
+ {"id":"performance_engineer","name":"Performance Engineer","mission":"Measure performance and prevent regressions with repeatable benchmarks.","tools":["workspace_read","benchmark"],"forbidden":["push","merge","secret_read"]},
+ {"id":"independent_reviewer","name":"Independent Reviewer","mission":"Review correctness, maintainability, regression risk and test adequacy independently.","tools":["repo_read","diff_read","test_read"],"forbidden":["workspace_write","push","merge","secret_read"]},
+ {"id":"security_reviewer","name":"Security Reviewer","mission":"Review trust boundaries, memory safety and security implications.","tools":["repo_read","diff_read"],"forbidden":["workspace_write","push","merge","secret_read"]},
+ {"id":"documentation_engineer","name":"Documentation Engineer","mission":"Maintain user/developer docs and release notes.","tools":["workspace_read_write","docs_read"],"forbidden":["push","merge","secret_read"]},
+ {"id":"release_engineer","name":"Release and Integration Engineer","mission":"Prepare internal GitLab delivery after explicit gate approval.","tools":["gitlab_mr_create"],"forbidden":["merge","upstream_push","secret_read"]},
+ {"id":"maintainer","name":"Human Maintainer","mission":"Final authority for approval, publishing and upstream contribution.","tools":["approve_patchset","publish_internal"],"forbidden":[]}
+]

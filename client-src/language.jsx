@@ -30,6 +30,10 @@ const AUDIT_LABEL = {
     'automation.settings.update': ['自动化设置已更新', 'Automation settings updated'],
     'gitlab.config': ['GitLab 配置已更新', 'GitLab settings updated'],
     'gitlab.token': ['GitLab Token 已更新', 'GitLab token updated'],
+    'action_approval.create': ['已创建动作审批', 'Action approval created'],
+    'action_approval.decide': ['动作审批已裁决', 'Action approval decided'],
+    'webhook.rules.update': ['Webhook 规则已更新', 'Webhook rules updated'],
+    'webhook.receive': ['收到 Webhook 事件', 'Webhook received'],
     'mock.scenario.seed': ['模拟场景已初始化', 'Mock scenario seeded'],
     'mock.knowledge.seed': ['模拟知识条目已初始化', 'Mock knowledge seeded'],
     'mock.fixture_set.seed': ['模拟夹具集已初始化', 'Mock fixture set seeded'],
@@ -70,6 +74,9 @@ const EVENT_LABEL = {
     KnowledgeEntryApproved: ['知识条目已批准', 'Knowledge entry approved'],
     KnowledgeEntryArchived: ['知识条目已归档', 'Knowledge entry archived'],
     AutomationSettingsUpdated: ['自动化设置已更新', 'Automation settings updated'],
+    ActionApprovalRequested: ['请求高危动作审批', 'Action approval requested'],
+    ActionApprovalDecided: ['高危动作审批已裁决', 'Action approval decided'],
+    WebhookTriggered: ['Webhook 触发工作流', 'Webhook triggered workflow'],
     MockFixtureSetSeeded: ['模拟夹具集已初始化', 'Mock fixture set seeded'],
 };
 

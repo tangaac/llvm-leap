@@ -26,6 +26,7 @@ function WorkspaceProvider({ children }) {
     const panelRef = useRef(null);
     const narrow = useNarrow(panelRef);
     const [view, setView] = useState('dash');
+    const [activePack, setActivePack] = useState('all');
     const [selectedWorkItem, setSelectedWorkItem] = useState(null);
     const [selectedTask, setSelectedTask] = useState(null);
     const [selectedSession, setSelectedSession] = useState(null);
@@ -174,15 +175,63 @@ function WorkspaceProvider({ children }) {
         [data.workItems, data.cc],
     );
 
+    const allWfs = data.wfs ?? [];
+    const allRoles = data.roles ?? [];
+    const allWorkItems = data.workItems ?? data.cc?.work_items ?? [];
+    const allRuns = data.runs ?? [];
+    const packs = data.packs ?? [];
+    const matchPack = useCallback(
+        (packId) => activePack === 'all' || !packId || packId === activePack,
+        [activePack],
+    );
+    const filteredWfs = useMemo(
+        () =>
+            activePack === 'all'
+                ? allWfs
+                : allWfs.filter((wf) => (wf.pack_id ?? 'generic') === activePack),
+        [allWfs, activePack],
+    );
+    const filteredRoles = useMemo(
+        () =>
+            activePack === 'all'
+                ? allRoles
+                : allRoles.filter((role) => !role.pack_id || role.pack_id === activePack),
+        [allRoles, activePack],
+    );
+    const filteredWorkItems = useMemo(
+        () =>
+            activePack === 'all'
+                ? allWorkItems
+                : allWorkItems.filter((item) => matchPack(item.pack_id)),
+        [allWorkItems, activePack, matchPack],
+    );
+    const filteredRuns = useMemo(
+        () =>
+            activePack === 'all' ? allRuns : allRuns.filter((run) => matchPack(run.pack_id)),
+        [allRuns, activePack, matchPack],
+    );
+
     const value = useMemo(
         () => ({
             // 数据集
             data,
             cc: data.cc,
-            workItems: data.workItems ?? data.cc?.work_items ?? [],
+            packs,
+            activePack,
+            setActivePack,
+            executors: data.executors ?? [],
+            verifiers: data.verifiers ?? [],
+            skills: data.skills ?? [],
+            subagents: data.subagents ?? { sessions: [], trees: [] },
+            actionApprovals: data.actionApprovals ?? [],
+            webhookRules: data.webhookRules ?? null,
+            webhookLogs: data.webhookLogs ?? [],
+            allWfs,
+            allWorkItems,
+            workItems: filteredWorkItems,
             health: data.health,
-            wfs: data.wfs ?? [],
-            roles: data.roles ?? [],
+            wfs: filteredWfs,
+            roles: filteredRoles,
             promptFiles: data.promptFiles ?? [],
             laepTemplate: data.laepTemplate,
             schedules: data.schedules ?? [],
@@ -190,7 +239,7 @@ function WorkspaceProvider({ children }) {
             sessions: data.sessions ?? [],
             dshSchedules: data.dshSchedules ?? { available: false, items: [] },
             analytics: data.analytics,
-            runs: data.runs ?? [],
+            runs: filteredRuns,
             auditRows: data.auditRows ?? [],
             eventRows: data.eventRows ?? [],
             scheduleRuns: data.scheduleRuns ?? [],
@@ -245,6 +294,14 @@ function WorkspaceProvider({ children }) {
         }),
         [
             data,
+            packs,
+            activePack,
+            allWfs,
+            allWorkItems,
+            filteredWorkItems,
+            filteredWfs,
+            filteredRoles,
+            filteredRuns,
             narrow,
             view,
             selectedWorkItem,

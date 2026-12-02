@@ -3,12 +3,16 @@
 const MOCK_PREFIX_RE = /^\[MOCK\](?:\[[^\]]+\])?\s*/i;
 
 const WORKFLOW_FALLBACK = {
+    'repo.issue-fix': ['通用仓库问题修复', 'Generic repository issue fix'],
     'llvm.issue-fix': ['LLVM 问题修复', 'LLVM issue fix'],
     'llvm.patch-review': ['补丁独立审查', 'Independent patch review'],
 };
 
 const ROLE_FALLBACK = {
-    llvm_tech_lead: ['技术负责人', 'Technical lead'],
+    engineering_manager: ['工程经理', 'Engineering Manager'],
+    tech_lead: ['技术负责人', 'Tech Lead'],
+    software_engineer: ['软件工程师', 'Software Engineer'],
+    llvm_tech_lead: ['LLVM 技术负责人', 'LLVM Technical lead'],
     loongarch_backend_engineer: ['LoongArch 后端工程师', 'LoongArch backend engineer'],
     test_engineer: ['测试工程师', 'Test engineer'],
     independent_reviewer: ['独立审查员', 'Independent reviewer'],

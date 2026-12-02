@@ -6,9 +6,19 @@ import { PrimButton, Pill, Card, Section, Field, PrimInput, EmptyState } from '.
 import { useHost } from './host.jsx';
 
 function GitLabSettings() {
-    const { gitlabConfig, act, narrow, busy, say } = useWorkspace();
+    const {
+        gitlabConfig,
+        webhookRules,
+        webhookLogs,
+        packs,
+        allWfs,
+        act,
+        narrow,
+        busy,
+        say,
+    } = useWorkspace();
     const { api } = useHost();
-    const { bi } = useLanguage();
+    const { bi, fmtTime } = useLanguage();
     const [gitlabTest, setGitlabTest] = useState(null);
     const [gitlabProjects, setGitlabProjects] = useState([]);
     const [mergeRequests, setMergeRequests] = useState([]);
@@ -207,6 +217,133 @@ function GitLabSettings() {
                     </EmptyState>
                 )}
             </Section>
+
+            <Card
+                title={bi('Webhook 事件触发规则 (GitLab / GitHub)', 'Webhook Trigger Rules (GitLab / GitHub)')}
+                style={{ gridColumn: '1 / -1' }}
+            >
+                <div style={{ fontSize: FS.hint, color: T.fg3, marginBottom: 10 }}>
+                    {bi(
+                        '入口：POST /laep/api/webhooks/gitlab 与 POST /laep/api/webhooks/github（支持签名校验、delivery_id 幂等去重；GitHub 保持只读）。',
+                        'Endpoints: POST /laep/api/webhooks/gitlab and POST /laep/api/webhooks/github (signature verified, delivery_id deduplicated; GitHub stays read-only).',
+                    )}
+                </div>
+                <form
+                    onSubmit={async (event) => {
+                        event.preventDefault();
+                        const f = new FormData(event.currentTarget);
+                        await act('webhook:rules', () =>
+                            api('webhooks/rules', {
+                                body: {
+                                    enabled: f.get('enabled') === 'on',
+                                    default_pack_id: f.get('default_pack_id') || 'generic',
+                                    default_workflow_id: f.get('default_workflow_id') || 'repo.issue-fix',
+                                    auto_start_workflow: f.get('auto_start_workflow') === 'on',
+                                    issue_trigger_labels: String(f.get('issue_trigger_labels') ?? '')
+                                        .split(',')
+                                        .map((x) => x.trim())
+                                        .filter(Boolean),
+                                },
+                            }),
+                        );
+                    }}
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
+                        gap: 10,
+                    }}
+                >
+                    <Field label={bi('默认领域包', 'Default Domain Pack')}>
+                        <select
+                            name="default_pack_id"
+                            defaultValue={webhookRules?.default_pack_id ?? 'generic'}
+                            style={inputStyle}
+                        >
+                            {packs.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    {`${p.name} (${p.id})`}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <Field label={bi('默认触发工作流', 'Default Workflow')}>
+                        <select
+                            name="default_workflow_id"
+                            defaultValue={webhookRules?.default_workflow_id ?? 'repo.issue-fix'}
+                            style={inputStyle}
+                        >
+                            {allWfs.map((w) => (
+                                <option key={`${w.id}@${w.version}`} value={w.id}>
+                                    {`${w.name} (${w.id})`}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <Field label={bi('Issue 触发标签（逗号分隔）', 'Issue trigger labels')}>
+                        <PrimInput
+                            name="issue_trigger_labels"
+                            defaultValue={(webhookRules?.issue_trigger_labels ?? ['ai-fix', 'laep']).join(', ')}
+                        />
+                    </Field>
+                    <div
+                        style={{
+                            gridColumn: '1 / -1',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 16,
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+                            <input
+                                type="checkbox"
+                                name="enabled"
+                                defaultChecked={webhookRules?.enabled ?? true}
+                            />
+                            {bi('启用 Webhook 自动触发', 'Enable Webhook triggers')}
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+                            <input
+                                type="checkbox"
+                                name="auto_start_workflow"
+                                defaultChecked={webhookRules?.auto_start_workflow ?? true}
+                            />
+                            {bi('创建工单后自动启动 Run', 'Auto-start Run on WorkItem creation')}
+                        </label>
+                        <span style={{ flex: 1 }} />
+                        <PrimButton variant="primary" type="submit" disabled={busy != null}>
+                            {bi('保存 Webhook 规则', 'Save Webhook rules')}
+                        </PrimButton>
+                    </div>
+                </form>
+                {webhookLogs.length > 0 && (
+                    <div style={{ marginTop: 12, borderTop: `1px solid ${T.hairline}`, paddingTop: 8 }}>
+                        <b style={{ fontSize: 11, color: T.fg2 }}>
+                            {bi(`最近 Webhook 投递 (${webhookLogs.length})`, `Recent deliveries (${webhookLogs.length})`)}
+                        </b>
+                        {webhookLogs.slice(0, 8).map((entry, idx) => (
+                            <div
+                                key={entry.id ?? entry.delivery_id ?? idx}
+                                style={{
+                                    display: 'flex',
+                                    gap: 8,
+                                    fontSize: 11,
+                                    padding: '4px 0',
+                                    color: T.fg2,
+                                }}
+                            >
+                                <span>{entry.provider}</span>
+                                <span>{entry.event}</span>
+                                <Pill s={entry.status === 'processed' ? 'succeeded' : 'skipped'} />
+                                <span style={{ color: T.fg3 }}>{entry.action}</span>
+                                <span style={{ marginLeft: 'auto', color: T.fg3 }}>
+                                    {fmtTime(entry.received_at)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </Card>
         </div>
     );
 }

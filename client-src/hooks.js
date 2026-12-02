@@ -21,6 +21,14 @@ const WORKSPACE_RESOURCES = {
     cc: 'command-center',
     workItems: 'work-items?limit=500',
     health: 'health',
+    packs: 'packs',
+    executors: 'executors',
+    verifiers: 'verifiers',
+    skills: 'skills',
+    subagents: 'subagents',
+    actionApprovals: 'action-approvals',
+    webhookRules: 'webhooks/rules',
+    webhookLogs: 'webhooks/logs',
     wfs: 'workflows',
     roles: 'roles',
     promptFiles: 'prompts',
@@ -42,17 +50,17 @@ const WORKSPACE_RESOURCES = {
 
 // 每页只声明自身需要的资源，避免轮询拉取无关历史和外部集成数据。
 const PAGE_RESOURCES = {
-    dash: ['cc', 'health', 'waitingQueue', 'deliveries'],
+    dash: ['cc', 'health', 'waitingQueue', 'deliveries', 'actionApprovals'],
     issues: ['cc', 'workItems', 'sessions'],
-    runs: ['cc', 'runs', 'sessions'],
-    review: ['cc'],
-    workflows: ['wfs', 'roles', 'promptFiles', 'laepTemplate', 'sessions'],
-    schedules: ['schedules', 'wfs', 'dshSchedules', 'scheduleRuns'],
-    sessions: ['sessions'],
+    runs: ['cc', 'runs', 'sessions', 'subagents', 'actionApprovals'],
+    review: ['cc', 'actionApprovals'],
+    workflows: ['wfs', 'roles', 'promptFiles', 'laepTemplate', 'sessions', 'skills'],
+    schedules: ['schedules', 'wfs', 'dshSchedules', 'scheduleRuns', 'webhookRules', 'webhookLogs'],
+    sessions: ['sessions', 'subagents'],
     knowledge: ['knowledgeEntries'],
     analytics: ['analytics'],
-    logs: ['cc', 'auditRows', 'eventRows'],
-    settings: ['cc', 'gitlabConfig', 'automation'],
+    logs: ['cc', 'auditRows', 'eventRows', 'subagents', 'actionApprovals'],
+    settings: ['cc', 'gitlabConfig', 'automation', 'webhookRules', 'webhookLogs'],
 };
 
 function useWorkspaceData(view) {
@@ -73,11 +81,14 @@ function useWorkspaceData(view) {
             setRefreshing(true);
 
             controller.promise = (async () => {
-                // 全局「新建工单」弹窗在任意页面都可打开，因此始终保留工作流列表。
+                // 全局顶部 Domain Pack 切换器与「新建工单」弹窗在任意页面都可打开，始终保留核心目录。
                 const activeView = viewRef.current;
                 const keys = new Set([
                     ...(PAGE_RESOURCES[activeView] ?? PAGE_RESOURCES.dash),
                     'wfs',
+                    'packs',
+                    'executors',
+                    'verifiers',
                 ]);
                 const resources = [...keys].map((key) => [key, WORKSPACE_RESOURCES[key]]);
                 const results = await Promise.allSettled(

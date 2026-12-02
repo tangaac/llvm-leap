@@ -6,7 +6,16 @@ import { T, PAD, FS, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
 
 function Schedules() {
-    const { act, narrow, schedules, scheduleRuns, busy, wfs, dshSchedules } = useWorkspace();
+    const {
+        act,
+        narrow,
+        schedules,
+        scheduleRuns,
+        webhookLogs,
+        busy,
+        wfs,
+        dshSchedules,
+    } = useWorkspace();
     const { api } = useHost();
     const { bi, t, fmtTime } = useLanguage();
     const [editingSchedule, setEditingSchedule] = useState(null);
@@ -205,7 +214,7 @@ function Schedules() {
                                 name="name"
                                 required
                                 defaultValue={editingSchedule?.name ?? ''}
-                                placeholder={bi('定时 LLVM 工作流', 'Scheduled LLVM workflow')}
+                                placeholder={bi('定时研发工作流', 'Scheduled engineering workflow')}
                             />
                         </Field>
                         <Field label={bi('调度目标', 'Schedule target')}>
@@ -398,6 +407,42 @@ function Schedules() {
                 ) : (
                     <EmptyState>
                         {bi('暂无调度执行记录。', 'No schedule execution records.')}
+                    </EmptyState>
+                )}
+            </Section>
+            <Section
+                title={bi('Webhook 最近触发日志', 'Recent Webhook Delivery Logs')}
+                count={webhookLogs.length}
+            >
+                {webhookLogs.length ? (
+                    webhookLogs.slice(0, 20).map((log, i) => (
+                        <div
+                            key={log.id ?? log.delivery_id ?? i}
+                            style={{
+                                borderTop: `1px solid ${T.hairline}`,
+                                padding: PAD.rowSub,
+                                display: 'flex',
+                                gap: 8,
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                fontSize: FS.meta,
+                            }}
+                        >
+                            <b>{`${log.provider ?? 'webhook'} · ${log.event ?? 'event'}`}</b>
+                            <Pill s={log.status === 'processed' ? 'succeeded' : 'skipped'} />
+                            <span style={{ color: T.fg3 }}>{log.delivery_id ?? log.id}</span>
+                            <span style={{ flex: 1 }} />
+                            <span style={{ color: T.fg3 }}>
+                                {log.summary || log.action || fmtTime(log.received_at)}
+                            </span>
+                        </div>
+                    ))
+                ) : (
+                    <EmptyState>
+                        {bi(
+                            '暂无 Webhook 触发记录。可在「设置 → GitLab / Webhooks」配置触发规则。',
+                            'No webhook deliveries recorded yet. Configure rules under Settings.',
+                        )}
                     </EmptyState>
                 )}
             </Section>

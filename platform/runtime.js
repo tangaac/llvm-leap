@@ -30,8 +30,6 @@ import { PersistentScheduler } from './application/scheduler.js';
 import { OutboxWorker } from './application/outbox.js';
 import { KnowledgeService } from './application/knowledge.js';
 import path from 'node:path';
-import { withTaskWorkspace } from './runtime/git-snapshot.js';
-import { verifyLlvmPatch } from './runtime/llvm-verifier.js';
 import { runtimeConfig } from './runtime/runtime-config.js';
 import { ensureLaepUpstreamSynced } from './runtime/upstream.js';
 import {
@@ -42,10 +40,17 @@ import {
 } from './integrations/gitlab.js';
 import {
     workspaceSlug,
-    ensureWorkspace,
-    auditWorktrees,
-    reclaimWorktree,
+    LocalGitWorktreeWorkspace,
 } from './runtime/workspace.js';
+import { createDefaultExecutorRegistry } from './runtime/executor-registry.js';
+import { ModelRouter, BudgetGuard } from './runtime/budget-guard.js';
+import { StuckDetector } from './runtime/stuck-detector.js';
+import { SubagentManager } from './runtime/subagents.js';
+import { VerifierRegistry, runVerifierProfile } from './runtime/verifier.js';
+import { SkillRegistry } from './runtime/skills.js';
+import { Condenser } from './runtime/condenser.js';
+import { TaskTracker } from './runtime/task-tracker.js';
+import { ActionApprovalQueue } from './runtime/security-policy.js';
 
 let RUNTIME = null;
 let RUNTIME_HOME = null;
@@ -78,8 +83,9 @@ export async function listDshSchedules() {
 }
 
 export function runnerFor(executor) {
+    const rt = getRuntime();
     return new WorkflowRunner(
-        getRuntime().service,
+        rt.service,
         { runTask: executor },
         {
             withWorkspace: async (item, task, patch, use) => {
@@ -91,9 +97,6 @@ export function runnerFor(executor) {
                     process.env.LAEP_ENABLE_LOCAL_VERIFICATION !== '1';
                 if (implementationDisabled || verificationDisabled) return use();
                 if (!item.workspace_path) {
-                    // P2（2026-12-01 设计评审）：无 workspace 不再直接等人工 ——
-                    // 自动 provision（基线同步 30min 节流；同名冲突/他人引用显式
-                    // 报错不静默复用）。provision 失败才落 waiting_human，消息带原因。
                     try {
                         const provisioned = await provisionLaepWorkspace(item);
                         item = { ...item, ...provisioned };
@@ -106,12 +109,28 @@ export function runnerFor(executor) {
                         };
                     }
                 }
-                return withTaskWorkspace(runtimeConfig().mainCheckout, item, task, patch, use);
+                const repoPath = item.repo_config?.repo_path ?? runtimeConfig().mainCheckout;
+                return rt.workspaceProvider.withAttemptCheckout(item, task, patch, use, {
+                    mainCheckout: repoPath,
+                });
             },
-            verifier: (input) =>
-                process.env.LAEP_ENABLE_LOCAL_VERIFICATION === '1'
-                    ? verifyLlvmPatch(input, { target: runtimeConfig().litTarget })
-                    : null,
+            verifier: async (input) => {
+                if (process.env.LAEP_ENABLE_LOCAL_VERIFICATION !== '1') return null;
+                const profileId =
+                    input.task?.verifier_profile ??
+                    input.run?.verifier_profile ??
+                    input.workItem?.repo_config?.verifier_profile ??
+                    'llvm-loongarch-lit';
+                const profile =
+                    rt.verifiers.get(profileId) ?? rt.verifiers.get('llvm-loongarch-lit');
+                if (!profile) return null;
+                return runVerifierProfile(profile, {
+                    path: input.path,
+                    patch: input.patch,
+                    step: 'gate',
+                    env: { target: runtimeConfig().litTarget },
+                });
+            },
             deliver: deliverPatch,
         },
     );
@@ -119,24 +138,31 @@ export function runnerFor(executor) {
 
 // P2：工单工作区自动 provision。slug 确定性（workspaceSlug）保证幂等；新建与
 // adopt（provision 崩溃后的落账断档恢复）都经 setWorkItemWorkspace 落账。
-// 基线：refs/laep/upstream-main，由 LAEP 自己从 GitHub 只读同步。
 export async function provisionLaepWorkspace(item) {
     if (item.workspace_path)
         return {
             workspace_path: item.workspace_path,
             workspace_branch: item.workspace_branch ?? null,
         };
-    const cfg = runtimeConfig();
-    ensureLaepUpstreamSynced(cfg);
+    const cfg = runtimeConfig({
+        repoPath: item.repo_config?.repo_path ?? null,
+        upstreamRepo: item.repo_config?.upstream_repo ?? null,
+        baseBranch: item.repo_config?.base_branch ?? null,
+    });
+    const useCustomRepo = Boolean(item.repo_config?.repo_path);
+    if (!useCustomRepo) ensureLaepUpstreamSynced(cfg);
     const rt = getRuntime();
     const referenced = [];
     for (const w of Object.values(rt.store.read().work_items ?? {})) {
         if (w.workspace_path && w.id !== item.id) referenced.push(w.workspace_path);
     }
-    const ws = ensureWorkspace({
+    const ws = rt.workspaceProvider.provision({
         mainCheckout: cfg.mainCheckout,
         worktreesRoot: cfg.worktreesRoot,
         slug: workspaceSlug(item.id),
+        baseRef: useCustomRepo
+            ? (item.repo_config?.base_branch ?? 'HEAD')
+            : 'refs/laep/upstream-main',
         referencedPaths: referenced,
     });
     await rt.service.setWorkItemWorkspace(item.id, ws);
@@ -365,6 +391,27 @@ export function getRuntime() {
                 'gitlab.create_mr': gitlabCreateMrHandler,
             },
         });
+        const executors = createDefaultExecutorRegistry();
+        const modelRouter = new ModelRouter();
+        const budgetGuard = new BudgetGuard({ router: modelRouter });
+        const stuckDetector = new StuckDetector();
+        const subagents = new SubagentManager({
+            executors,
+            modelRouter,
+            budgetGuard,
+            stuckDetector,
+        });
+        const verifiers = new VerifierRegistry({ packRegistry: registry.packs });
+        const skills = new SkillRegistry({ roots: [process.cwd()] });
+        const condenser = new Condenser();
+        const taskTracker = new TaskTracker();
+        const actionApprovals = new ActionApprovalQueue(store);
+        const cfg = runtimeConfig();
+        const workspaceProvider = new LocalGitWorktreeWorkspace({
+            mainCheckout: cfg.mainCheckout,
+            worktreesRoot: cfg.worktreesRoot,
+            graceDays: cfg.worktreeGraceDays,
+        });
         RUNTIME = {
             store,
             registry,
@@ -373,6 +420,17 @@ export function getRuntime() {
             runner: httpRunner(service),
             scheduler,
             outbox,
+            executors,
+            modelRouter,
+            budgetGuard,
+            stuckDetector,
+            subagents,
+            verifiers,
+            skills,
+            condenser,
+            taskTracker,
+            actionApprovals,
+            workspaceProvider,
         };
     }
     return RUNTIME;
@@ -409,11 +467,13 @@ function worktreeAuditArgs() {
 }
 
 export async function auditLaepWorktrees() {
-    return auditWorktrees({ store: getRuntime().store, ...worktreeAuditArgs() });
+    const rt = getRuntime();
+    return rt.workspaceProvider.audit({ store: rt.store, ...worktreeAuditArgs() });
 }
 
 export async function reclaimLaepWorktree(target) {
-    return reclaimWorktree({ store: getRuntime().store, ...worktreeAuditArgs(), target });
+    const rt = getRuntime();
+    return rt.workspaceProvider.reclaim({ store: rt.store, ...worktreeAuditArgs(), target });
 }
 
 // tick 入口（index.js 挂 30min 定时器）：孤儿首见时间戳落账，供宽限期计算。

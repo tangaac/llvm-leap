@@ -1,14 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { readObservedChildRuntime } from './session-observability.js';
 
-// 观测数据采集：由 session-observability.js 经插件根上下文的 agent/created
-// 公共事件保留角色子 agent 引用，任务完成后从其会话事件提取观测到的模型
-// 与 Provider 用量（dsh_provider_response / 会话事件，缺失时明确置 null，
-// 不臆造数据，AGENTS §5）。
 async function readObservedRuntime(parent, childSessionId, signal) {
     const fromRoleSession = readObservedChildRuntime(childSessionId);
     if (fromRoleSession) return fromRoleSession;
-    return { observedModel: null, usage: null };
+    return { observedModel: null, usage: null, toolCalls: [] };
 }
 
 function resolveRuntime(exec) {
@@ -16,29 +12,64 @@ function resolveRuntime(exec) {
     const runtime = parent?.ctx?.get?.('subagents');
     if (!runtime || typeof runtime.startActivation !== 'function')
         throw new Error('DSH subagents service is unavailable in this execution context.');
-    // Provider 枚举跨版本兼容：rc.1 提供 list()；rc.5 起移除 list()，改为
-    // 暴露 providers Map 字段（registerProvider/getProvider 同在）。两者都
-    // 不可用时回退到探测已知 provider 名，仍拿不到才报无 provider。
-    const providers = typeof runtime.list === 'function'
-        ? runtime.list()
-        : runtime.providers instanceof Map
-            ? [...runtime.providers.keys()]
-            : ['spawn', 'fork'].filter((name) => {
-                try {
-                    return Boolean(runtime.getProvider?.(name));
-                } catch {
-                    return false;
-                }
-            });
+    const providers =
+        typeof runtime.list === 'function'
+            ? runtime.list()
+            : runtime.providers instanceof Map
+              ? [...runtime.providers.keys()]
+              : ['spawn', 'fork'].filter((name) => {
+                    try {
+                        return Boolean(runtime.getProvider?.(name));
+                    } catch {
+                        return false;
+                    }
+                });
     const provider = providers.includes('spawn') ? 'spawn' : providers[0];
     if (!provider || !runtime.getProvider(provider))
         throw new Error(`No DSH subagent provider is registered (${providers.join(', ')}).`);
     return { parent, runtime, provider };
 }
 
-export async function runDshAgent({ exec, label, prompt, schema, cwd, roleSession }) {
+// Encapsulates DSH's subagents (spawn), agentPresets, tools.guard, and
+// sessionProjections behind a clean provider interface.
+export class DshSubagentProvider {
+    constructor(exec) {
+        this.exec = exec;
+    }
+
+    isAvailable() {
+        try {
+            resolveRuntime(this.exec);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    async spawn({ label, prompt, schema, cwd, roleSession, signal: externalSignal, sessionId: requestedId }) {
+        return runDshAgent({
+            exec: externalSignal ? { ...this.exec, signal: externalSignal } : this.exec,
+            label,
+            prompt,
+            schema,
+            cwd,
+            roleSession,
+            sessionId: requestedId,
+        });
+    }
+}
+
+export async function runDshAgent({
+    exec,
+    label,
+    prompt,
+    schema,
+    cwd,
+    roleSession,
+    sessionId: requestedSessionId = null,
+}) {
     const { parent, runtime, provider } = resolveRuntime(exec);
-    const sessionId = `laep-${randomUUID()}`;
+    const sessionId = requestedSessionId ?? `laep-${randomUUID()}`;
     const request = {
         prompt: [{ type: 'text', text: prompt }],
         parent,
@@ -47,9 +78,11 @@ export async function runDshAgent({ exec, label, prompt, schema, cwd, roleSessio
         ...(roleSession ? { agentPreset: roleSession.preset } : {}),
     };
     const binding = roleSession?.bind(sessionId);
-    const signal = roleSession
-        ? AbortSignal.any([exec.signal, AbortSignal.timeout(55 * 60 * 1000)])
-        : exec.signal;
+    const baseSignal = exec?.signal;
+    const signal =
+        roleSession && baseSignal
+            ? AbortSignal.any([baseSignal, AbortSignal.timeout(55 * 60 * 1000)])
+            : (baseSignal ?? AbortSignal.timeout(55 * 60 * 1000));
     let activation;
     let actualSessionId = sessionId;
     try {
@@ -93,6 +126,7 @@ export async function runDshAgent({ exec, label, prompt, schema, cwd, roleSessio
             sessionId: actualSessionId,
             observedModel: observability.observedModel,
             usage: observability.usage,
+            toolCalls: observability.toolCalls ?? [],
         };
     } catch (error) {
         throw Object.assign(new Error(String(error?.message ?? error), { cause: error }), {

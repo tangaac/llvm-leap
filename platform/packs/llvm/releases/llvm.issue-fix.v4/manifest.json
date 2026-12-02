@@ -1,0 +1,20 @@
+{
+    "id": "llvm.issue-fix.v4",
+    "workflow_id": "llvm.issue-fix",
+    "workflow_version": 4,
+    "definition_sha256": "72e84e4783392d0491e3851b835b3362f0bc4ce015879a38ebb51cc1ec995669",
+    "files": {
+        "contract.js": "8d976d3d9dbd7910ab782899e207efe9cf500075042f3158d3b8865c0f00694a",
+        "dsh-policy.js": "df65d608bc40f8169b0e991179455f30177ea4ef086efb7072fa96312f96ef96",
+        "dsh-tools.js": "d1997ff5df500669f21e2751bbbca87a687375467ad26f33b2d138e2d6719e4c",
+        "implement-role.md": "17d213e0960bc36fdb879a5e931fd7be6fd8dd6fe5843ce9bbffbf7339480b14",
+        "implement-task.md": "ff5f42a9e69400d0ff75ea52fa024cac8e717958b4d16e3935a320279d19f647",
+        "review-role.md": "a5cbba3ad37de52e78dc3e3e3533d127cce982e5e91d2d7c3978780b52738422",
+        "review-task.md": "48f02aa60fbd6a2906ac33319d44559a23a9576b8346bedc8f47cb0cb246796a",
+        "roles.json": "5d602e87594d0d5cce8961db75bb46ba7fcd41f53a1d2ca13d57f5915e63e15f",
+        "schemas.json": "8175fbc9923a01f9ee576e01f4c03b734859410bb3f48679b8f5ad1868c3fe5d",
+        "shared.md": "b938c607701813b192b1bf7b2b9ad3ba465404bbe7a9b7b150b6276a1504e628",
+        "triage-role.md": "9ef1c9c194c5e5cd3e6ae7807cacdb728f414baba6c90cd4b6abd76123eca0cc",
+        "triage-task.md": "cc317b7fd7e64e7fe45f3a8d7a3964ee03ec95b303af52304a4f7bf22b24d9d4"
+    }
+}

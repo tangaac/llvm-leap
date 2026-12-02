@@ -134,7 +134,7 @@ function Dot({ color, size = 7, pulse = false }) {
 }
 
 // 状态胶囊：颜色 + 字形双编码，全部查 STATUS_META 单真源。
-function Pill({ s, color, title }) {
+function Pill({ s, color, title, label }) {
     const { statusLabel } = useLanguage();
     const meta = STATUS_META[s];
     const tone = color || meta?.color || T.fg2;
@@ -161,7 +161,7 @@ function Pill({ s, color, title }) {
             ) : (
                 <Dot color={tone} size={6} pulse={!!meta?.pulse} />
             )}
-            {statusLabel(s)}
+            {label ?? statusLabel(s)}
         </span>
     );
 }

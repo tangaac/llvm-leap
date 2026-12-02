@@ -14,7 +14,7 @@ function Settings() {
 
     const tabs = [
         ['general', bi('平台设置', 'Platform')],
-        ['gitlab', bi('GitLab 审阅平台', 'GitLab Review Platform')],
+        ['gitlab', bi('GitLab 与 Webhooks', 'GitLab & Webhooks')],
     ];
 
     return (

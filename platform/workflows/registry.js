@@ -1,22 +1,52 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { validateDefinition } from '../domain/workflow.js';
 import { canonicalJson, loadRelease } from './releases.js';
-
-const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+import { defaultPackRegistry } from '../packs/registry.js';
 
 export class WorkflowRegistry {
     #items = new Map();
     #releases = new Map();
+    #packs;
 
-    constructor(dir = path.join(moduleDir, 'definitions')) {
-        if (!existsSync(dir)) return;
-        for (const file of readdirSync(dir)
-            .filter((name) => name.endsWith('.json'))
-            .sort()) {
-            const definition = JSON.parse(readFileSync(path.join(dir, file), 'utf8'));
+    constructor(optionsOrDir = null) {
+        let dir = null;
+        if (typeof optionsOrDir === 'string') {
+            dir = optionsOrDir;
+            this.#packs = defaultPackRegistry();
+        } else if (optionsOrDir && typeof optionsOrDir === 'object') {
+            dir = optionsOrDir.dir ?? null;
+            this.#packs = optionsOrDir.packRegistry ?? defaultPackRegistry();
+        } else {
+            this.#packs = defaultPackRegistry();
+        }
+
+        // Load all bundled workflow definitions registered in Domain Packs.
+        for (const definition of this.#packs.allWorkflowDefinitions()) {
             this.#add(definition, true);
+        }
+
+        // Optional additional definitions directory (for tests or external bundles).
+        if (dir && existsSync(dir)) {
+            for (const file of readdirSync(dir)
+                .filter((name) => name.endsWith('.json'))
+                .sort()) {
+                const definition = JSON.parse(readFileSync(path.join(dir, file), 'utf8'));
+                this.#add(definition, true);
+            }
+        }
+    }
+
+    get packs() {
+        return this.#packs;
+    }
+
+    syncFromPacks() {
+        for (const definition of this.#packs.allWorkflowDefinitions()) {
+            const key = `${definition.id}@${definition.version}`;
+            if (!this.#items.has(key)) {
+                this.#add(definition, true);
+            }
         }
     }
 
@@ -35,7 +65,7 @@ export class WorkflowRegistry {
             throw Object.assign(new Error('execution contracts must be published through Git'), {
                 code: 'CONFLICT',
             });
-        const release = loadRelease(definition);
+        const release = loadRelease(definition, this.#packs);
         if (release) this.#releases.set(key, release);
         this.#items.set(key, structuredClone(definition));
         return structuredClone(definition);
@@ -58,6 +88,20 @@ export class WorkflowRegistry {
         return this.#releases.get(`${id}@${version}`) ?? null;
     }
 
+    governanceFor(id, version = null) {
+        const definition =
+            version != null ? this.#items.get(`${id}@${version}`) : null;
+        const base = this.#packs.governanceForWorkflow(id, version);
+        if (definition?.governance) {
+            return { ...base, ...definition.governance };
+        }
+        return base;
+    }
+
+    packFor(workflowId) {
+        return this.#packs.packForWorkflow(workflowId);
+    }
+
     latestVersion(id) {
         const versions = [...this.#items.values()]
             .filter((definition) => definition.id === id)
@@ -67,9 +111,14 @@ export class WorkflowRegistry {
         return Math.max(...versions);
     }
 
-    listCurrent() {
+    listCurrent({ packId = null } = {}) {
         const current = new Map();
         for (const definition of this.#items.values()) {
+            if (packId && definition.pack_id && definition.pack_id !== packId) continue;
+            if (packId && !definition.pack_id) {
+                const owner = this.#packs.packForWorkflow(definition.id);
+                if (owner && owner.id !== packId) continue;
+            }
             const previous = current.get(definition.id);
             if (!previous || definition.version > previous.version)
                 current.set(definition.id, definition);
@@ -79,10 +128,14 @@ export class WorkflowRegistry {
 
     #describe(definition) {
         const release = this.release(definition.id, definition.version);
-        return structuredClone(
-            release
+        const pack = this.#packs.packForWorkflow(definition.id);
+        const governance = this.governanceFor(definition.id, definition.version);
+        return structuredClone({
+            ...definition,
+            pack_id: definition.pack_id ?? pack?.id ?? null,
+            governance,
+            ...(release
                 ? {
-                      ...definition,
                       published_contract: {
                           digest: release.digest,
                           manifest: release.manifest,
@@ -95,11 +148,13 @@ export class WorkflowRegistry {
                           schemas: release.schemas,
                       },
                   }
-                : definition,
-        );
+                : {}),
+        });
     }
 
-    list() {
-        return [...this.#items.values()].map((definition) => this.#describe(definition));
+    list({ packId = null } = {}) {
+        return [...this.#items.values()]
+            .filter((d) => !packId || (d.pack_id ?? this.#packs.packForWorkflow(d.id)?.id) === packId)
+            .map((definition) => this.#describe(definition));
     }
 }

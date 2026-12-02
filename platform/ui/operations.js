@@ -127,19 +127,32 @@ function traceGroups(rows, selected, { t, date }) {
 }
 
 function workflowLabel(id, t) {
-    return ({ 'llvm.issue-fix': t('workflowIssueFix'), 'llvm.patch-review': t('workflowPatchReview') })[id] ?? id ?? t('run');
+    return (
+        {
+            'repo.issue-fix': t('workflowRepoIssueFix'),
+            'llvm.issue-fix': t('workflowIssueFix'),
+            'llvm.patch-review': t('workflowPatchReview'),
+        }[id] ??
+        id ??
+        t('run')
+    );
 }
 
 function roleLabel(role, t) {
     return (
         {
+            engineering_manager: t('roleEngineeringManager'),
+            tech_lead: t('roleTechLead'),
+            software_engineer: t('roleSoftwareEngineer'),
             llvm_tech_lead: t('roleTechnicalLead'),
             loongarch_backend_engineer: t('roleBackendEngineer'),
             test_engineer: t('roleTestEngineer'),
             independent_reviewer: t('roleIndependentReviewer'),
             security_reviewer: t('roleSecurityReviewer'),
             maintainer: t('roleMaintainer'),
-        }[role] ?? role?.replaceAll('_', ' ') ?? t('detail')
+        }[role] ??
+        role?.replaceAll('_', ' ') ??
+        t('detail')
     );
 }
 

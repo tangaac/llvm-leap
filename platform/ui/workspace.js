@@ -264,7 +264,13 @@ export function eventRows(events, { t, date }) {
 }
 
 function workflowLabel(id, t) {
-    return ({ 'llvm.issue-fix': t('workflowIssueFix'), 'llvm.patch-review': t('workflowPatchReview') })[id] ?? id;
+    return (
+        {
+            'repo.issue-fix': t('workflowRepoIssueFix'),
+            'llvm.issue-fix': t('workflowIssueFix'),
+            'llvm.patch-review': t('workflowPatchReview'),
+        }[id] ?? id
+    );
 }
 
 function timelineRows(events, locale, tasks = []) {

@@ -1,4 +1,11 @@
 import { assert, id, now } from './model.js';
+import { defaultPackRegistry } from '../packs/registry.js';
+
+function resolveRunGovernance(run) {
+    if (!run) return defaultPackRegistry().governanceForWorkflow(null, null);
+    if (run.governance && typeof run.governance === 'object') return run.governance;
+    return defaultPackRegistry().governanceForWorkflow(run.workflow_id, run.workflow_version);
+}
 export function submitReview(store, patchsetId, x) {
     const p = store.patchsets[patchsetId];
     assert(p, `patchset ${patchsetId} not found`, 'NOT_FOUND');
@@ -101,7 +108,10 @@ export function createApproval(store, x) {
 export function patchsetGate(state, patchsetId) {
     const patch = state.patchsets[patchsetId];
     assert(patch, 'patchset not found', 'NOT_FOUND');
-    const governed = state.workflow_runs?.[patch.run_id]?.workflow_id === 'llvm.issue-fix';
+    const run = state.workflow_runs?.[patch.run_id] ?? null;
+    const gov = resolveRunGovernance(run);
+    const requireVerifiedOperator = Boolean(gov.require_verified_operator);
+    const requireVerifiedRunCheck = Boolean(gov.require_verified_run_check);
     const reviews = Object.values(state.reviews).filter(
         (r) => r.patchset_id === patchsetId && r.patch_sha256 === patch.diff_sha256,
     );
@@ -109,7 +119,7 @@ export function patchsetGate(state, patchsetId) {
         (a) =>
             a.subject_id === patchsetId && a.subject_version === patch.diff_sha256 && !a.revoked_at,
     );
-    const approved = governed
+    const approved = requireVerifiedOperator
         ? approvals.findLast((a) => a.verified_operator)?.decision === 'approved'
         : approvals.some((a) => a.decision === 'approved');
     const reviewed = reviews.some((r) => r.status === 'accepted');
@@ -119,7 +129,7 @@ export function patchsetGate(state, patchsetId) {
             check.patch_sha256 === patch.diff_sha256 &&
             check.status === 'passed' &&
             check.evidence?.length > 0 &&
-            (!governed || isVerifiedRunCheck(state, patch, check)),
+            (!requireVerifiedRunCheck || isVerifiedRunCheck(state, patch, check, gov)),
     );
     const blocking_findings = reviews
         .flatMap((r) => r.findings)
@@ -136,13 +146,15 @@ export function patchsetGate(state, patchsetId) {
     };
 }
 
-function isVerifiedRunCheck(state, patch, check) {
+function isVerifiedRunCheck(state, patch, check, gov) {
     const run = state.workflow_runs?.[patch.run_id];
     const task = state.tasks?.[check.task_id];
-    // v4（ADR-004）：独立 verify 任务取消，质量门由实现任务的平台捕获
-    // gate 证据承担；v2/v3 仍只认 verification 任务。
-    const gateTypes =
-        run?.workflow_version >= 4 ? ['verification', 'implementation'] : ['verification'];
+    const implGate =
+        Boolean(gov?.implementation_includes_verification_gate) ||
+        Boolean(task?.requires_build_gate) ||
+        (Array.isArray(gov?.implementation_gate_versions) &&
+            gov.implementation_gate_versions.includes(Number(run?.workflow_version)));
+    const gateTypes = implGate ? ['verification', 'implementation'] : ['verification'];
     return (
         task?.run_id === patch.run_id &&
         gateTypes.includes(task.task_type) &&

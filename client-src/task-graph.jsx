@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FS, T, NODE, R, STATUS_META } from './styles.js';
 import { useLanguage } from './language.jsx';
-import { Pill, Evidence, PrimButton, UsageMeter } from './components.jsx';
+import { Pill, Evidence, PrimButton, UsageMeter, TagChip } from './components.jsx';
 import { attemptUsage, formatElapsed } from './format.js';
 
 // 统一 DAG 拓扑分层与正交路径计算（带环检测），供 TaskGraph 和 WorkflowGraph 共用。
@@ -93,7 +93,56 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                     {observed
                         ? [observed.provider, observed.model].filter(Boolean).join('/')
                         : bi('未采集', 'Unavailable')}
+                    {evidence.executor ? ` · exec:${evidence.executor}` : ''}
                     {evidence.preset ? ` · ${evidence.preset}` : ''}
+                    {evidence.condensed ? ` · ${bi('已压缩上下文', 'Condensed')}` : ''}
+                </div>
+            )}
+            {Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && (
+                <div
+                    style={{
+                        marginTop: 7,
+                        padding: '6px 8px',
+                        background: T.layer1,
+                        borderRadius: R.inner,
+                        fontSize: FS.hint,
+                    }}
+                >
+                    <b style={{ color: T.fg2 }}>{bi('子任务清单 (TaskTracker)', 'TaskTracker checklist')}</b>
+                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                        {attempt.output.subtasks.map((st, idx) => (
+                            <li key={st.id ?? idx} style={{ color: st.status === 'done' ? T.ok : T.fg2 }}>
+                                {`[${st.status ?? 'todo'}] ${st.title ?? st.id}`}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {(attempt.output?.stuck_alert || attempt.output?.budget_alert) && (
+                <div
+                    style={{
+                        marginTop: 6,
+                        padding: '5px 8px',
+                        borderRadius: R.inner,
+                        border: `1px solid ${T.warn}`,
+                        fontSize: FS.hint,
+                        color: T.warn,
+                    }}
+                >
+                    {attempt.output?.stuck_alert && (
+                        <div>
+                            {bi('卡死告警：', 'Stuck alert: ') +
+                                (attempt.output.stuck_alert.reason ??
+                                    JSON.stringify(attempt.output.stuck_alert))}
+                        </div>
+                    )}
+                    {attempt.output?.budget_alert && (
+                        <div>
+                            {bi('预算告警：', 'Budget alert: ') +
+                                (attempt.output.budget_alert.reason ??
+                                    JSON.stringify(attempt.output.budget_alert))}
+                        </div>
+                    )}
                 </div>
             )}
             <div style={{ marginTop: 7 }}>
@@ -300,7 +349,20 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                                             .filter(Boolean)
                                             .join(' · ')}
                                     </div>
-                                    <Pill s={task.status} />
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                        <Pill s={task.status} />
+                                        {task.executor && (
+                                            <span style={{ fontSize: 10, color: T.fg3 }}>
+                                                {task.executor}
+                                            </span>
+                                        )}
+                                        {Array.isArray(task.subagents) &&
+                                            task.subagents.length > 0 && (
+                                                <span style={{ fontSize: 10, color: T.accent }}>
+                                                    {`+${task.subagents.length} sub`}
+                                                </span>
+                                            )}
+                                    </div>
                                 </button>
                             );
                         })}
@@ -351,6 +413,19 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                 >
                     <b style={{ fontSize: FS.title }}>{selected.title}</b>
                     <Pill s={selected.status} />
+                    {selected.executor && <TagChip tag={`exec:${selected.executor}`} compact />}
+                    {selected.model_route && (
+                        <TagChip tag={`route:${selected.model_route}`} compact />
+                    )}
+                    {selected.verifier_profile && (
+                        <TagChip tag={`verify:${selected.verifier_profile}`} compact />
+                    )}
+                    {Array.isArray(selected.subagents) && selected.subagents.length > 0 && (
+                        <TagChip
+                            tag={`subagents:${selected.subagents.length}`}
+                            compact
+                        />
+                    )}
                     <span style={{ flex: 1 }} />
                     <span style={{ fontSize: FS.meta, color: T.fg3 }}>
                         {bi('节点时间线', 'Task timeline')}
@@ -462,13 +537,26 @@ function WorkflowGraph({ workflow }) {
                                 {task.role ?? task.type ?? ''}
                             </span>
                             <span style={{ fontSize: FS.meta, color: T.fg3 }}>
-                                {task.tool_policy ?? '—'}
+                                {[
+                                    task.executor && `exec:${task.executor}`,
+                                    task.model_route && `model:${task.model_route}`,
+                                    task.tool_policy,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ') || '—'}
                             </span>
                             <span style={{ fontSize: FS.hint, color: T.fg3 }}>
-                                {bi(
-                                    `${task.acceptance?.length ?? 0} 项验收标准`,
-                                    `${task.acceptance?.length ?? 0} acceptance criteria`,
-                                )}
+                                {[
+                                    bi(
+                                        `${task.acceptance?.length ?? 0} 项验收标准`,
+                                        `${task.acceptance?.length ?? 0} acceptance criteria`,
+                                    ),
+                                    Array.isArray(task.subagents) && task.subagents.length
+                                        ? `${task.subagents.length} subagents`
+                                        : null,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
                             </span>
                         </article>
                     );

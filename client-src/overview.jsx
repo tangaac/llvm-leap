@@ -14,12 +14,22 @@ import {
     Dot,
 } from './components.jsx';
 import { WorkItemRow } from './work-item-row.jsx';
-import { WaitingRow } from './checkpoint.jsx';
+import { WaitingRow, ActionApprovalQueue } from './checkpoint.jsx';
 
 function Overview() {
-    const { cc, health, waitingRuns, setView, waitingQueue, narrow, runTasks, deliveries } =
-        useWorkspace();
+    const {
+        cc,
+        health,
+        waitingRuns,
+        setView,
+        waitingQueue,
+        actionApprovals,
+        narrow,
+        runTasks,
+        deliveries,
+    } = useWorkspace();
     const { bi, t } = useLanguage();
+    const pendingActions = (actionApprovals ?? []).filter((a) => a.status === 'pending');
     const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== 'waiting_human').slice(0, 8);
     const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
     const recentItems = (cc?.work_items ?? [])
@@ -104,6 +114,13 @@ function Overview() {
                         )}
                     </EmptyState>
                 )}
+            </Section>
+
+            <Section
+                title={bi('高危动作审批与卡死接管 (SecurityPolicy)', 'High-Risk Action Approvals & Stuck Takeover')}
+                count={pendingActions.length}
+            >
+                <ActionApprovalQueue approvals={actionApprovals} />
             </Section>
 
             <div

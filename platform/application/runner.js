@@ -109,18 +109,14 @@ export class WorkflowRunner {
             if (!patch) return waiting('当前运行缺少可投递的 PatchSet，请重新执行实施步骤。');
             return this.deliver({ task, run, workItem, patch });
         }
-        if (
-            run.workflow_id === 'llvm.issue-fix' &&
-            ['verification', 'independent_review'].includes(task.task_type) &&
-            !patch
-        ) {
+        if (task.requires_patch && !patch) {
             return waiting('当前运行缺少可唯一定位的 PatchSet，请重新执行实施步骤。');
         }
         const use = async ({ path, capture, workItem: item } = {}) => {
             if (patch && task.task_type === 'verification') {
-                if (!this.verifier) return waiting('当前执行环境未配置 LLVM 验证器。');
-                const check = await this.verifier({ path, patch, task });
-                if (!check) return waiting('当前执行环境未启用 LLVM 验证。');
+                if (!this.verifier) return waiting('当前执行环境未配置项目验证器。');
+                const check = await this.verifier({ path, patch, task, run, workItem: item ?? workItem });
+                if (!check) return waiting('当前执行环境未启用本地验证。');
                 if (
                     !['passed', 'failed'].includes(check.status) ||
                     check.head_commit_sha !== patch.head_commit_sha ||
@@ -134,7 +130,7 @@ export class WorkflowRunner {
                     return {
                         output: {
                             status: 'failed',
-                            error: 'LLVM verification returned invalid evidence for the claimed PatchSet',
+                            error: 'Verification returned invalid evidence for the claimed PatchSet',
                         },
                     };
                 }
@@ -174,18 +170,16 @@ export class WorkflowRunner {
                 };
             }
             if (task.task_type === 'implementation' && output.status === 'succeeded') {
-                // 平台层防线：v4 成功完成必须携带平台捕获的通过 gate（ADR-004）。
-                // executor 已强制，这里防 mock/future harness 绕过适配器。
-                if (
-                    release?.manifest?.workflow_version >= 4 &&
-                    output.build_gate?.status !== 'passed'
-                ) {
+                const requiresBuildGate =
+                    Boolean(task.requires_build_gate) ||
+                    Boolean(run.governance?.implementation_includes_verification_gate);
+                if (requiresBuildGate && output.build_gate?.status !== 'passed') {
                     return {
                         output: {
                             ...output,
                             status: 'failed',
                             error:
-                                'v4 implementation requires a passing build-and-test gate (platform-captured evidence).',
+                                'Implementation requires a passing build-and-test gate (platform-captured evidence).',
                         },
                     };
                 }

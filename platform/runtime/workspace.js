@@ -21,6 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { audit } from '../application/store.js';
+import { captureWorktreePatch, withTaskWorkspace } from './git-snapshot.js';
 
 const git = (args, opts = {}) =>
     execFileSync('git', args, {
@@ -293,3 +294,129 @@ export function reclaimWorktree({
     });
     return { ok: true, path: abs, branch: listed.branch, removed: true };
 }
+
+// ---- Pluggable WorkspaceProvider abstraction (OpenHands V1 aligned) --------
+// Contract: provision, withAttemptCheckout, capturePatch, audit, reclaim.
+export function validateWorkspaceProvider(provider) {
+    for (const method of ['provision', 'withAttemptCheckout', 'capturePatch', 'audit', 'reclaim']) {
+        if (typeof provider?.[method] !== 'function') {
+            throw new Error(`WorkspaceProvider "${provider?.id ?? 'unknown'}" must implement ${method}()`);
+        }
+    }
+    return provider;
+}
+
+export class LocalGitWorktreeWorkspace {
+    constructor({ mainCheckout = null, worktreesRoot = null, graceDays = 7 } = {}) {
+        this.id = 'local-git-worktree';
+        this.name = 'Local Git Worktree Workspace';
+        this.mainCheckout = mainCheckout;
+        this.worktreesRoot = worktreesRoot;
+        this.graceDays = graceDays;
+    }
+
+    #repoFor(options = {}) {
+        return options.mainCheckout ?? options.repoPath ?? this.mainCheckout;
+    }
+
+    provision({
+        mainCheckout,
+        repoPath,
+        worktreesRoot = this.worktreesRoot,
+        slug,
+        baseRef = 'HEAD',
+        referencedPaths = [],
+    }) {
+        const repo = this.#repoFor({ mainCheckout, repoPath });
+        return ensureWorkspace({
+            mainCheckout: repo,
+            worktreesRoot,
+            slug,
+            baseRef,
+            referencedPaths,
+        });
+    }
+
+    withAttemptCheckout(workItem, task, patch, use, { mainCheckout, repoPath } = {}) {
+        const repo = this.#repoFor({
+            mainCheckout: mainCheckout ?? workItem?.repo_config?.repo_path,
+            repoPath,
+        });
+        return withTaskWorkspace(repo, workItem, task, patch, use);
+    }
+
+    capturePatch(workspacePath, runId, { mainCheckout, repoPath } = {}) {
+        const repo = this.#repoFor({ mainCheckout, repoPath });
+        return captureWorktreePatch(workspacePath, repo, runId);
+    }
+
+    audit({ store, mainCheckout, repoPath, worktreesRoot = this.worktreesRoot, graceDays = this.graceDays, referencedMap = {} }) {
+        const repo = this.#repoFor({ mainCheckout, repoPath });
+        return auditWorktrees({
+            store,
+            mainCheckout: repo,
+            worktreesRoot,
+            graceDays,
+            referencedMap,
+        });
+    }
+
+    reclaim({ store, mainCheckout, repoPath, worktreesRoot = this.worktreesRoot, graceDays = this.graceDays, referencedMap = {}, target }) {
+        const repo = this.#repoFor({ mainCheckout, repoPath });
+        return reclaimWorktree({
+            store,
+            mainCheckout: repo,
+            worktreesRoot,
+            graceDays,
+            referencedMap,
+            target,
+        });
+    }
+}
+
+// Extension point for containerized execution (OpenHands DockerWorkspace pattern).
+export class DockerWorkspace {
+    constructor({ image = 'node:24-slim', mountRoot = '/workspace', networkMode = 'none' } = {}) {
+        this.id = 'docker';
+        this.name = 'Docker Container Workspace (Extension Point)';
+        this.image = image;
+        this.mountRoot = mountRoot;
+        this.networkMode = networkMode;
+        this.status = 'extension_point';
+    }
+
+    provision() {
+        throw Object.assign(
+            new Error(`DockerWorkspace (image=${this.image}) requires a configured Docker runtime adapter.`),
+            { code: 'WORKSPACE_UNAVAILABLE' },
+        );
+    }
+
+    withAttemptCheckout() {
+        throw Object.assign(
+            new Error(`DockerWorkspace (image=${this.image}) requires a configured Docker runtime adapter.`),
+            { code: 'WORKSPACE_UNAVAILABLE' },
+        );
+    }
+
+    capturePatch() {
+        throw Object.assign(
+            new Error(`DockerWorkspace (image=${this.image}) requires a configured Docker runtime adapter.`),
+            { code: 'WORKSPACE_UNAVAILABLE' },
+        );
+    }
+
+    audit() {
+        return {
+            provider: this.id,
+            entries: [],
+            stats: { total: 0, referenced: 0, orphans: 0, orphan_dirty: 0, reclaimable: 0, grace_days: 0 },
+            checked_at: new Date().toISOString(),
+        };
+    }
+
+    reclaim({ target }) {
+        return { ok: false, path: target, reason: 'docker_runtime_not_attached' };
+    }
+}
+

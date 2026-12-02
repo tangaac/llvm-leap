@@ -1,0 +1,58 @@
+[
+    {
+        "id": "engineering_manager",
+        "name": "Engineering Manager",
+        "mission": "Own work item scope, sequencing, risk, budget and escalation.",
+        "tools": ["read_issue", "read_project", "workflow_control"],
+        "forbidden": ["push", "merge", "secret_read"]
+    },
+    {
+        "id": "tech_lead",
+        "name": "Tech Lead",
+        "mission": "Analyze repository issues, locate root causes, and draft actionable implementation plans.",
+        "tools": ["repo_read", "search_code", "read_issue", "task_tracker"],
+        "forbidden": ["workspace_write", "push", "merge", "secret_read"]
+    },
+    {
+        "id": "software_engineer",
+        "name": "Software Engineer",
+        "mission": "Implement scoped changes in an isolated workspace and pass VerifierProfile checks.",
+        "tools": ["workspace_read_write", "platform_verify", "task_tracker"],
+        "forbidden": ["push", "merge", "secret_read"]
+    },
+    {
+        "id": "test_engineer",
+        "name": "Test & QA Engineer",
+        "mission": "Author regression tests and verify reproducibility via VerifierProfile.",
+        "tools": ["workspace_read", "platform_verify", "task_tracker"],
+        "forbidden": ["push", "merge", "secret_read"]
+    },
+    {
+        "id": "independent_reviewer",
+        "name": "Independent Reviewer",
+        "mission": "Review correctness, maintainability, edge cases and test coverage against immutable PatchSets.",
+        "tools": ["repo_read", "diff_read", "test_read"],
+        "forbidden": ["workspace_write", "push", "merge", "secret_read"]
+    },
+    {
+        "id": "security_reviewer",
+        "name": "Security Reviewer",
+        "mission": "Audit trust boundaries, injection risks, secret handling and command safety.",
+        "tools": ["repo_read", "diff_read"],
+        "forbidden": ["workspace_write", "push", "merge", "secret_read"]
+    },
+    {
+        "id": "delivery_automation",
+        "name": "Delivery Automation",
+        "mission": "Deliver verified PatchSets to internal GitLab/GitHub branches via transactional Outbox.",
+        "tools": ["gitlab_mr_create"],
+        "forbidden": ["merge", "upstream_push", "secret_read"]
+    },
+    {
+        "id": "maintainer",
+        "name": "Human Maintainer",
+        "mission": "Final authority for PatchSet release approval, high-risk actions and stuck recovery.",
+        "tools": ["approve_patchset", "approve_action"],
+        "forbidden": []
+    }
+]

@@ -2,6 +2,7 @@ import { makeWorkItem, makeRun, makeTask, makePatchSet, assert, now, id } from '
 import { deriveRunStatus, assertTaskTransition } from '../domain/workflow.js';
 import { submitReview, createApproval, patchsetGate } from '../domain/review.js';
 import { emit, enqueue, audit } from './store.js';
+import { defaultPackRegistry } from '../packs/registry.js';
 const clearLease = (task) => {
     task.lease_id = null;
     task.lease_owner = null;
@@ -86,7 +87,7 @@ function saveReview(state, patchsetId, input) {
     return row;
 }
 
-function saveCheck(state, patchsetId, input, task = null) {
+function saveCheck(state, patchsetId, input, task = null, defaultCheckType = 'verification') {
     const patch = state.patchsets[patchsetId];
     assert(patch, 'patchset not found', 'NOT_FOUND');
     assert(['passed', 'failed', 'skipped'].includes(input.status), 'invalid quality check status');
@@ -100,7 +101,7 @@ function saveCheck(state, patchsetId, input, task = null) {
         id: id('check'),
         patchset_id: patchsetId,
         patch_sha256: patch.diff_sha256,
-        check_type: input.check_type ?? 'llvm-test',
+        check_type: input.check_type ?? defaultCheckType,
         status: input.status,
         command: input.command ?? '',
         head_commit_sha: task ? patch.head_commit_sha : null,
@@ -247,6 +248,13 @@ export class PlatformService {
             return w;
         });
     }
+    #governance(run) {
+        if (!run) return defaultPackRegistry().governanceForWorkflow(null, null);
+        if (run.governance && typeof run.governance === 'object') return run.governance;
+        if (typeof this.registry?.governanceFor === 'function')
+            return this.registry.governanceFor(run.workflow_id, run.workflow_version);
+        return defaultPackRegistry().governanceForWorkflow(run.workflow_id, run.workflow_version);
+    }
     executionRelease(run) {
         const release = this.registry.release(run.workflow_id, run.workflow_version);
         assert((release?.digest ?? null) === (run.execution_contract?.digest ?? null),
@@ -271,7 +279,16 @@ export class PlatformService {
                 'work item is not active',
             );
             const d = this.registry.get(workflowId, version);
-            const r = makeRun(w, d, opts);
+            const governance = this.registry.governanceFor?.(d.id, d.version) ??
+                defaultPackRegistry().governanceForWorkflow(d.id, d.version);
+            const pack = this.registry.packFor?.(d.id) ?? defaultPackRegistry().packForWorkflow(d.id);
+            const r = makeRun(w, d, {
+                ...opts,
+                governance,
+                pack_id: opts.pack_id ?? d.pack_id ?? pack?.id ?? w.pack_id ?? null,
+                verifier_profile:
+                    opts.verifier_profile ?? d.verifier_profile ?? pack?.defaultVerifierProfile ?? null,
+            });
             const release = this.registry.release(d.id, d.version);
             if (release) r.execution_contract = { digest: release.digest, manifest: release.manifest };
             if (opts.parent_run_id) {
@@ -285,8 +302,30 @@ export class PlatformService {
             s.workflow_runs[r.id] = r;
             if (opts.idempotency_key) s.idempotency[opts.idempotency_key] = r.id;
             const taskMap = new Map();
+            const patchTaskTypes = governance.requires_patch_task_types ?? [
+                'verification',
+                'independent_review',
+                'delivery',
+            ];
             for (const spec of d.tasks) {
-                const t = makeTask(r, { ...spec, depends_on: [] });
+                const t = makeTask(r, {
+                    ...spec,
+                    depends_on: [],
+                    requires_patch:
+                        spec.requires_patch !== undefined
+                            ? Boolean(spec.requires_patch)
+                            : Boolean(
+                                  governance.enforce_runner_completion &&
+                                      patchTaskTypes.includes(spec.type),
+                              ),
+                    requires_build_gate:
+                        spec.requires_build_gate !== undefined
+                            ? Boolean(spec.requires_build_gate)
+                            : Boolean(
+                                  spec.type === 'implementation' &&
+                                      governance.implementation_includes_verification_gate,
+                              ),
+                });
                 t.definition_task_id = spec.id;
                 taskMap.set(spec.id, t);
                 s.tasks[t.id] = t;
@@ -421,12 +460,13 @@ export class PlatformService {
                     const { id, base_commit_sha, head_commit_sha, diff_sha256, diff } = patch;
                     artifacts[key] = { id, base_commit_sha, head_commit_sha, diff_sha256, diff };
                 } else if (key === 'verification' && patch) {
-                    // v4（ADR-004）：独立 verify 任务取消，验证产物来自实现任务的
-                    // 平台捕获 gate check；v2/v3 仍看 verification 依赖。
-                    const gateTypes =
-                        run.workflow_version >= 4
-                            ? ['verification', 'implementation']
-                            : ['verification'];
+                    const gov = this.#governance(run);
+                    const implGate =
+                        Boolean(gov.implementation_includes_verification_gate) ||
+                        dependencies.some((dep) => dep.requires_build_gate);
+                    const gateTypes = implGate
+                        ? ['verification', 'implementation']
+                        : ['verification'];
                     const verify = dependencies.find((dep) => gateTypes.includes(dep.task_type));
                     artifacts[key] = Object.values(state.quality_checks ?? {}).find((check) =>
                         check.patchset_id === patch.id && check.patch_sha256 === patch.diff_sha256
@@ -444,7 +484,8 @@ export class PlatformService {
             const run = state.workflow_runs[task.run_id];
             if (run.status === 'cancelled') return { task, run, ignored: true };
             assert(!task.lease_id, 'leased task requires the current attempt', 'CONFLICT');
-            if (to === 'succeeded' && run.workflow_id === 'llvm.issue-fix') {
+            const gov = this.#governance(run);
+            if (to === 'succeeded' && gov.enforce_runner_completion) {
                 assert(
                     task.task_type === 'human_checkpoint',
                     'use the workflow runner to complete this task',
@@ -487,7 +528,8 @@ export class PlatformService {
                     task.task_type === 'independent_review' && to === 'succeeded',
                     'unexpected review result',
                 );
-            if (to === 'succeeded' && run.workflow_id === 'llvm.issue-fix') {
+            const gov = this.#governance(run);
+            if (to === 'succeeded' && gov.enforce_runner_completion) {
                 const release = this.executionRelease(run);
                 if (release && task.task_type === 'triage') {
                     assert(release.contract.validPlan(release.schemas.triage.properties.implementation_plan,
@@ -512,22 +554,20 @@ export class PlatformService {
                 run.patchset_id = patchset.id;
                 task.patchset_id = patchset.id;
             }
-            // v4（ADR-004）：实现任务的成功完成必须携带平台捕获的通过 gate，
-            // 且在 PatchSet 创建之后同一事务内绑定到该 PatchSet。
+            const requiresBuildGate =
+                Boolean(task.requires_build_gate) ||
+                (task.task_type === 'implementation' &&
+                    Boolean(gov.implementation_includes_verification_gate));
             if (check) {
                 const boundPatch = patchset ?? patch;
-                const release = this.executionRelease(run);
-                const v4Implementation =
-                    task.task_type === 'implementation' &&
-                    release?.manifest?.workflow_version === 4;
                 assert(
                     boundPatch && boundPatch.run_id === run.id,
                     'task has no PatchSet for this run',
                     'CONFLICT',
                 );
                 assert(
-                    task.task_type === 'verification' || v4Implementation,
-                    'quality checks are bound to verification or v4 implementation tasks',
+                    task.task_type === 'verification' || requiresBuildGate,
+                    'quality checks are bound to verification or gated implementation tasks',
                     'CONFLICT',
                 );
                 assert(
@@ -535,16 +575,16 @@ export class PlatformService {
                     'verification evidence is for a different task or commit',
                 );
             }
-            if (to === 'succeeded' && task.task_type === 'implementation') {
-                const release = this.executionRelease(run);
-                if (release?.manifest?.workflow_version === 4)
-                    assert(
-                        check?.status === 'passed',
-                        'v4 implementation requires a passing build-and-test gate',
-                    );
+            if (to === 'succeeded' && task.task_type === 'implementation' && requiresBuildGate) {
+                assert(
+                    check?.status === 'passed',
+                    'gated implementation requires a passing build-and-test gate',
+                );
             }
             const boundPatch = patchset ?? patch;
-            const quality_check = check ? saveCheck(state, boundPatch.id, check, task) : null;
+            const quality_check = check
+                ? saveCheck(state, boundPatch.id, check, task, gov.default_check_type ?? 'verification')
+                : null;
             const submittedReview = review ? saveReview(state, boundPatch.id, review) : null;
             return {
                 ...updateTask(state, run, task, to, result),
@@ -561,7 +601,8 @@ export class PlatformService {
         return this.store.transaction((state) => {
             const patch = state.patchsets[patchsetId];
             assert(patch, 'patchset not found', 'NOT_FOUND');
-            const governed = state.workflow_runs[patch.run_id]?.workflow_id === 'llvm.issue-fix';
+            const run = state.workflow_runs[patch.run_id] ?? null;
+            const governed = Boolean(this.#governance(run).require_verified_operator);
             if (governed && input.kind === 'human')
                 assert(
                     operator?.role === 'maintainer' && operator.id,
@@ -593,7 +634,8 @@ export class PlatformService {
     async approval(input, operator = null) {
         return this.store.transaction((state) => {
             const patch = state.patchsets[input.subject_id];
-            const governed = state.workflow_runs[patch?.run_id]?.workflow_id === 'llvm.issue-fix';
+            const run = state.workflow_runs[patch?.run_id] ?? null;
+            const governed = Boolean(this.#governance(run).require_verified_operator);
             if (governed)
                 assert(
                     operator?.role === 'maintainer' && operator.id,
@@ -675,7 +717,8 @@ export class PlatformService {
                 'INVALID_TRANSITION',
             );
             assert(['succeeded', 'failed', 'pending'].includes(decision), 'invalid human decision');
-            if (decision === 'succeeded' && run.workflow_id === 'llvm.issue-fix') {
+            const gov = this.#governance(run);
+            if (decision === 'succeeded' && gov.enforce_runner_completion) {
                 assert(
                     task.task_type === 'human_checkpoint',
                     'agent task must be retried through the workflow runner',
