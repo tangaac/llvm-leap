@@ -319,3 +319,82 @@ test('scheduled dispatch with upstream_ref converges duplicate triggers onto one
         rmSync(rtHome, { recursive: true, force: true });
     }
 });
+
+test('assertBaseReachable rejects a PatchSet base that is ahead of the internal target branch', async () => {
+    const { assertBaseReachable } = await import('../platform/integrations/gitlab.js');
+    const realFetch = globalThis.fetch;
+    try {
+        // 非法 sha 直接拒绝（不发任何请求）。
+        let fetchCalls = 0;
+        globalThis.fetch = async () => {
+            fetchCalls += 1;
+            throw new Error('must not fetch for invalid sha');
+        };
+        await assert.rejects(
+            () => assertBaseReachable(store, { baseCommitSha: 'not-a-sha', targetBranch: 'main' }),
+            /invalid PatchSet base commit/,
+        );
+        assert.equal(fetchCalls, 0);
+        // base 领先内网 main（compare commits 非空）→ 拒绝并给出处置指引。
+        globalThis.fetch = async () => ({
+            ok: true,
+            text: async () =>
+                JSON.stringify({ commits: [{ id: 'aaa' }, { id: 'bbb' }], compare_same_ref: false }),
+        });
+        await assert.rejects(
+            () => assertBaseReachable(store, { baseCommitSha: 'a'.repeat(40), targetBranch: 'main' }),
+            /not an ancestor.*Sync the internal target branch/s,
+        );
+        // base 是目标分支祖先（commits 为空）→ 放行。
+        globalThis.fetch = async () => ({
+            ok: true,
+            text: async () => JSON.stringify({ commits: [] }),
+        });
+        const ok = await assertBaseReachable(store, { baseCommitSha: 'b'.repeat(40), targetBranch: 'main' });
+        assert.equal(ok.reachable, true);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test('requestGitlabMr payload carries base_commit_sha for the delivery guard', async () => {
+    const item = await service.createWorkItem({ title: 'Delivery guard payload' });
+    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 3);
+    const patch = await driveToPublishMr(item, run, tasks);
+    const event = await service.requestGitlabMr({
+        patchset_id: patch.id,
+        task_id: tasks[4].id,
+        work_item_id: item.id,
+        branch: 'ai/test-delivery',
+    });
+    const row = store.read().outbox.find((x) => x.id === event.id);
+    assert.equal(row.payload.base_commit_sha, patch.base_commit_sha);
+});
+
+test('pushBranch validates branch policy and head commit before any remote contact (BUG-006)', async () => {
+    const { pushBranch } = await import('../platform/integrations/gitlab.js');
+    // 拒绝非 ai 分支仍生效；显式 head 时必须是合法 commit sha。
+    // （推源切换的端到端行为由实机演练验证；此处不触碰远端/凭据。）
+    const prevToken = process.env.GITLAB_TOKEN;
+    delete process.env.GITLAB_TOKEN; // 未配 token 时先在凭据检查处拒绝，绝不接触远端
+    try {
+        assert.throws(
+            () => pushBranch(store, { worktree: '/tmp', branch: 'main', headCommitSha: 'a'.repeat(40) }),
+            /non-ai branch/,
+        );
+        const prevToken2 = process.env.GITLAB_TOKEN;
+        process.env.GITLAB_TOKEN = 'test-token';
+        try {
+            assert.throws(
+                () => pushBranch(store, { worktree: '/tmp', branch: 'ai/x', headCommitSha: 'nothex' }),
+                /invalid PatchSet head commit/,
+            );
+        } finally {
+            if (prevToken2 === undefined) delete process.env.GITLAB_TOKEN;
+            else process.env.GITLAB_TOKEN = prevToken2;
+        }
+    } finally {
+        if (prevToken === undefined) delete process.env.GITLAB_TOKEN;
+        else process.env.GITLAB_TOKEN = prevToken;
+    }
+});

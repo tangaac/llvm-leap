@@ -38,6 +38,7 @@ import {
     pushBranch,
     createMergeRequest,
     findOpenMergeRequestByBranch,
+    assertBaseReachable,
 } from './integrations/gitlab.js';
 import {
     workspaceSlug,
@@ -169,7 +170,17 @@ async function gitlabCreateMrHandler(payload, { id }) {
         await rt.service.recordGitlabMrDelivery(id, open);
         return { mr: open, adopted: true };
     }
-    pushBranch(rt.store, { worktree: item.workspace_path, branch });
+    // 基线防呆：base 必须是内网目标分支的祖先，否则 MR 会混入上游中间提交噪音。
+    // 失败拋出 → Outbox 退避 → delivery 停待人工，指引同步内网分支或调整基线。
+    await assertBaseReachable(rt.store, {
+        baseCommitSha: payload.base_commit_sha,
+        targetBranch: rt.store.read().integrations?.gitlab?.gitlabTargetBranch ?? 'main',
+    });
+    pushBranch(rt.store, {
+        worktree: item.workspace_path,
+        branch,
+        headCommitSha: payload.head_commit_sha,
+    });
     const mr = await createMergeRequest(rt.store, {
         branch,
         title: payload.title,

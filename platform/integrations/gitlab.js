@@ -125,16 +125,32 @@ function gitlabPushConfig(store) {
     };
 }
 
-export function pushBranch(store, { worktree, branch }) {
+export function pushBranch(store, { worktree, branch, headCommitSha }) {
     if (!branch || !String(branch).startsWith('ai/'))
         throw new Error(`refusing to push non-ai branch ${branch} (ADR-003)`);
     const { remote } = gitlabPushConfig(store);
+    // BUG-006（2026-12-02 实机发现）：工作分支从不被 attempt 推进（agent 写入不
+    // commit，快照经 commit-tree 挂在 refs/laep/patchsets），推工作分支只会送出
+    // baseline。必须显式推快照 head commit；同一快照重推幂等（内容寻址）。
+    const source = (() => {
+        if (!headCommitSha) return branch;
+        if (!/^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(String(headCommitSha)))
+            throw new Error('invalid PatchSet head commit for delivery push');
+        return String(headCommitSha);
+    })();
     execFileSync(
         'git',
-        ['-C', worktree, 'push', remote, `${branch}:${branch}`, '--force-with-lease'],
+        [
+            '-C',
+            worktree,
+            'push',
+            remote,
+            headCommitSha ? `+${source}:refs/heads/${branch}` : `${branch}:${branch}`,
+            ...(headCommitSha ? [] : ['--force-with-lease']),
+        ],
         { encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 },
     );
-    return { pushed: branch };
+    return { pushed: branch, head: headCommitSha ?? null };
 }
 
 export async function createMergeRequest(store, { branch, title, body }) {
@@ -158,6 +174,26 @@ export async function findOpenMergeRequestByBranch(store, branch) {
     );
     const mr = (mrs ?? [])[0];
     return mr ? { iid: mr.iid, url: mr.web_url, branch } : null;
+}
+
+// 投递基线防呆（2026-12-02 实机演练发现）：PatchSet 的 base 若不是目标分支的
+// 祖先（例如快照取自领先于内网 main 的上游检出），MR diff 会混入上游中间提交
+// 噪音，维护者无法语义化评审。compare from=target to=base 的 commits 非空
+// 即表示 base 领先目标分支 —— 拒绝投递并指引人工处置（同步目标分支或调整基线）。
+export async function assertBaseReachable(store, { baseCommitSha, targetBranch }) {
+    if (!/^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(String(baseCommitSha ?? '')))
+        throw new Error('invalid PatchSet base commit for delivery');
+    const compare = await request(
+        store,
+        'GET',
+        `/repository/compare?from=${encodeURIComponent(targetBranch)}&to=${encodeURIComponent(baseCommitSha)}`,
+    );
+    const ahead = (compare?.commits ?? []).length;
+    if (ahead > 0)
+        throw new Error(
+            `PatchSet base ${String(baseCommitSha).slice(0, 12)} is not an ancestor of the internal GitLab target branch '${targetBranch}' (ahead by ${ahead} commit(s)); delivery would produce an MR with unrelated upstream diffs. Sync the internal target branch to the upstream baseline first, or rebase the PatchSet onto a commit reachable from it.`,
+        );
+    return { reachable: true };
 }
 
 export async function listAccessibleProjects(store, { search = '' } = {}) {

@@ -1031,6 +1031,8 @@ export class PlatformService {
                     task_id: task_id ?? null,
                     work_item_id: item.id,
                     branch: branch ?? patch.branch ?? null,
+                    base_commit_sha: patch.base_commit_sha ?? null,
+                    head_commit_sha: patch.head_commit_sha ?? null,
                     title: title ?? item.title,
                     body: body ?? '',
                 },
