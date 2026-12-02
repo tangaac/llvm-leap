@@ -4,7 +4,8 @@ umask 077
 
 fixture="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$fixture/../../.." && pwd)"
-root="$(mktemp -d -t laep-dsh-role-test)"
+# coreutils >=9.9 不再为 -t 模板自动补 X，显式模板更可移植
+root="$(mktemp -d "${TMPDIR:-/tmp}/laep-dsh-role-test.XXXXXXXX")"
 model_pid=
 host_pid=
 cleanup() {
@@ -64,6 +65,9 @@ model_pid=$!
 wait_for "$model_pid" "$root/model.port"
 export DEEPSEEK_BASE_URL="http://127.0.0.1:$(cat "$root/model.port")"
 # Resolve the pinned npm CLI, then run DSH directly so this script owns its PID.
+# loong64 主机上 npx 缓存的 dsh@0.2.2-rc.5 需要的 node-addon-require-builtin@0.1.10
+# 上游未发布 loong64 预编译（支持矩阵不含 loong64），宿主无法启动；
+# 环境修复：用 2026-11-11 本地编译的 loong64 napi 二进制补齐 npx 缓存（0.1.9→0.1.10 包差异仅 package.json，JS 契约不变）。
 cli="$(cd "$repo" && npx --yes --package @deepseek-ai/dsh@0.2.2-rc.5 -c 'command -v dsh')"
 (cd "$repo" && exec "$cli" web --no-open --port 0) > "$root/host.log" 2>&1 &
 host_pid=$!

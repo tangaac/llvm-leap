@@ -1,5 +1,6 @@
 import { installRolePolicies as installIssueFixV2Policies } from './platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
 import { installRolePolicies as installIssueFixV3Policies } from './platform/workflows/releases/llvm.issue-fix.v3/dsh-policy.js';
+import { installSessionObservability } from './platform/runtime/session-observability.js';
 import { WorkflowRegistry } from './platform/workflows/registry.js';
 import { defineLaepTools } from './platform/dsh-tools.js';
 import { laepDispatch } from './platform/web-api.js';
@@ -28,6 +29,13 @@ export function apply(ctx) {
         const release = registry.release('llvm.issue-fix', version);
         if (release) install(ctx, release.roles);
         else console.warn(`LAEP release llvm.issue-fix@${version} unavailable; role policies skipped`);
+    }
+    // 角色子会话观测（模型/用量，AGENTS §5）：与角色策略同一公共事件 seam，
+    // 但不属于钉住的执行契约。presets 缺失时静默降级，读取端标记缺失。
+    try {
+        installSessionObservability(ctx);
+    } catch (error) {
+        console.warn('LAEP session observability unavailable:', error?.message ?? error);
     }
     for (const tool of defineLaepTools()) ctx.tools.register(tool);
 
