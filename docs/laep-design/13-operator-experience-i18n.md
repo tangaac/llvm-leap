@@ -40,6 +40,8 @@ Raw hidden model reasoning is never exposed. Prompt and trace evidence follows t
 
 Workflow diagrams use `depends_on` to draw dependency edges; task ordering alone does not create a dependency.
 
+The standalone Run Inspector is addressable as `#runs/:id` and shows the pinned Workflow, dependency graph, Task attempts, available Session links and Run events. Attempt counters without structured attempt records are labeled as incomplete evidence. Both command centers label the connectivity check as API liveness; it does not claim that every integration or worker is healthy.
+
 ## Observability
 
 | View | Data | Answers |
@@ -55,6 +57,10 @@ The LAEP API does not ingest DSH or Node process logs into the Domain Event stor
 ## Patch review and locale
 
 PatchSet detail shows the immutable diff hash, base/head commits, changed files, checks, reviews, findings and approval gate. The diff viewer is read-only.
+
+Human review and approval IDs are supplied by the authenticated operator adapter for governed `llvm.issue-fix` PatchSets. Browser request bodies do not choose the reviewer or approver identity. Human reviews for those PatchSets must use the operator channel; AI and security review records retain their role identity.
+
+The standalone PatchSet detail groups gate state, review findings, quality-check evidence, approvals and diff under one PatchSet digest. Approval verification state and any missing check evidence are shown explicitly. The DSH Patch Review card uses the same gate and evidence fields while providing the available review actions.
 
 The browser stores locale preference in `laep-lang` (`zh` by default, `en` optional). State colors distinguish success, waiting, failure, active and neutral states. Empty states explain what has not happened yet without presenting absence as an error.
 

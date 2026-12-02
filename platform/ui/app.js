@@ -1,7 +1,7 @@
 import { readApi } from './api.js';
 import { createLocale } from './i18n.js';
 import { agents, observe, schedules, sessions } from './operations.js';
-import { issueDetail, issues, overview, patchDetail, patches, runs } from './workspace.js';
+import { issueDetail, issues, overview, patchDetail, patches, runDetail, runs } from './workspace.js';
 
 const pages = { overview, issues, runs, patches, sessions, agents, observe, schedules };
 const main = document.querySelector('#page');
@@ -25,6 +25,8 @@ function locationState() {
     });
     if (page === 'issues' && parts[0])
         return { page, parts, heading: 'issueDetail', render: issueDetail };
+    if (page === 'runs' && parts[0])
+        return { page, parts, heading: 'runDetail', render: runDetail };
     if (page === 'patches' && parts[0])
         return { page, parts, heading: 'diff', render: patchDetail };
     return { page, parts, heading: page, render: pages[page] };

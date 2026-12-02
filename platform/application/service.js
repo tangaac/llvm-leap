@@ -479,8 +479,25 @@ export class PlatformService {
     async createPatchSet(input) {
         return this.store.transaction((state) => createPatch(state, input));
     }
-    async review(patchsetId, input) {
-        return this.store.transaction((state) => saveReview(state, patchsetId, input));
+    async review(patchsetId, input, operator = null) {
+        return this.store.transaction((state) => {
+            const patch = state.patchsets[patchsetId];
+            assert(patch, 'patchset not found', 'NOT_FOUND');
+            const governed = state.workflow_runs[patch.run_id]?.workflow_id === 'llvm.issue-fix';
+            if (governed && input.kind === 'human')
+                assert(
+                    operator?.role === 'maintainer' && operator.id,
+                    'human review requires an authenticated maintainer channel',
+                    'FORBIDDEN',
+                );
+            return saveReview(
+                state,
+                patchsetId,
+                input.kind === 'human' && operator?.id
+                    ? { ...input, reviewer_id: operator.id }
+                    : input,
+            );
+        });
     }
     async recordQualityCheck(patchsetId, input) {
         return this.store.transaction((state) => saveCheck(state, patchsetId, input));

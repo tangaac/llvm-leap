@@ -26,7 +26,7 @@ function runRow(run, titles, locale, showTasks = false) {
     const { t, date } = locale;
     return `<article class="record">
     <div>
-      <a class="record-title" href="${esc(route('issues', run.work_item_id))}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
+      <a class="record-title" href="${esc(route('runs', run.id))}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
       ${metadata(run.workflow_id + '@v' + run.workflow_version, date(run.updated_at || run.created_at))}
       ${
           showTasks && run.tasks?.length
@@ -43,9 +43,7 @@ function runRow(run, titles, locale, showTasks = false) {
 function waitingRunRow(run, titles, locale) {
     const { t, date } = locale;
     const task = (run.tasks ?? []).find((entry) => entry.status === 'waiting_human');
-    const href = task
-        ? route('issues', run.work_item_id, task.id)
-        : route('issues', run.work_item_id);
+    const href = route('runs', run.id);
     return `<article class="record waiting-record">
     <div>
       <a class="record-title" href="${esc(href)}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
@@ -58,9 +56,10 @@ function waitingRunRow(run, titles, locale) {
 
 export async function overview({ api, locale }) {
     const { t, number } = locale;
-    const [center, waiting] = await Promise.all([
+    const [center, waiting, health] = await Promise.all([
         api('command-center'),
         api('runs?status=waiting_human&limit=5'),
+        api('health').catch((error) => ({ ok: false, error: error.message })),
     ]);
     const counts = center.counts;
     const titles = new Map(center.work_items.map((item) => [item.id, item.title]));
@@ -83,7 +82,7 @@ export async function overview({ api, locale }) {
           )
           .join('')}
       </div>
-      <p class="connection"><span aria-hidden="true"></span>${esc(t('healthy'))}</p>
+      <p class="connection ${health.ok ? 'is-online' : 'is-offline'}"><span aria-hidden="true"></span>${esc(health.ok ? t('apiOnline') : t('apiUnavailable'))}${health.node ? ` · Node ${esc(health.node)}` : ''}</p>
     </div>
     <section class="${counts.waiting_human ? 'attention-panel' : 'attention-panel is-clear'}">
       ${panel(
@@ -217,6 +216,37 @@ export async function runs({ api, locale, parts }) {
     );
 }
 
+export async function runDetail({ api, locale, parts }) {
+    const { t, date } = locale;
+    const run = await api('runs/' + encodeURIComponent(parts[0]));
+    let itemTitle = run.work_item_id;
+    try {
+        const item = await api('work-items/' + encodeURIComponent(run.work_item_id));
+        itemTitle = item.title;
+    } catch (error) {
+        if (error.name === 'AbortError') throw error;
+    }
+    const tasks = run.tasks ?? [];
+    const taskRows = tasks.map((task) => {
+        const attempts = task.attempts ?? [];
+        const session = task.session_id || attempts.findLast((attempt) => attempt.session_id)?.session_id;
+        return `<article class="run-task" id="task-${esc(task.id)}">
+          <header><div><h3>${esc(task.title)}</h3>${metadata(task.owner_role, task.task_type, task.id)}</div>${badge(task.status, t)}</header>
+          ${task.depends_on?.length ? metadata(`${t('depends')}: ${task.depends_on.map((id) => tasks.find((row) => row.id === id)?.title ?? id).join(', ')}`) : ''}
+          ${(task.acceptance ?? task.acceptance_criteria)?.length ? `<div class="task-acceptance"><strong>${esc(t('acceptance'))}</strong><ul>${(task.acceptance ?? task.acceptance_criteria).map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>` : ''}
+          ${attempts.length ? attempts.map((attempt) => `<details class="attempt"><summary><strong>${esc(t('attempt'))} ${esc(attempt.number)}</strong> ${badge(attempt.status, t)} ${esc(duration(attempt.duration_ms, t))}</summary>${metadata(date(attempt.started_at), attempt.finished_at && date(attempt.finished_at), attempt.retry_scheduled ? t('retryScheduled') : '')}${attempt.input_summary ? rawData(attempt.input_summary, t('inputSummary')) : ''}${attempt.output != null || attempt.error ? rawData(attempt.output ?? attempt.error, t('outcome')) : ''}${attempt.session_id ? link('sessions', t('conversation'), attempt.session_id, 'laep') : ''}</details>`).join('') : `<p class="muted">${esc((task.attempt_count ?? task.attempts_count ?? 0) ? t('attemptDetailsUnavailable') + ' · ' + (task.attempt_count ?? task.attempts_count) : t('noAttempts'))}</p>`}
+          ${session ? link('sessions', t('conversation'), session, 'laep') : ''}
+        </article>`;
+    }).join('');
+    return `<div class="back-row">${link('runs', t('back'))} ${link('issues', t('returnToIssue'), run.work_item_id)}</div>
+      <section class="panel issue-heading"><header class="step-heading"><div><h2>${esc(itemTitle)}</h2>${metadata(run.workflow_id + '@v' + run.workflow_version, run.id, `${t('created')}: ${date(run.created_at)}`, `${t('updated')}: ${date(run.updated_at)}`)}</div>${badge(run.status, t)}</header>
+      ${run.finished_at ? metadata(`${t('finished')}: ${date(run.finished_at)}`) : ''}</section>
+      ${panel(t('workflowGraph'), dependencyGraph(tasks, t))}
+      ${panel(t('taskTimeline'), taskRows || empty(t('noAttempts')), { count: tasks.length })}
+      ${panel(t('publishedContract'), rawData(run.execution_contract ?? run.definition ?? {}, t('details')))}
+      ${panel(t('history'), eventRows(run.events ?? [], locale))}`;
+}
+
 export function eventRows(events, { t, date }) {
     return (
         events
@@ -292,7 +322,7 @@ export async function patches({ api, locale }) {
     );
 }
 
-function dependencyGraph(tasks, t) {
+export function dependencyGraph(tasks, t, { interactive = true } = {}) {
     if (!tasks.length) return '';
     const byId = new Map(tasks.map((task) => [task.id, task]));
     const positions = new Map(),
@@ -345,8 +375,10 @@ function dependencyGraph(tasks, t) {
       ${tasks
           .map((task) => {
               const { x, y } = positions.get(task.id);
-              return `<button type="button" data-task-link="${esc(task.id)}" title="${esc(task.title)}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
-          <strong>${esc(task.title)}</strong>${badge(task.status, t)}</button>`;
+              const tag = interactive ? 'button' : 'div';
+              const taskLink = interactive ? `data-task-link="${esc(task.id)}"` : '';
+              return `<${tag} ${taskLink} title="${esc(task.title)}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
+          <strong>${esc(task.title)}</strong>${badge(task.status, t)}</${tag}>`;
           })
           .join('')}
     </div></div>`;
@@ -397,6 +429,7 @@ export async function issueDetail({ api, locale, parts }) {
     const isMockItem = /^\[MOCK\]/i.test(item.title ?? '');
     const displayTitle = (item.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || item.title;
     const sessions = item.sessions ?? [];
+    const auditRows = (item.audit ?? []).slice().reverse().map((entry) => `<article class="record event"><div><strong>${esc(entry.action)}</strong>${metadata(entry.actor, `${entry.subject_type}:${entry.subject_id}`, date(entry.created_at))}${entry.details ? rawData(entry.details, t('details')) : ''}</div></article>`).join('');
 
     const html = `<div class="back-row">${link('issues', t('back'))}</div>
     <section class="panel issue-heading">
@@ -410,6 +443,7 @@ export async function issueDetail({ api, locale, parts }) {
       <div>
         ${panel(t('flow'), (item.runs ?? []).map((run) => runSteps(run, locale)).join('') || empty(t('noRuns')))}
         ${panel(t('history'), timelineRows(item.events ?? [], locale, item.tasks ?? []))}
+        ${panel(t('audit'), auditRows || empty(t('noHistory')), { count: item.audit?.length ?? 0, description: t('auditHelp') })}
       </div>
       <div>
         ${panel(
@@ -481,23 +515,25 @@ export async function patchDetail({ api, locale, parts }) {
             if (error.name === 'AbortError') throw error;
         }
     }
-    const reviewState = (patch.reviews ?? []).some((review) => review.status === 'accepted') ? t('approved') : t('pending');
+    const reviews = patch.reviews ?? [];
     const checks = patch.quality_checks ?? [];
-    const passedChecks = checks.filter((check) => check.status === 'passed').length;
-    const approvalState = (patch.approvals ?? []).some((approval) => approval.decision === 'approved') ? t('approved') : t('pending');
-    return (
-        `<div class="back-row">${parentItem ? link('issues', t('returnToIssue'), parentItem.id) : link('patches', t('patches'))}</div>` +
-        panel(
-            'PatchSet #' + patch.sequence,
-            `${parentItem ? `<p class="patch-parent">${esc(parentItem.title)}</p>` : ''}${metadata(`${t('review')}: ${reviewState}`, `${t('qualityCheck')}: ${passedChecks}/${checks.length}`, `${t('maintainer')}: ${approvalState}`, patch.diff_sha256 ? `Diff SHA: ${patch.diff_sha256}` : '')}${patch.diff
-                ? files
-                      .map(
-                          (entry) =>
-                              `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`,
-                      )
-                      .join('')
-                : empty(t('noDiff'))}`,
-            { description: patch.branch || t('noBranch') },
-        )
-    );
+    const approvals = patch.approvals ?? [];
+    const gate = patch.gate ?? {};
+    const findings = reviews.flatMap((review) => (review.findings ?? []).map((finding) => ({ ...finding, review })));
+    const gateRow = `<div class="gate-evidence" aria-label="${esc(t('qualityGate'))}">
+      ${[['reviewed', t('review')], ['checks_passed', t('qualityCheck')], ['approved', t('maintainer')]].map(([key, label]) => `<div class="gate-check ${gate[key] ? 'is-ready' : ''}"><span aria-hidden="true">${gate[key] ? '✓' : '○'}</span><span>${esc(label)}</span><strong>${esc(gate[key] ? t('gateMet') : t('gateWaiting'))}</strong></div>`).join('')}
+      <div class="gate-check ${gate.blocking_findings ? 'is-blocked' : 'is-ready'}"><span aria-hidden="true">${gate.blocking_findings ? '!' : '✓'}</span><span>${esc(t('blockingFindings'))}</span><strong>${esc(String(gate.blocking_findings ?? 0))}</strong></div>
+    </div>`;
+    const reviewRows = reviews.map((review) => `<article class="evidence-record"><header><strong>${esc(review.kind)} · ${esc(review.reviewer_id ?? t('unknown'))}</strong>${badge(review.status, t)}</header>${review.summary ? `<p>${esc(review.summary)}</p>` : ''}<details><summary>${esc(t('findings'))} (${review.findings?.length ?? 0})</summary>${(review.findings ?? []).map((finding) => `<div class="finding-row"><div class="finding-title">${badge(finding.severity, t)} <strong>${esc(finding.title)}</strong>${finding.file_path ? `<code>${esc(finding.file_path)}${finding.line_start ? ':' + esc(finding.line_start) : ''}</code>` : ''}</div>${finding.description ? `<p>${esc(finding.description)}</p>` : ''}${metadata(t(finding.resolution_status ?? 'open'), finding.category, finding.evidence ? `${t('evidence')}: ${finding.evidence}` : '')}</div>`).join('') || empty(t('noFindings'))}</details>${metadata(`${t('boundPatch')}: ${review.patch_sha256 ?? '—'}`, `${t('created')}: ${locale.date(review.created_at)}`)}</article>`).join('') || empty(t('noReviews'));
+    const checkRows = checks.map((check) => `<article class="evidence-record"><header><strong>${esc(check.check_type ?? t('qualityCheck'))}</strong>${badge(check.status, t)}</header>${check.summary ? `<p>${esc(check.summary)}</p>` : ''}${metadata(check.command ? `${t('command')}: ${check.command}` : '', check.exit_code == null ? '' : `Exit ${check.exit_code}`, check.environment_fingerprint ? `${t('environment')}: ${check.environment_fingerprint}` : '', `${t('created')}: ${locale.date(check.created_at)}`)}${check.evidence?.length ? rawData(check.evidence, t('evidence')) : `<p class="muted">${esc(t('noEvidence'))}</p>`}${metadata(`${t('boundPatch')}: ${check.patch_sha256 ?? '—'}`)}</article>`).join('') || empty(t('noChecks'));
+    const approvalRows = approvals.map((approval) => `<article class="evidence-record"><header><strong>${esc(approval.actor_id ?? t('unknown'))}</strong>${badge(approval.decision, t)}</header>${approval.reason ? `<p>${esc(approval.reason)}</p>` : ''}${metadata(approval.actor_role, approval.verified_operator ? t('verifiedOperator') : t('unverifiedOperator'), `${t('created')}: ${locale.date(approval.created_at)}`, `${t('boundPatch')}: ${approval.subject_version ?? '—'}`)}</article>`).join('') || empty(t('noApprovals'));
+    const title = 'PatchSet #' + patch.sequence;
+    const header = `<section class="panel issue-heading"><header class="step-heading"><div><h2>${esc(title)}</h2>${metadata(patch.branch || t('noBranch'), `${(patch.changed_files ?? []).length} ${t('files')}`, `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}</div><span class="badge ${gate.ready ? 'good' : 'attention'}">${esc(t(gate.ready ? 'gateReady' : 'gateBlocked'))}</span></header>
+      ${parentItem ? `<p class="patch-parent">${esc(parentItem.title)}</p>` : ''}
+      ${metadata(`${t('base')}: ${patch.base_commit_sha ?? '—'}`, `${t('head')}: ${patch.head_commit_sha ?? '—'}`, patch.run_id ? `${t('run')}: ${patch.run_id}` : '', `${t('patchDigest')}: ${patch.diff_sha256 ?? '—'}`)}
+      <details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('patchSet')}: ${patch.id}`, `${t('workItem')}: ${patch.work_item_id ?? '—'}`)}</details></section>`;
+    return `<div class="back-row">${parentItem ? link('issues', t('returnToIssue'), parentItem.id) : link('patches', t('patches'))}${patch.run_id ? link('runs', t('openRun'), patch.run_id) : ''}</div>
+      ${header}${panel(t('qualityGate'), gateRow)}
+      <div class="columns patch-evidence-columns"><div>${panel(t('reviewEvidence'), reviewRows, { count: reviews.length })}${panel(t('qualityCheckEvidence'), checkRows, { count: checks.length })}</div><div>${panel(t('findingSummary'), findings.length ? findings.map(({ review, ...finding }) => `<article class="evidence-record"><header><strong>${esc(finding.title)}</strong>${badge(finding.severity, t)}</header>${metadata(finding.file_path, finding.line_start ? `L${finding.line_start}${finding.line_end && finding.line_end !== finding.line_start ? '–' + finding.line_end : ''}` : '', t(finding.resolution_status ?? 'open'), `${review.kind}: ${review.reviewer_id ?? t('unknown')}`)}</article>`).join('') : empty(t('noFindings')), { count: findings.length })}${panel(t('approvalEvidence'), approvalRows, { count: approvals.length })}</div></div>
+      ${panel(t('diff'), patch.diff ? files.map((entry) => `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`).join('') : empty(t('noDiff')), { description: patch.branch || t('noBranch') })}`;
 }

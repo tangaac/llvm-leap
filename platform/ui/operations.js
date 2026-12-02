@@ -10,7 +10,7 @@ import {
     rawData,
     route,
 } from './components.js';
-import { eventRows } from './workspace.js';
+import { dependencyGraph, eventRows } from './workspace.js';
 
 function transcriptRows(timeline, date) {
     return timeline
@@ -255,17 +255,13 @@ export async function agents({ api, locale }) {
             t('definitions'),
             workflows
                 .map(
-                    (workflow) => `<article class="record">
+                    (workflow) => `<article class="workflow-definition">
       <div><strong>${esc(workflow.name)}</strong>
         ${metadata(workflow.id + '@v' + workflow.version)}
         <p>${esc(workflow.description)}</p>
         ${workflow.published_contract ? rawData(workflow.published_contract, t('publishedContract')) : ''}
-        <ol class="task-summary">${(workflow.tasks ?? [])
-            .map(
-                (task) =>
-                    `<li>${esc(task.title)} <small>${esc(task.role)}${task.depends_on?.length ? ' · ' + esc(t('depends')) + ': ' + esc(task.depends_on.join(', ')) : ''}</small></li>`,
-            )
-            .join('')}</ol>
+        ${dependencyGraph(workflow.tasks ?? [], t, { interactive: false })}
+        <div class="workflow-task-contracts">${(workflow.tasks ?? []).map((task) => `<details class="workflow-task-contract"><summary>${esc(task.title)} <small>${esc(task.role ?? '')}</small></summary>${metadata(task.type, task.tool_policy ? `${t('toolPolicy')}: ${task.tool_policy}` : '', task.depends_on?.length ? `${t('depends')}: ${task.depends_on.join(', ')}` : t('noDependencies'))}${task.acceptance?.length ? `<strong>${esc(t('acceptance'))}</strong><ul>${task.acceptance.map((criterion) => `<li>${esc(criterion)}</li>`).join('')}</ul>` : `<p class="muted">${esc(t('noAcceptance'))}</p>`}</details>`).join('')}</div>
       </div>
     </article>`,
                 )

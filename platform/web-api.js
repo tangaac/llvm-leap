@@ -543,7 +543,7 @@ export async function laepDispatch(
             if (p[0] === 'patchsets' && p.length === 1)
                 return send(201, await service.createPatchSet(body));
             if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'reviews')
-                return send(200, await service.review(p[1], body));
+                return send(200, await service.review(p[1], body, operator));
             if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'checks')
                 return send(200, await service.recordQualityCheck(p[1], body));
             if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'findings')

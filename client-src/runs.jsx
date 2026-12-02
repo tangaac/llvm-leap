@@ -4,9 +4,11 @@ import { useHost } from './host.jsx';
 import { Card, Pill, PrimButton, EmptyState } from './components.jsx';
 import { T, PAD, FS, mono, R } from './styles.js';
 import { useLanguage } from './language.jsx';
+import { TaskGraph } from './task-graph.jsx';
+import { Evidence } from './components.jsx';
 
 function Runs() {
-    const { runs, runTasks, itemTitle, toggleRun, expanded, act, scheduleRuns } = useWorkspace();
+    const { runs, runTasks, itemTitle, toggleRun, expanded, act, scheduleRuns, openTaskSession } = useWorkspace();
     const { text, relTime, fmtTime } = useLanguage();
     const { api } = useHost();
     const cards = runs.map((r) => {
@@ -102,30 +104,13 @@ function Runs() {
                             borderRadius: R.inner,
                         }}
                     >
-                        {detail.tasks.map((t) => (
-                            <div
-                                key={t.id}
-                                style={{
-                                    display: 'flex',
-                                    gap: 8,
-                                    alignItems: 'center',
-                                    padding: '5px 0',
-                                    borderBottom: `1px solid ${T.borderSoft}`,
-                                }}
-                            >
-                                <span style={{ fontSize: 12 }}>{text(t.title)}</span>
-                                <span style={{ fontSize: 10, color: T.fg3 }}>
-                                    {text(t.owner_role)}
-                                </span>
-                                <span style={{ flex: 1 }} />
-                                <Pill s={t.status} />
-                                {t.depends_on?.length > 0 && (
-                                    <span style={{ fontSize: 10, color: T.fg3 }}>
-                                        {text('depends ' + t.depends_on.length)}
-                                    </span>
-                                )}
-                            </div>
-                        ))}
+                        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: T.fg3, marginBottom: 8 }}>
+                            <span>{text(detail.definition?.name ?? detail.workflow_id)}@v{detail.workflow_version}</span>
+                            <span>{detail.tasks?.length ?? 0} {lang === 'zh' ? '个任务' : 'tasks'}</span>
+                            <span>{detail.sessions?.length ?? 0} {lang === 'zh' ? '个会话记录' : 'sessions captured'}</span>
+                        </div>
+                        <TaskGraph run={detail} openSession={openTaskSession} />
+                        <Evidence label={text('固定版本执行契约')} value={detail.execution_contract ?? detail.definition} />
                     </div>
                 )}
             </div>

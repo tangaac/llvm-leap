@@ -18,6 +18,7 @@ const sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
 
 const WORKSPACE_RESOURCES = {
     cc: 'command-center',
+    health: 'health',
     wfs: 'workflows',
     roles: 'roles',
     promptFiles: 'prompts',
@@ -39,7 +40,7 @@ const WORKSPACE_RESOURCES = {
 // Each page declares the data it owns. Polling only the active page keeps
 // unrelated integrations and long histories out of every refresh cycle.
 const PAGE_RESOURCES = {
-    dash: ['cc', 'waitingQueue'],
+    dash: ['cc', 'health', 'waitingQueue'],
     issues: ['cc', 'sessions'],
     runs: ['cc', 'runs', 'sessions'],
     review: ['cc'],

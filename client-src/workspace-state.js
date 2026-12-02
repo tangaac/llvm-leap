@@ -57,6 +57,7 @@ function useWorkspaceState() {
     const { data, failures, refresh, refreshing, setAutomation } = useWorkspaceData(view);
     const {
         cc,
+        health,
         wfs = [],
         roles = [],
         promptFiles = [],
@@ -242,6 +243,7 @@ function useWorkspaceState() {
         gitlabConfig,
         gitlabProjects,
         gitlabTest,
+        health,
         issueDetail,
         issueKindFilter,
         issuePage,

@@ -3,6 +3,8 @@ import React, { createContext, useContext, useState } from 'react';
 const STATIC_EN = {
     总览: 'Overview',
     工程工单: 'Work items',
+    'LAEP API 正常响应': 'LAEP API responding',
+    'LAEP API 暂不可用': 'LAEP API unavailable',
     工作流运行: 'Workflow runs',
     执行中: 'Running',
     等待人工: 'Needs review',
@@ -228,6 +230,7 @@ const STATIC_EN = {
     取消编辑: 'Cancel editing',
     收起任务: 'Collapse tasks',
     '查看 DAG / Tasks': 'View DAG / tasks',
+    固定版本执行契约: 'Pinned execution contract',
     '确认取消该 Run？取消会阻止后续任务；已经启动的 DSH 子会话可能继续运行到当前调用结束，其迟到结果会被忽略。':
         'Cancel this Run? No further tasks will start. Already-running DSH subagents may finish their current call; late results will be ignored.',
     '暂无 Workflow Run。': 'No Workflow Runs.',

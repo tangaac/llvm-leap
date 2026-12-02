@@ -267,7 +267,9 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                     ))
                 ) : (
                     <div style={{ fontSize: FS.meta, color: T.fg3 }}>
-                        {evidenceLabel('暂无执行尝试', 'No execution attempts recorded')}
+                        {selected.attempt_count
+                            ? evidenceLabel(`已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`, `${selected.attempt_count} attempt(s) counted; structured details were not captured`)
+                            : evidenceLabel('暂无执行尝试', 'No execution attempts recorded')}
                     </div>
                 )}
                 {!attempts.length && selected.session_id && (
@@ -280,6 +282,67 @@ function TaskGraph({ run, openSession, inspectedTask }) {
     );
 }
 
+function WorkflowGraph({ workflow }) {
+    const { evidenceLabel, text } = useLanguage();
+    const tasks = workflow.tasks ?? [];
+    if (!tasks.length) return null;
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const ranks = new Map();
+    const positions = new Map();
+    const rows = [];
+    function rank(task, visiting = new Set()) {
+        if (ranks.has(task.id)) return ranks.get(task.id);
+        if (visiting.has(task.id)) return 0;
+        const next = new Set(visiting).add(task.id);
+        const parents = (task.depends_on ?? []).map((id) => byId.get(id)).filter(Boolean);
+        const value = parents.length ? Math.max(...parents.map((parent) => rank(parent, next))) + 1 : 0;
+        ranks.set(task.id, value);
+        return value;
+    }
+    const nodeWidth = 205;
+    const nodeHeight = 112;
+    const columnGap = 42;
+    const rowGap = 12;
+    const inset = 5;
+    tasks.forEach((task) => {
+        const column = rank(task);
+        const row = rows[column] ?? 0;
+        rows[column] = row + 1;
+        positions.set(task.id, {
+            x: inset + column * (nodeWidth + columnGap),
+            y: inset + row * (nodeHeight + rowGap),
+        });
+    });
+    const width = rows.length * (nodeWidth + columnGap) - columnGap + inset * 2;
+    const height = Math.max(...rows) * (nodeHeight + rowGap) - rowGap + inset * 2;
+    const edges = tasks.flatMap((task) => (task.depends_on ?? []).flatMap((id) => {
+        const from = positions.get(id);
+        const to = positions.get(task.id);
+        if (!from || !to) return [];
+        const x = from.x + nodeWidth;
+        const y = from.y + nodeHeight / 2;
+        const targetY = to.y + nodeHeight / 2;
+        const bend = x + columnGap / 2;
+        return [<path key={`${id}:${task.id}`} d={`M${x} ${y} H${bend} V${targetY} H${to.x} m-5 -4 l5 4 -5 4`} fill="none" stroke={T.fg3} strokeWidth="1.25" />];
+    }));
+    return (
+        <div style={{ overflow: 'auto', padding: '4px 0' }} tabIndex={0} aria-label={evidenceLabel('工作流依赖图，可横向滚动', 'Workflow dependency graph, scroll horizontally')}>
+            <div style={{ position: 'relative', width, height }}>
+                <svg width={width} height={height} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{text(edges)}</svg>
+                {tasks.map((task) => {
+                    const { x, y } = positions.get(task.id);
+                    return <article key={task.id} style={{ ...NODE, position: 'absolute', left: x, top: y, width: nodeWidth, height: nodeHeight, overflow: 'hidden' }}>
+                        <b style={{ fontSize: FS.title }}>{text(task.title ?? task.id)}</b>
+                        <span style={{ fontSize: FS.meta, color: T.fg3 }}>{text(task.role ?? task.type ?? '')}</span>
+                        <span style={{ fontSize: FS.meta, color: T.fg3 }}>{text(task.tool_policy ?? '—')}</span>
+                        <span style={{ fontSize: FS.hint, color: T.fg3 }}>{text(evidenceLabel(`${task.acceptance?.length ?? 0} 项验收标准`, `${task.acceptance?.length ?? 0} acceptance criteria`))}</span>
+                    </article>;
+                })}
+            </div>
+        </div>
+    );
+}
+
 // 统计卡：总览与 analytics 共用（左侧竖条 + 大数值）；accent 同时染色竖条与数值
 
-export { AttemptEvidence, TaskGraph };
+export { AttemptEvidence, TaskGraph, WorkflowGraph };

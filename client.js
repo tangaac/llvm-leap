@@ -134,6 +134,7 @@ window.__ModuleLoader__.load({
         var sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
         var WORKSPACE_RESOURCES = {
           cc: "command-center",
+          health: "health",
           wfs: "workflows",
           roles: "roles",
           promptFiles: "prompts",
@@ -152,7 +153,7 @@ window.__ModuleLoader__.load({
           waitingQueue: "runs?status=waiting_human&limit=5"
         };
         var PAGE_RESOURCES = {
-          dash: ["cc", "waitingQueue"],
+          dash: ["cc", "health", "waitingQueue"],
           issues: ["cc", "sessions"],
           runs: ["cc", "runs", "sessions"],
           review: ["cc"],
@@ -230,6 +231,8 @@ window.__ModuleLoader__.load({
         var STATIC_EN = {
           总览: "Overview",
           工程工单: "Work items",
+          "LAEP API 正常响应": "LAEP API responding",
+          "LAEP API 暂不可用": "LAEP API unavailable",
           工作流运行: "Workflow runs",
           执行中: "Running",
           等待人工: "Needs review",
@@ -442,6 +445,7 @@ window.__ModuleLoader__.load({
           取消编辑: "Cancel editing",
           收起任务: "Collapse tasks",
           "查看 DAG / Tasks": "View DAG / tasks",
+          固定版本执行契约: "Pinned execution contract",
           "确认取消该 Run？取消会阻止后续任务；已经启动的 DSH 子会话可能继续运行到当前调用结束，其迟到结果会被忽略。": "Cancel this Run? No further tasks will start. Already-running DSH subagents may finish their current call; late results will be ignored.",
           "暂无 Workflow Run。": "No Workflow Runs.",
           调度执行历史: "Schedule execution history",
@@ -645,21 +649,21 @@ window.__ModuleLoader__.load({
             wtAuditEmpty: "No audit yet; click refresh to pull."
           }
         };
-        function relTime(iso, lang) {
+        function relTime(iso, lang2) {
           if (!iso) return "";
           const ms = Date.now() - new Date(iso).getTime();
           const m = Math.round(ms / 6e4);
-          if (m < 1) return lang === "en" ? "just now" : "刚刚";
-          if (m < 60) return lang === "en" ? `${m} min ago` : `${m} 分钟前`;
+          if (m < 1) return lang2 === "en" ? "just now" : "刚刚";
+          if (m < 60) return lang2 === "en" ? `${m} min ago` : `${m} 分钟前`;
           const hr = Math.round(m / 60);
-          if (hr < 24) return lang === "en" ? `${hr} hr ago` : `${hr} 小时前`;
-          return lang === "en" ? ((d) => `${d} day${d > 1 ? "s" : ""} ago`)(Math.round(hr / 24)) : `${Math.round(hr / 24)} 天前`;
+          if (hr < 24) return lang2 === "en" ? `${hr} hr ago` : `${hr} 小时前`;
+          return lang2 === "en" ? ((d) => `${d} day${d > 1 ? "s" : ""} ago`)(Math.round(hr / 24)) : `${Math.round(hr / 24)} 天前`;
         }
-        function fmtTime(iso, lang) {
-          return iso ? new Date(iso).toLocaleString(lang === "zh" ? "zh-CN" : "en-US") : "";
+        function fmtTime(iso, lang2) {
+          return iso ? new Date(iso).toLocaleString(lang2 === "zh" ? "zh-CN" : "en-US") : "";
         }
-        function statusLabel(value, lang) {
-          if (lang === "zh") return value;
+        function statusLabel(value, lang2) {
+          if (lang2 === "zh") return value;
           const labels = {
             queued: "Queued",
             pending: "Pending",
@@ -693,7 +697,7 @@ window.__ModuleLoader__.load({
         }
         var LanguageContext = (0, import_react3.createContext)(null);
         function LanguageProvider({ children }) {
-          const [lang, setLang] = (0, import_react3.useState)(() => {
+          const [lang2, setLang] = (0, import_react3.useState)(() => {
             try {
               return localStorage.getItem("laep-lang") === "en" ? "en" : "zh";
             } catch {
@@ -708,15 +712,15 @@ window.__ModuleLoader__.load({
             }
           }
           const locale = {
-            lang,
+            lang: lang2,
             setLanguage,
-            t: (key) => I18N[lang]?.[key] ?? I18N.zh[key] ?? key,
-            text: (value) => typeof value === "string" && lang === "en" && Object.hasOwn(STATIC_EN, value) ? STATIC_EN[value] : value,
-            evidenceLabel: (zh, en) => lang === "zh" ? zh : en,
-            fmtTime: (iso) => fmtTime(iso, lang),
-            relTime: (iso) => relTime(iso, lang),
-            statusLabel: (value) => statusLabel(value, lang),
-            duration: (ms) => ms == null ? lang === "zh" ? "未采集" : "Unavailable" : ms < 1e3 ? `${ms} ms` : `${(ms / 1e3).toFixed(1)} s`
+            t: (key) => I18N[lang2]?.[key] ?? I18N.zh[key] ?? key,
+            text: (value) => typeof value === "string" && lang2 === "en" && Object.hasOwn(STATIC_EN, value) ? STATIC_EN[value] : value,
+            evidenceLabel: (zh, en) => lang2 === "zh" ? zh : en,
+            fmtTime: (iso) => fmtTime(iso, lang2),
+            relTime: (iso) => relTime(iso, lang2),
+            statusLabel: (value) => statusLabel(value, lang2),
+            duration: (ms) => ms == null ? lang2 === "zh" ? "未采集" : "Unavailable" : ms < 1e3 ? `${ms} ms` : `${(ms / 1e3).toFixed(1)} s`
           };
           return /* @__PURE__ */ import_react3.default.createElement(LanguageContext.Provider, { value: locale }, children);
         }
@@ -727,7 +731,7 @@ window.__ModuleLoader__.load({
         // client-src/workspace-state.js
         function useWorkspaceState() {
           const { api } = useHost();
-          const { lang, t } = useLanguage();
+          const { lang: lang2, t } = useLanguage();
           const panelRef = (0, import_react4.useRef)(null);
           const narrow = useNarrow(panelRef);
           const [view, setView] = (0, import_react4.useState)("dash");
@@ -778,6 +782,7 @@ window.__ModuleLoader__.load({
           const { data, failures, refresh, refreshing, setAutomation } = useWorkspaceData(view);
           const {
             cc,
+            health,
             wfs = [],
             roles = [],
             promptFiles = [],
@@ -894,7 +899,7 @@ window.__ModuleLoader__.load({
             } catch (e) {
               if (!request.signal.aborted)
                 say(
-                  (lang === "zh" ? "无法加载工单：" : "Unable to load issue: ") + String(e.message ?? e)
+                  (lang2 === "zh" ? "无法加载工单：" : "Unable to load issue: ") + String(e.message ?? e)
                 );
             }
           };
@@ -950,6 +955,7 @@ window.__ModuleLoader__.load({
             gitlabConfig,
             gitlabProjects,
             gitlabTest,
+            health,
             issueDetail,
             issueKindFilter,
             issuePage,
@@ -1567,11 +1573,11 @@ window.__ModuleLoader__.load({
         // client-src/work-item-row.jsx
         var import_react7 = __toESM(require("react"), 1);
         function WorkItemRow({ item: w }) {
-          const { lang, text, relTime: relTime2 } = useLanguage();
+          const { lang: lang2, text, relTime: relTime2 } = useLanguage();
           const { openWorkItem } = useWorkspace();
           const priority = PRIORITY_META[w.priority] ?? PRIORITY_META.P2;
-          const priorityName = lang === "zh" ? priority[0] : priority[2];
-          const priorityHelp = lang === "zh" ? priority[1] : priority[3];
+          const priorityName = lang2 === "zh" ? priority[0] : priority[2];
+          const priorityHelp = lang2 === "zh" ? priority[1] : priority[3];
           return /* @__PURE__ */ import_react7.default.createElement(
             "div",
             {
@@ -1655,20 +1661,20 @@ window.__ModuleLoader__.load({
 
         // client-src/overview.jsx
         function Overview() {
-          const { cc, waitingRuns, setView, waitingQueue, narrow } = useWorkspace();
-          const { lang, text, t } = useLanguage();
+          const { cc, health, waitingRuns, setView, waitingQueue, narrow } = useWorkspace();
+          const { lang: lang2, text, t } = useLanguage();
           const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== "waiting_human").slice(0, 8);
           const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
           const recentItems = (cc?.work_items ?? []).filter((item) => !waitingItemIds.has(item.id)).slice(0, 8);
-          return /* @__PURE__ */ import_react8.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ import_react8.default.createElement(
+          return /* @__PURE__ */ import_react8.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ import_react8.default.createElement("div", { role: "status", style: { display: "flex", alignItems: "center", gap: 8, color: health?.ok ? T.ok : T.err, fontSize: 11 } }, /* @__PURE__ */ import_react8.default.createElement("span", { "aria-hidden": "true", style: { width: 7, height: 7, borderRadius: 99, background: "currentColor" } }), text(health?.ok ? "LAEP API 正常响应" : "LAEP API 暂不可用"), health?.node && /* @__PURE__ */ import_react8.default.createElement("span", { style: { color: T.fg3 } }, "Node ", text(health.node))), /* @__PURE__ */ import_react8.default.createElement(
             Card,
             {
-              title: lang === "zh" ? "待处理的人工检查点" : "Human review queue",
+              title: lang2 === "zh" ? "待处理的人工检查点" : "Human review queue",
               style: { borderLeft: `3px solid ${T.warn}` },
-              extra: /* @__PURE__ */ import_react8.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, waitingRuns > 0 ? /* @__PURE__ */ import_react8.default.createElement(Pill, { s: "waiting_human", color: T.warn }) : /* @__PURE__ */ import_react8.default.createElement("span", { style: { color: T.fg3, fontSize: 12 } }, text(lang === "zh" ? "0 项待处理" : "0 pending")), waitingRuns > 0 && /* @__PURE__ */ import_react8.default.createElement(PrimButton, { onClick: () => setView("runs") }, t("runs")))
+              extra: /* @__PURE__ */ import_react8.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, waitingRuns > 0 ? /* @__PURE__ */ import_react8.default.createElement(Pill, { s: "waiting_human", color: T.warn }) : /* @__PURE__ */ import_react8.default.createElement("span", { style: { color: T.fg3, fontSize: 12 } }, text(lang2 === "zh" ? "0 项待处理" : "0 pending")), waitingRuns > 0 && /* @__PURE__ */ import_react8.default.createElement(PrimButton, { onClick: () => setView("runs") }, t("runs")))
             },
             waitingQueue.length ? waitingQueue.map((run) => /* @__PURE__ */ import_react8.default.createElement(RunRow, { key: run.id, run })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, text(
-              lang === "zh" ? "当前没有待处理检查点。工作流运行到需要维护者判断时会显示在这里。" : "No checkpoints need review. Runs that need a maintainer decision will appear here."
+              lang2 === "zh" ? "当前没有待处理检查点。工作流运行到需要维护者判断时会显示在这里。" : "No checkpoints need review. Runs that need a maintainer decision will appear here."
             ))
           ), /* @__PURE__ */ import_react8.default.createElement(OverviewStats, null), /* @__PURE__ */ import_react8.default.createElement(
             "div",
@@ -1679,13 +1685,13 @@ window.__ModuleLoader__.load({
                 gap: 12
               }
             },
-            /* @__PURE__ */ import_react8.default.createElement(Card, { title: lang === "zh" ? "最近运行" : "Recent runs" }, recentRuns.length ? recentRuns.map((run) => /* @__PURE__ */ import_react8.default.createElement(RunRow, { key: run.id, run })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, text("暂无工作流运行。"))),
-            /* @__PURE__ */ import_react8.default.createElement(Card, { title: lang === "zh" ? "最近更新的工单" : "Recently updated work items" }, recentItems.length ? recentItems.map((item) => /* @__PURE__ */ import_react8.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, text("还没有工单。")))
+            /* @__PURE__ */ import_react8.default.createElement(Card, { title: lang2 === "zh" ? "最近运行" : "Recent runs" }, recentRuns.length ? recentRuns.map((run) => /* @__PURE__ */ import_react8.default.createElement(RunRow, { key: run.id, run })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, text("暂无工作流运行。"))),
+            /* @__PURE__ */ import_react8.default.createElement(Card, { title: lang2 === "zh" ? "最近更新的工单" : "Recently updated work items" }, recentItems.length ? recentItems.map((item) => /* @__PURE__ */ import_react8.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, text("还没有工单。")))
           ));
         }
         function OverviewStats() {
           const { cc, waitingRuns, narrow } = useWorkspace();
-          const { lang } = useLanguage();
+          const { lang: lang2 } = useLanguage();
           const c = cc?.counts ?? {};
           const cells = [
             ["工程工单", c.work_items ?? 0],
@@ -1705,7 +1711,7 @@ window.__ModuleLoader__.load({
             },
             cells.map(([k, v], i) => {
               const accent = i === 3 && v > 0 ? T.warn : i === 2 && v > 0 ? T.accent : null;
-              const label = lang === "en" ? {
+              const label = lang2 === "en" ? {
                 工程工单: "Work items",
                 工作流运行: "Workflow runs",
                 执行中: "Running",
@@ -1717,7 +1723,7 @@ window.__ModuleLoader__.load({
                 {
                   key: k,
                   label,
-                  value: Number(v ?? 0).toLocaleString(lang === "zh" ? "zh-CN" : "en-US"),
+                  value: Number(v ?? 0).toLocaleString(lang2 === "zh" ? "zh-CN" : "en-US"),
                   accent
                 }
               );
@@ -1936,9 +1942,57 @@ window.__ModuleLoader__.load({
                 openSession,
                 open: attempt.number === inspectedTask?.inspected_attempt && selected.id === inspectedTask?.id || index === attempts.length - 1
               }
-            )) : /* @__PURE__ */ import_react9.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3 } }, evidenceLabel("暂无执行尝试", "No execution attempts recorded")),
+            )) : /* @__PURE__ */ import_react9.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3 } }, selected.attempt_count ? evidenceLabel(`已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`, `${selected.attempt_count} attempt(s) counted; structured details were not captured`) : evidenceLabel("暂无执行尝试", "No execution attempts recorded")),
             !attempts.length && selected.session_id && /* @__PURE__ */ import_react9.default.createElement(PrimButton, { onClick: () => openSession(selected) }, evidenceLabel("查看提示词与会话", "Open prompt and conversation"))
           ));
+        }
+        function WorkflowGraph({ workflow }) {
+          const { evidenceLabel, text } = useLanguage();
+          const tasks = workflow.tasks ?? [];
+          if (!tasks.length) return null;
+          const byId = new Map(tasks.map((task) => [task.id, task]));
+          const ranks = /* @__PURE__ */ new Map();
+          const positions = /* @__PURE__ */ new Map();
+          const rows = [];
+          function rank(task, visiting = /* @__PURE__ */ new Set()) {
+            if (ranks.has(task.id)) return ranks.get(task.id);
+            if (visiting.has(task.id)) return 0;
+            const next = new Set(visiting).add(task.id);
+            const parents = (task.depends_on ?? []).map((id) => byId.get(id)).filter(Boolean);
+            const value = parents.length ? Math.max(...parents.map((parent) => rank(parent, next))) + 1 : 0;
+            ranks.set(task.id, value);
+            return value;
+          }
+          const nodeWidth = 205;
+          const nodeHeight = 112;
+          const columnGap = 42;
+          const rowGap = 12;
+          const inset = 5;
+          tasks.forEach((task) => {
+            const column = rank(task);
+            const row = rows[column] ?? 0;
+            rows[column] = row + 1;
+            positions.set(task.id, {
+              x: inset + column * (nodeWidth + columnGap),
+              y: inset + row * (nodeHeight + rowGap)
+            });
+          });
+          const width = rows.length * (nodeWidth + columnGap) - columnGap + inset * 2;
+          const height = Math.max(...rows) * (nodeHeight + rowGap) - rowGap + inset * 2;
+          const edges = tasks.flatMap((task) => (task.depends_on ?? []).flatMap((id) => {
+            const from = positions.get(id);
+            const to = positions.get(task.id);
+            if (!from || !to) return [];
+            const x = from.x + nodeWidth;
+            const y = from.y + nodeHeight / 2;
+            const targetY = to.y + nodeHeight / 2;
+            const bend = x + columnGap / 2;
+            return [/* @__PURE__ */ import_react9.default.createElement("path", { key: `${id}:${task.id}`, d: `M${x} ${y} H${bend} V${targetY} H${to.x} m-5 -4 l5 4 -5 4`, fill: "none", stroke: T.fg3, strokeWidth: "1.25" })];
+          }));
+          return /* @__PURE__ */ import_react9.default.createElement("div", { style: { overflow: "auto", padding: "4px 0" }, tabIndex: 0, "aria-label": evidenceLabel("工作流依赖图，可横向滚动", "Workflow dependency graph, scroll horizontally") }, /* @__PURE__ */ import_react9.default.createElement("div", { style: { position: "relative", width, height } }, /* @__PURE__ */ import_react9.default.createElement("svg", { width, height, "aria-hidden": "true", style: { position: "absolute", inset: 0, pointerEvents: "none" } }, text(edges)), tasks.map((task) => {
+            const { x, y } = positions.get(task.id);
+            return /* @__PURE__ */ import_react9.default.createElement("article", { key: task.id, style: { ...NODE, position: "absolute", left: x, top: y, width: nodeWidth, height: nodeHeight, overflow: "hidden" } }, /* @__PURE__ */ import_react9.default.createElement("b", { style: { fontSize: FS.title } }, text(task.title ?? task.id)), /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, text(task.role ?? task.type ?? "")), /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, text(task.tool_policy ?? "—")), /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, text(evidenceLabel(`${task.acceptance?.length ?? 0} 项验收标准`, `${task.acceptance?.length ?? 0} acceptance criteria`))));
+          })));
         }
 
         // client-src/worktree.jsx
@@ -2022,9 +2076,9 @@ window.__ModuleLoader__.load({
           return void 0;
         }
         function DiffViewer({ diff, id, title, onClose }) {
-          const { lang } = useLanguage();
-          const files = diffFiles(diff, lang === "zh" ? "Diff 元信息" : "Diff metadata");
-          return /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react11.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: #0b1017; }" + diffStyles), /* @__PURE__ */ import_react11.default.createElement("header", null, title, onClose && /* @__PURE__ */ import_react11.default.createElement("button", { type: "button", onClick: onClose, style: { float: "right" } }, lang === "zh" ? "关闭" : "Close")), /* @__PURE__ */ import_react11.default.createElement("main", null, /* @__PURE__ */ import_react11.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react11.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react11.default.createElement("section", null, files.map(({ name, lines }, index) => /* @__PURE__ */ import_react11.default.createElement("article", { key: index, id: `${id}-${index}` }, /* @__PURE__ */ import_react11.default.createElement("h3", null, name), /* @__PURE__ */ import_react11.default.createElement("pre", null, lines.map((line, lineNumber) => /* @__PURE__ */ import_react11.default.createElement("span", { key: lineNumber, className: lineClass(line) }, line || " "))))))));
+          const { lang: lang2 } = useLanguage();
+          const files = diffFiles(diff, lang2 === "zh" ? "Diff 元信息" : "Diff metadata");
+          return /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react11.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: #0b1017; }" + diffStyles), /* @__PURE__ */ import_react11.default.createElement("header", null, title, onClose && /* @__PURE__ */ import_react11.default.createElement("button", { type: "button", onClick: onClose, style: { float: "right" } }, lang2 === "zh" ? "关闭" : "Close")), /* @__PURE__ */ import_react11.default.createElement("main", null, /* @__PURE__ */ import_react11.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react11.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react11.default.createElement("section", null, files.map(({ name, lines }, index) => /* @__PURE__ */ import_react11.default.createElement("article", { key: index, id: `${id}-${index}` }, /* @__PURE__ */ import_react11.default.createElement("h3", null, name), /* @__PURE__ */ import_react11.default.createElement("pre", null, lines.map((line, lineNumber) => /* @__PURE__ */ import_react11.default.createElement("span", { key: lineNumber, className: lineClass(line) }, line || " "))))))));
         }
         function DiffViewerProvider({ children }) {
           const { createPortal } = useHost();
@@ -2138,8 +2192,6 @@ window.__ModuleLoader__.load({
                     subject_id: p.id,
                     subject_version: d.diff_sha256,
                     decision: "approved",
-                    actor_id: "maintainer",
-                    actor_role: "maintainer",
                     reason: summary
                   }
                 });
@@ -2160,7 +2212,6 @@ window.__ModuleLoader__.load({
               await api("patchsets/" + p.id + "/reviews", {
                 body: {
                   kind: "human",
-                  reviewer_id: "maintainer",
                   status: action === "changes" ? "changes_requested" : "accepted",
                   summary,
                   findings: findingsForReview
@@ -2655,7 +2706,7 @@ window.__ModuleLoader__.load({
             setSelectedWorkItem,
             issueSection
           } = useWorkspace();
-          const { t, text, fmtTime: fmtTime2, evidenceLabel, relTime: relTime2, lang } = useLanguage();
+          const { t, text, fmtTime: fmtTime2, evidenceLabel, relTime: relTime2, lang: lang2 } = useLanguage();
           const { api } = useHost();
           const w = issueDetail;
           if (!w)
@@ -2949,9 +3000,9 @@ window.__ModuleLoader__.load({
             text(JSON.stringify(a.details ?? {}, null, 2))
           ))));
           const issueSections = [
-            ["overview", lang === "zh" ? "概览" : "Overview"],
-            ["changes", lang === "zh" ? "代码与质量" : "Code & quality"],
-            ["sessions", lang === "zh" ? "会话" : "Sessions"],
+            ["overview", lang2 === "zh" ? "概览" : "Overview"],
+            ["changes", lang2 === "zh" ? "代码与质量" : "Code & quality"],
+            ["sessions", lang2 === "zh" ? "会话" : "Sessions"],
             ["history", t("history")]
           ];
           const selectIssueSection = (id) => {
@@ -3229,7 +3280,7 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react13.default.createElement(
                 "span",
                 {
-                  title: lang === "zh" ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[1] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[3],
+                  title: lang2 === "zh" ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[1] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[3],
                   style: {
                     display: "inline-flex",
                     alignItems: "center",
@@ -3241,7 +3292,7 @@ window.__ModuleLoader__.load({
                     fontWeight: 650
                   }
                 },
-                `${w.priority} · ${lang === "zh" ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[0] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[2]}`
+                `${w.priority} · ${lang2 === "zh" ? (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[0] : (PRIORITY_META[w.priority] ?? PRIORITY_META.P2)[2]}`
               ),
               /* @__PURE__ */ import_react13.default.createElement(Pill, { s: KIND_LABEL[w.kind] ?? w.kind }),
               isMockIssue && /* @__PURE__ */ import_react13.default.createElement(Pill, { s: evidenceLabel("模拟数据", "Mock data"), color: T.fg3 })
@@ -3272,7 +3323,7 @@ window.__ModuleLoader__.load({
               }
             },
             text(
-              w.description || (lang === "zh" ? "没有填写描述。" : "No description was provided.")
+              w.description || (lang2 === "zh" ? "没有填写描述。" : "No description was provided.")
             )
           ), /* @__PURE__ */ import_react13.default.createElement(
             "div",
@@ -3322,7 +3373,7 @@ window.__ModuleLoader__.load({
                 }
               },
               text(
-                lang === "zh" ? "创建、来源与技术信息" : "Created, source and technical details"
+                lang2 === "zh" ? "创建、来源与技术信息" : "Created, source and technical details"
               )
             ),
             /* @__PURE__ */ import_react13.default.createElement(
@@ -3336,17 +3387,17 @@ window.__ModuleLoader__.load({
                   paddingBottom: 6
                 }
               },
-              /* @__PURE__ */ import_react13.default.createElement("span", null, `${lang === "zh" ? "工单 ID" : "Work item ID"}: ${w.id}`),
+              /* @__PURE__ */ import_react13.default.createElement("span", null, `${lang2 === "zh" ? "工单 ID" : "Work item ID"}: ${w.id}`),
               /* @__PURE__ */ import_react13.default.createElement("span", null, `v${w.version}`),
               /* @__PURE__ */ import_react13.default.createElement("span", null, `${t("created")}: ${fmtTime2(w.created_at)}`),
               /* @__PURE__ */ import_react13.default.createElement("span", null, `${t("owner")}: ${w.created_by ?? "system"}`),
-              w.source_ref && /* @__PURE__ */ import_react13.default.createElement("span", null, `${lang === "zh" ? "来源" : "Source"}: ${w.source_ref.system ?? "—"}${w.source_ref.id ? " · " + w.source_ref.id : ""}`)
+              w.source_ref && /* @__PURE__ */ import_react13.default.createElement("span", null, `${lang2 === "zh" ? "来源" : "Source"}: ${w.source_ref.system ?? "—"}${w.source_ref.id ? " · " + w.source_ref.id : ""}`)
             )
           )), /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               role: "tablist",
-              "aria-label": lang === "zh" ? "工单详情分区" : "Work item detail sections",
+              "aria-label": lang2 === "zh" ? "工单详情分区" : "Work item detail sections",
               style: {
                 display: "flex",
                 flexWrap: "wrap",
@@ -3542,7 +3593,7 @@ window.__ModuleLoader__.load({
             settingsSection,
             setSettingsSection
           } = useWorkspace();
-          const { text, lang } = useLanguage();
+          const { text, lang: lang2 } = useLanguage();
           const { api } = useHost();
           const general = /* @__PURE__ */ import_react15.default.createElement(
             "div",
@@ -3581,14 +3632,14 @@ window.__ModuleLoader__.load({
             )))
           );
           const tabs = [
-            ["general", lang === "zh" ? "平台设置" : "Platform"],
-            ["gitlab", lang === "zh" ? "GitLab 审阅平台" : "GitLab Review Platform"]
+            ["general", lang2 === "zh" ? "平台设置" : "Platform"],
+            ["gitlab", lang2 === "zh" ? "GitLab 审阅平台" : "GitLab Review Platform"]
           ];
           return /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
               role: "tablist",
-              "aria-label": lang === "zh" ? "设置分区" : "Settings sections",
+              "aria-label": lang2 === "zh" ? "设置分区" : "Settings sections",
               style: {
                 display: "flex",
                 flexWrap: "wrap",
@@ -3630,7 +3681,7 @@ window.__ModuleLoader__.load({
             setIssueKindFilter,
             setIssueTagFilter
           } = useWorkspace();
-          const { lang, text, statusLabel: statusLabel2 } = useLanguage();
+          const { lang: lang2, text, statusLabel: statusLabel2 } = useLanguage();
           const query = issueQuery.trim().toLowerCase();
           const allItems = cc?.work_items ?? [];
           const matchingItems = allItems.filter(
@@ -3650,7 +3701,7 @@ window.__ModuleLoader__.load({
                 setIssueQuery(event.target.value);
                 setIssuePage(1);
               },
-              placeholder: lang === "zh" ? "搜索标题、描述或 Issue 编号" : "Search title, description or issue ID",
+              placeholder: lang2 === "zh" ? "搜索标题、描述或 Issue 编号" : "Search title, description or issue ID",
               style: { width: 260, maxWidth: "100%", boxSizing: "border-box" }
             }
           );
@@ -3676,7 +3727,7 @@ window.__ModuleLoader__.load({
                 },
                 style: inputStyle
               },
-              /* @__PURE__ */ import_react16.default.createElement("option", { value: "" }, text(lang === "zh" ? "全部" : "All")),
+              /* @__PURE__ */ import_react16.default.createElement("option", { value: "" }, text(lang2 === "zh" ? "全部" : "All")),
               options.map(([key, optionLabel]) => /* @__PURE__ */ import_react16.default.createElement("option", { key, value: key }, text(optionLabel)))
             )
           );
@@ -3698,7 +3749,7 @@ window.__ModuleLoader__.load({
                 }
               },
               text(
-                lang === "zh" ? "优先级说明：P0–P3 怎么判断？" : "Priority guide: how to read P0–P3"
+                lang2 === "zh" ? "优先级说明：P0–P3 怎么判断？" : "Priority guide: how to read P0–P3"
               )
             ),
             /* @__PURE__ */ import_react16.default.createElement(
@@ -3719,8 +3770,8 @@ window.__ModuleLoader__.load({
                     key: priority,
                     style: { display: "flex", gap: 8, fontSize: 11, lineHeight: 1.5 }
                   },
-                  /* @__PURE__ */ import_react16.default.createElement("b", { style: { color: PRIO_COLOR[priority], whiteSpace: "nowrap" } }, `${priority} · ${lang === "zh" ? meta[0] : meta[2]}`),
-                  /* @__PURE__ */ import_react16.default.createElement("span", { style: { color: T.fg2 } }, text(lang === "zh" ? meta[1] : meta[3]))
+                  /* @__PURE__ */ import_react16.default.createElement("b", { style: { color: PRIO_COLOR[priority], whiteSpace: "nowrap" } }, `${priority} · ${lang2 === "zh" ? meta[0] : meta[2]}`),
+                  /* @__PURE__ */ import_react16.default.createElement("span", { style: { color: T.fg2 } }, text(lang2 === "zh" ? meta[1] : meta[3]))
                 );
               })
             )
@@ -3729,7 +3780,7 @@ window.__ModuleLoader__.load({
             Card,
             {
               title: [
-                lang === "zh" ? "LAEP 工程工单" : "LAEP work items",
+                lang2 === "zh" ? "LAEP 工程工单" : "LAEP work items",
                 matchingItems.length ? ` (${matchingItems.length})` : ""
               ],
               extra: search
@@ -3748,7 +3799,7 @@ window.__ModuleLoader__.load({
               },
               text(
                 filterSelect(
-                  lang === "zh" ? "状态" : "Status",
+                  lang2 === "zh" ? "状态" : "Status",
                   issueStatusFilter,
                   setIssueStatusFilter,
                   [
@@ -3764,18 +3815,18 @@ window.__ModuleLoader__.load({
               ),
               text(
                 filterSelect(
-                  lang === "zh" ? "优先级" : "Priority",
+                  lang2 === "zh" ? "优先级" : "Priority",
                   issuePriorityFilter,
                   setIssuePriorityFilter,
                   ["P0", "P1", "P2", "P3"].map((x) => [
                     x,
-                    `${x} · ${lang === "zh" ? PRIORITY_META[x][0] : PRIORITY_META[x][2]}`
+                    `${x} · ${lang2 === "zh" ? PRIORITY_META[x][0] : PRIORITY_META[x][2]}`
                   ])
                 )
               ),
               text(
                 filterSelect(
-                  lang === "zh" ? "类型" : "Type",
+                  lang2 === "zh" ? "类型" : "Type",
                   issueKindFilter,
                   setIssueKindFilter,
                   kinds.map((x) => [x, KIND_LABEL[x] ?? x])
@@ -3793,17 +3844,17 @@ window.__ModuleLoader__.load({
                   }
                 },
                 text(
-                  matchingItems.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, matchingItems.length)} / ${matchingItems.length} ${lang === "zh" ? "条工单" : "issues"}` : `0 / ${allItems.length}`
+                  matchingItems.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, matchingItems.length)} / ${matchingItems.length} ${lang2 === "zh" ? "条工单" : "issues"}` : `0 / ${allItems.length}`
                 )
               )
             ), /* @__PURE__ */ import_react16.default.createElement(
               "div",
               {
                 role: "group",
-                "aria-label": lang === "zh" ? "按标签筛选" : "Filter by label",
+                "aria-label": lang2 === "zh" ? "按标签筛选" : "Filter by label",
                 style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }
               },
-              /* @__PURE__ */ import_react16.default.createElement("span", { style: { color: T.fg3, fontSize: 11, marginRight: 3 } }, text(lang === "zh" ? "标签" : "Labels")),
+              /* @__PURE__ */ import_react16.default.createElement("span", { style: { color: T.fg3, fontSize: 11, marginRight: 3 } }, text(lang2 === "zh" ? "标签" : "Labels")),
               /* @__PURE__ */ import_react16.default.createElement(
                 PrimButton,
                 {
@@ -3814,7 +3865,7 @@ window.__ModuleLoader__.load({
                     setIssuePage(1);
                   }
                 },
-                text(lang === "zh" ? "全部" : "All")
+                text(lang2 === "zh" ? "全部" : "All")
               ),
               tags.map((tag) => /* @__PURE__ */ import_react16.default.createElement(
                 PrimButton,
@@ -3830,7 +3881,7 @@ window.__ModuleLoader__.load({
                 text(tag)
               ))
             ), text(priorityGuide), workItems.length ? workItems.map((item) => /* @__PURE__ */ import_react16.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react16.default.createElement(EmptyState, null, text(
-              query || issueStatusFilter || issuePriorityFilter || issueKindFilter || issueTagFilter ? lang === "zh" ? "没有匹配的 LAEP 工单。请调整筛选条件。" : "No matching LAEP work items. Adjust the filters." : lang === "zh" ? "尚无 LAEP 工程工单。" : "No migrated or newly created LAEP work items."
+              query || issueStatusFilter || issuePriorityFilter || issueKindFilter || issueTagFilter ? lang2 === "zh" ? "没有匹配的 LAEP 工单。请调整筛选条件。" : "No matching LAEP work items. Adjust the filters." : lang2 === "zh" ? "尚无 LAEP 工程工单。" : "No migrated or newly created LAEP work items."
             )), matchingItems.length > pageSize && /* @__PURE__ */ import_react16.default.createElement(
               "div",
               {
@@ -3848,16 +3899,16 @@ window.__ModuleLoader__.load({
                   disabled: currentPage <= 1,
                   onClick: () => setIssuePage(Math.max(1, currentPage - 1))
                 },
-                text(lang === "zh" ? "上一页" : "Previous")
+                text(lang2 === "zh" ? "上一页" : "Previous")
               ),
-              /* @__PURE__ */ import_react16.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${lang === "zh" ? "第" : "Page"} ${currentPage} / ${pageCount}`),
+              /* @__PURE__ */ import_react16.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${lang2 === "zh" ? "第" : "Page"} ${currentPage} / ${pageCount}`),
               /* @__PURE__ */ import_react16.default.createElement(
                 PrimButton,
                 {
                   disabled: currentPage >= pageCount,
                   onClick: () => setIssuePage(Math.min(pageCount, currentPage + 1))
                 },
-                text(lang === "zh" ? "下一页" : "Next")
+                text(lang2 === "zh" ? "下一页" : "Next")
               )
             ))
           ));
@@ -3974,7 +4025,7 @@ window.__ModuleLoader__.load({
         // client-src/runs.jsx
         var import_react18 = __toESM(require("react"), 1);
         function Runs() {
-          const { runs, runTasks, itemTitle, toggleRun, expanded, act, scheduleRuns } = useWorkspace();
+          const { runs, runTasks, itemTitle, toggleRun, expanded, act, scheduleRuns, openTaskSession } = useWorkspace();
           const { text, relTime: relTime2, fmtTime: fmtTime2 } = useLanguage();
           const { api } = useHost();
           const cards = runs.map((r) => {
@@ -4048,24 +4099,9 @@ window.__ModuleLoader__.load({
                   borderRadius: R.inner
                 }
               },
-              detail.tasks.map((t) => /* @__PURE__ */ import_react18.default.createElement(
-                "div",
-                {
-                  key: t.id,
-                  style: {
-                    display: "flex",
-                    gap: 8,
-                    alignItems: "center",
-                    padding: "5px 0",
-                    borderBottom: `1px solid ${T.borderSoft}`
-                  }
-                },
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { fontSize: 12 } }, text(t.title)),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, text(t.owner_role)),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { flex: 1 } }),
-                /* @__PURE__ */ import_react18.default.createElement(Pill, { s: t.status }),
-                t.depends_on?.length > 0 && /* @__PURE__ */ import_react18.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, text("depends " + t.depends_on.length))
-              ))
+              /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, color: T.fg3, marginBottom: 8 } }, /* @__PURE__ */ import_react18.default.createElement("span", null, text(detail.definition?.name ?? detail.workflow_id), "@v", detail.workflow_version), /* @__PURE__ */ import_react18.default.createElement("span", null, detail.tasks?.length ?? 0, " ", lang === "zh" ? "个任务" : "tasks"), /* @__PURE__ */ import_react18.default.createElement("span", null, detail.sessions?.length ?? 0, " ", lang === "zh" ? "个会话记录" : "sessions captured")),
+              /* @__PURE__ */ import_react18.default.createElement(TaskGraph, { run: detail, openSession: openTaskSession }),
+              /* @__PURE__ */ import_react18.default.createElement(Evidence, { label: text("固定版本执行契约"), value: detail.execution_contract ?? detail.definition })
             ));
           });
           return /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react18.default.createElement(
@@ -4653,7 +4689,7 @@ window.__ModuleLoader__.load({
         var import_react22 = __toESM(require("react"), 1);
         function WorktreeAudit() {
           const { worktreeAudit, busy, reloadWorktreeAudit, act } = useWorkspace();
-          const { t, lang, text } = useLanguage();
+          const { t, lang: lang2, text } = useLanguage();
           const { api } = useHost();
           const audit = worktreeAudit;
           const stats = audit?.stats;
@@ -4666,7 +4702,7 @@ window.__ModuleLoader__.load({
             return [
               t("wtStatusOrphan"),
               T.warn,
-              left != null && left > 0 ? lang === "zh" ? `${left} 天后可回收` : `reclaimable in ${left}d` : ""
+              left != null && left > 0 ? lang2 === "zh" ? `${left} 天后可回收` : `reclaimable in ${left}d` : ""
             ];
           };
           return /* @__PURE__ */ import_react22.default.createElement(
@@ -4676,7 +4712,7 @@ window.__ModuleLoader__.load({
               extra: /* @__PURE__ */ import_react22.default.createElement(PrimButton, { disabled: busy != null, onClick: () => reloadWorktreeAudit() }, text("刷新"))
             },
             stats && /* @__PURE__ */ import_react22.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
-              lang === "zh" ? `共 ${stats.total} · 引用中 ${stats.referenced} · 孤儿 ${stats.orphans} · 脏孤儿 ${stats.orphan_dirty} · 可回收 ${stats.reclaimable} · 宽限期 ${stats.grace_days} 天` : `total ${stats.total} · referenced ${stats.referenced} · orphans ${stats.orphans} · dirty ${stats.orphan_dirty} · reclaimable ${stats.reclaimable} · grace ${stats.grace_days}d`
+              lang2 === "zh" ? `共 ${stats.total} · 引用中 ${stats.referenced} · 孤儿 ${stats.orphans} · 脏孤儿 ${stats.orphan_dirty} · 可回收 ${stats.reclaimable} · 宽限期 ${stats.grace_days} 天` : `total ${stats.total} · referenced ${stats.referenced} · orphans ${stats.orphans} · dirty ${stats.orphan_dirty} · reclaimable ${stats.reclaimable} · grace ${stats.grace_days}d`
             )),
             !audit ? /* @__PURE__ */ import_react22.default.createElement(EmptyState, null, t("wtAuditEmpty")) : audit.entries.length === 0 ? /* @__PURE__ */ import_react22.default.createElement(EmptyState, null, "—") : audit.entries.map((e) => {
               const [label, color, note] = statusView(e);
@@ -4747,7 +4783,7 @@ window.__ModuleLoader__.load({
         // client-src/observability.jsx
         function Observability() {
           const { eventRows, auditRows, cc, act, narrow } = useWorkspace();
-          const { text, relTime: relTime2, t, lang } = useLanguage();
+          const { text, relTime: relTime2, t, lang: lang2 } = useLanguage();
           const { api } = useHost();
           const events = eventRows.map((e) => /* @__PURE__ */ import_react23.default.createElement("div", { key: e.id, style: { borderTop: `1px solid ${T.borderSoft}`, padding: PAD.rowSub } }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { display: "flex", gap: 8 } }, /* @__PURE__ */ import_react23.default.createElement("b", { style: { fontSize: 11 } }, text(e.type)), /* @__PURE__ */ import_react23.default.createElement("span", { style: { flex: 1 } }), /* @__PURE__ */ import_react23.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, relTime2(e.occurred_at))), /* @__PURE__ */ import_react23.default.createElement("div", { style: { fontSize: 10, color: T.fg3 } }, text(e.aggregate_id)), /* @__PURE__ */ import_react23.default.createElement(
             "div",
@@ -4831,7 +4867,7 @@ window.__ModuleLoader__.load({
               }
             },
             /* @__PURE__ */ import_react23.default.createElement(Card, { title: ["Domain Events", eventRows.length ? ` (${eventRows.length})` : ""] }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
-              t("logsExplain") + (lang === "zh" ? " 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。" : " This is not process stdout/stderr; host-level logs remain in DSH/Node runtime logging.")
+              t("logsExplain") + (lang2 === "zh" ? " 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。" : " This is not process stdout/stderr; host-level logs remain in DSH/Node runtime logging.")
             )), events.length ? events : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, text("暂无领域事件。"))),
             /* @__PURE__ */ import_react23.default.createElement(Card, { title: ["Audit Log", auditRows.length ? ` (${auditRows.length})` : ""] }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, t("auditExplain")), audits.length ? audits : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, text("暂无审计记录。"))),
             /* @__PURE__ */ import_react23.default.createElement(Card, { title: ["Outbox", outbox.length ? ` (${outbox.length})` : ""] }, outbox.length ? outbox : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, text("Outbox 队列为空。"))),
@@ -4855,7 +4891,7 @@ window.__ModuleLoader__.load({
             laepTemplate,
             promptFiles
           } = useWorkspace();
-          const { text, evidenceLabel, fmtTime: fmtTime2, lang, t } = useLanguage();
+          const { text, evidenceLabel, fmtTime: fmtTime2, lang: lang2, t } = useLanguage();
           const roleExecutions = (role, source) => sessions.filter((row) => row.source === source && row.role === role).slice(0, 5).map((row) => /* @__PURE__ */ import_react24.default.createElement("div", { key: row.id, style: { marginTop: 7 } }, /* @__PURE__ */ import_react24.default.createElement(PrimButton, { onClick: () => openSession(row, "team") }, text(
             evidenceLabel("查看实际提示词", "Open rendered prompt") + (row.task_title ? " · " + row.task_title : "")
           )), /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3, marginLeft: 8 } }, text(fmtTime2(row.started_at)))));
@@ -4863,11 +4899,11 @@ window.__ModuleLoader__.load({
             Card,
             {
               title: [
-                lang === "zh" ? "Agent 角色目录" : "Agent roles",
+                lang2 === "zh" ? "Agent 角色目录" : "Agent roles",
                 roles.length ? ` (${roles.length})` : ""
               ],
               extra: /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, text(
-                lang === "zh" ? "选择角色查看职责与权限" : "Select a role to inspect its mission and permissions"
+                lang2 === "zh" ? "选择角色查看职责与权限" : "Select a role to inspect its mission and permissions"
               ))
             },
             /* @__PURE__ */ import_react24.default.createElement(
@@ -4928,17 +4964,17 @@ window.__ModuleLoader__.load({
                       marginTop: 5
                     }
                   },
-                  `${role.tools?.length ?? 0} ${lang === "zh" ? "项工具权限" : "tool permissions"} · ${role.prompt_file ?? (lang === "zh" ? "无独立提示词" : "no dedicated prompt")}`
+                  `${role.tools?.length ?? 0} ${lang2 === "zh" ? "项工具权限" : "tool permissions"} · ${role.prompt_file ?? (lang2 === "zh" ? "无独立提示词" : "no dedicated prompt")}`
                 )
               ))
             )
           ), selectedRole && /* @__PURE__ */ import_react24.default.createElement(
             Card,
             {
-              title: [`${selectedRole.name} · `, lang === "zh" ? "角色定义" : "Role details"]
+              title: [`${selectedRole.name} · `, lang2 === "zh" ? "角色定义" : "Role details"]
             },
             /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
-              lang === "zh" ? "目录描述职责与工具范围；实际执行提示词见下方模板。" : "This catalog shows responsibilities and tool scope. Runtime prompt templates are listed below."
+              lang2 === "zh" ? "目录描述职责与工具范围；实际执行提示词见下方模板。" : "This catalog shows responsibilities and tool scope. Runtime prompt templates are listed below."
             )),
             /* @__PURE__ */ import_react24.default.createElement(
               "div",
@@ -4964,8 +5000,8 @@ window.__ModuleLoader__.load({
               }
             ),
             text(roleExecutions(selectedRole.id, "laep"))
-          ), /* @__PURE__ */ import_react24.default.createElement(Card, { title: lang === "zh" ? "LAEP 执行提示词" : "LAEP runtime prompts" }, /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
-            lang === "zh" ? "这些版本化 Markdown 模板会在运行时加载。修改需要提交代码并重新发布插件。" : "These versioned Markdown templates are loaded at runtime. Changes require a code commit and plugin redeployment."
+          ), /* @__PURE__ */ import_react24.default.createElement(Card, { title: lang2 === "zh" ? "LAEP 执行提示词" : "LAEP runtime prompts" }, /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, text(
+            lang2 === "zh" ? "这些版本化 Markdown 模板会在运行时加载。修改需要提交代码并重新发布插件。" : "These versioned Markdown templates are loaded at runtime. Changes require a code commit and plugin redeployment."
           )), promptFiles.map((prompt) => /* @__PURE__ */ import_react24.default.createElement(
             "details",
             {
@@ -5011,7 +5047,7 @@ window.__ModuleLoader__.load({
             view,
             setView
           } = useWorkspace();
-          const { text, lang } = useLanguage();
+          const { text, lang: lang2 } = useLanguage();
           const { api } = useHost();
           const example = {
             id: "llvm.custom-workflow",
@@ -5068,11 +5104,12 @@ window.__ModuleLoader__.load({
               )
             ),
             /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 4 } }, text(w.description)),
-            /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 10, color: T.fg3, marginTop: 4 } }, text((w.tasks ?? []).map((t) => t.title || t.id).join(" → "))),
+            /* @__PURE__ */ import_react25.default.createElement(WorkflowGraph, { workflow: w }),
+            /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 7, marginTop: 8 } }, (w.tasks ?? []).map((task) => /* @__PURE__ */ import_react25.default.createElement("details", { key: task.id, style: { border: `1px solid ${T.borderSoft}`, borderRadius: R.inner, padding: "8px 10px" } }, /* @__PURE__ */ import_react25.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.meta, fontWeight: 600 } }, text(task.title || task.id)), /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } }, text([task.role, task.tool_policy].filter(Boolean).join(" · ") || task.type)), (task.acceptance ?? []).length ? /* @__PURE__ */ import_react25.default.createElement("ul", { style: { fontSize: FS.hint, color: T.fg2, paddingLeft: 18, margin: "6px 0" } }, task.acceptance.map((criterion, index) => /* @__PURE__ */ import_react25.default.createElement("li", { key: index }, text(criterion)))) : /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 5 } }, text(lang2 === "zh" ? "未声明验收标准" : "No acceptance criteria declared"))))),
             w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
               Evidence,
               {
-                label: lang === "zh" ? "Git 发布的执行契约" : "Git-published execution contract",
+                label: lang2 === "zh" ? "Git 发布的执行契约" : "Git-published execution contract",
                 value: w.published_contract
               }
             )
@@ -5080,7 +5117,7 @@ window.__ModuleLoader__.load({
           const definitions = /* @__PURE__ */ import_react25.default.createElement(
             Card,
             {
-              title: lang === "zh" ? "可用工作流" : "Available workflows",
+              title: lang2 === "zh" ? "可用工作流" : "Available workflows",
               extra: /* @__PURE__ */ import_react25.default.createElement(
                 PrimButton,
                 {
@@ -5089,10 +5126,10 @@ window.__ModuleLoader__.load({
                     setWorkflowEditorOpen(true);
                   }
                 },
-                text(lang === "zh" ? "新建工作流" : "New workflow")
+                text(lang2 === "zh" ? "新建工作流" : "New workflow")
               )
             },
-            rows.length ? rows : /* @__PURE__ */ import_react25.default.createElement(EmptyState, null, text(lang === "zh" ? "还没有工作流定义。" : "No workflow definitions yet."))
+            rows.length ? rows : /* @__PURE__ */ import_react25.default.createElement(EmptyState, null, text(lang2 === "zh" ? "还没有工作流定义。" : "No workflow definitions yet."))
           );
           const definitionEditor = /* @__PURE__ */ import_react25.default.createElement(
             "details",
@@ -5106,9 +5143,9 @@ window.__ModuleLoader__.load({
                 padding: "10px 12px"
               }
             },
-            /* @__PURE__ */ import_react25.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 600 } }, text(lang === "zh" ? "编辑工作流定义" : "Edit workflow definition")),
+            /* @__PURE__ */ import_react25.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 600 } }, text(lang2 === "zh" ? "编辑工作流定义" : "Edit workflow definition")),
             /* @__PURE__ */ import_react25.default.createElement("p", { style: { fontSize: FS.meta, color: T.fg3, margin: "8px 0" } }, text(
-              lang === "zh" ? "定义使用 JSON 表达；保存时会校验依赖和版本。创建下一版本会先载入所选定义。" : "Definitions use JSON. Dependencies and version are validated on publish. Creating a new version loads the selected definition."
+              lang2 === "zh" ? "定义使用 JSON 表达；保存时会校验依赖和版本。创建下一版本会先载入所选定义。" : "Definitions use JSON. Dependencies and version are validated on publish. Creating a new version loads the selected definition."
             )),
             /* @__PURE__ */ import_react25.default.createElement(
               "textarea",
@@ -5116,7 +5153,7 @@ window.__ModuleLoader__.load({
                 value: workflowJson,
                 onChange: (e) => setWorkflowJson(e.target.value),
                 rows: 16,
-                "aria-label": lang === "zh" ? "Workflow JSON 定义" : "Workflow JSON definition",
+                "aria-label": lang2 === "zh" ? "Workflow JSON 定义" : "Workflow JSON definition",
                 style: {
                   ...inputStyle,
                   width: "100%",
@@ -5138,7 +5175,7 @@ window.__ModuleLoader__.load({
                   return { summary: `已发布 ${r.id}@v${r.version}` };
                 })
               },
-              text(lang === "zh" ? "校验并发布" : "Validate and publish")
+              text(lang2 === "zh" ? "校验并发布" : "Validate and publish")
             ))
           );
           const editor = /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, text(definitions), text(definitionEditor));
@@ -5146,7 +5183,7 @@ window.__ModuleLoader__.load({
             "div",
             {
               role: "tablist",
-              "aria-label": lang === "zh" ? "自动化配置分区" : "Automation configuration",
+              "aria-label": lang2 === "zh" ? "自动化配置分区" : "Automation configuration",
               style: {
                 display: "flex",
                 gap: 6,
@@ -5156,8 +5193,8 @@ window.__ModuleLoader__.load({
               }
             },
             [
-              ["workflows", lang === "zh" ? "工作流定义" : "Workflow definitions"],
-              ["team", lang === "zh" ? "Agent 与提示词" : "Agents & prompts"]
+              ["workflows", lang2 === "zh" ? "工作流定义" : "Workflow definitions"],
+              ["team", lang2 === "zh" ? "Agent 与提示词" : "Agents & prompts"]
             ].map(([id, label]) => /* @__PURE__ */ import_react25.default.createElement(
               PrimButton,
               {
@@ -5498,14 +5535,14 @@ window.__ModuleLoader__.load({
           { id: "knowledge", label: ["知识库", "Knowledge"], pages: ["knowledge"] },
           { id: "settings", label: ["设置", "Settings"], pages: ["settings"] }
         ];
-        function WorkspaceNav({ view, setView, narrow, lang, t }) {
+        function WorkspaceNav({ view, setView, narrow, lang: lang2, t }) {
           const { text } = useLanguage();
           const navView = view === "team" ? "workflows" : view;
           const activeGroup = NAV_GROUPS.find((group) => group.pages.includes(navView)) ?? NAV_GROUPS[0];
           return /* @__PURE__ */ import_react27.default.createElement(
             "nav",
             {
-              "aria-label": lang === "zh" ? "主导航" : "Main navigation",
+              "aria-label": lang2 === "zh" ? "主导航" : "Main navigation",
               style: narrow ? { borderBottom: `1px solid ${T.borderSoft}`, padding: "8px 14px" } : {
                 borderRight: `1px solid ${T.borderSoft}`,
                 padding: "18px 10px",
@@ -5543,14 +5580,14 @@ window.__ModuleLoader__.load({
                     color: group.id === activeGroup.id ? T.fg : T.fg2
                   }
                 },
-                text(group.label[lang === "en" ? 1 : 0])
+                text(group.label[lang2 === "en" ? 1 : 0])
               ))
             ),
             activeGroup.pages.length > 1 && /* @__PURE__ */ import_react27.default.createElement(
               "div",
               {
                 role: "group",
-                "aria-label": activeGroup.label[lang === "en" ? 1 : 0],
+                "aria-label": activeGroup.label[lang2 === "en" ? 1 : 0],
                 style: {
                   display: "flex",
                   flexDirection: narrow ? "row" : "column",
@@ -5611,7 +5648,7 @@ window.__ModuleLoader__.load({
             setView,
             toast
           } = useWorkspace();
-          const { text, lang, t, setLanguage } = useLanguage();
+          const { text, lang: lang2, t, setLanguage } = useLanguage();
           let viewEl = null;
           if (!cc && refreshing && !failures.length && !Object.keys(data).length)
             viewEl = /* @__PURE__ */ import_react28.default.createElement("div", { style: { color: T.fg3, padding: 20 } }, text("加载中…"));
@@ -5661,10 +5698,10 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react28.default.createElement(
                 PrimButton,
                 {
-                  onClick: () => setLanguage(lang === "zh" ? "en" : "zh"),
+                  onClick: () => setLanguage(lang2 === "zh" ? "en" : "zh"),
                   title: "Language / 语言"
                 },
-                text(lang === "zh" ? "EN" : "中文")
+                text(lang2 === "zh" ? "EN" : "中文")
               ),
               /* @__PURE__ */ import_react28.default.createElement(PrimButton, { onClick: () => refresh(), busy: refreshing, disabled: busy != null }, text("刷新")),
               /* @__PURE__ */ import_react28.default.createElement(PrimButton, { variant: "primary", onClick: () => setCreating(true) }, text("新建工单"))
@@ -5680,7 +5717,7 @@ window.__ModuleLoader__.load({
                   gridTemplateRows: narrow ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)"
                 }
               },
-              /* @__PURE__ */ import_react28.default.createElement(WorkspaceNav, { view, setView, narrow, lang, t }),
+              /* @__PURE__ */ import_react28.default.createElement(WorkspaceNav, { view, setView, narrow, lang: lang2, t }),
               /* @__PURE__ */ import_react28.default.createElement(
                 "main",
                 {
@@ -5694,7 +5731,7 @@ window.__ModuleLoader__.load({
                 /* @__PURE__ */ import_react28.default.createElement("div", { style: { maxWidth: 1260, marginInline: "auto" } }, /* @__PURE__ */ import_react28.default.createElement("h1", { style: { fontSize: 23, lineHeight: 1.25, margin: "0 0 14px" } }, t(
                   view === "issues" && selectedWorkItem ? "detail" : view === "team" ? "workflows" : view
                 )), failures.length > 0 && /* @__PURE__ */ import_react28.default.createElement("details", { style: { color: T.err, marginBottom: 12, fontSize: 12 } }, /* @__PURE__ */ import_react28.default.createElement("summary", { style: { cursor: "pointer" } }, text(
-                  lang === "zh" ? `${failures.length} 项数据加载失败` : `${failures.length} data requests failed`
+                  lang2 === "zh" ? `${failures.length} 项数据加载失败` : `${failures.length} data requests failed`
                 )), /* @__PURE__ */ import_react28.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react28.default.createElement("li", { key: failure }, text(failure))))), viewEl, toast && /* @__PURE__ */ import_react28.default.createElement(
                   "div",
                   {

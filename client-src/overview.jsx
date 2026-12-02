@@ -9,7 +9,7 @@ import { RunRow } from './run-row.jsx';
 import { WorkItemRow } from './work-item-row.jsx';
 
 function Overview() {
-    const { cc, waitingRuns, setView, waitingQueue, narrow } = useWorkspace();
+    const { cc, health, waitingRuns, setView, waitingQueue, narrow } = useWorkspace();
     const { lang, text, t } = useLanguage();
     // Waiting runs are already shown with their review controls above.
     const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== 'waiting_human').slice(0, 8);
@@ -19,6 +19,11 @@ function Overview() {
         .slice(0, 8);
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, color: health?.ok ? T.ok : T.err, fontSize: 11 }}>
+                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 99, background: 'currentColor' }} />
+                {text(health?.ok ? 'LAEP API 正常响应' : 'LAEP API 暂不可用')}
+                {health?.node && <span style={{ color: T.fg3 }}>Node {text(health.node)}</span>}
+            </div>
             <Card
                 title={lang === 'zh' ? '待处理的人工检查点' : 'Human review queue'}
                 style={{ borderLeft: `3px solid ${T.warn}` }}

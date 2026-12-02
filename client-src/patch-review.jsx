@@ -70,8 +70,6 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                         subject_id: p.id,
                         subject_version: d.diff_sha256,
                         decision: 'approved',
-                        actor_id: 'maintainer',
-                        actor_role: 'maintainer',
                         reason: summary,
                     },
                 });
@@ -92,7 +90,6 @@ function PatchCard({ patch: p, workspacePath: ws }) {
             await api('patchsets/' + p.id + '/reviews', {
                 body: {
                     kind: 'human',
-                    reviewer_id: 'maintainer',
                     status: action === 'changes' ? 'changes_requested' : 'accepted',
                     summary,
                     findings: findingsForReview,

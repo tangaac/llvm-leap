@@ -6,6 +6,7 @@ import { PrimButton, Card, EmptyState, Evidence } from './components.jsx';
 import { useHost } from './host.jsx';
 
 import { AgentCatalog } from './agent-catalog.jsx';
+import { WorkflowGraph } from './task-graph.jsx';
 
 function Workflows() {
     const {
@@ -76,8 +77,15 @@ function Workflows() {
                 </PrimButton>}
             </div>
             <div style={{ fontSize: 11, color: T.fg2, marginTop: 4 }}>{text(w.description)}</div>
-            <div style={{ fontSize: 10, color: T.fg3, marginTop: 4 }}>
-                {text((w.tasks ?? []).map((t) => t.title || t.id).join(' → '))}
+            <WorkflowGraph workflow={w} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 7, marginTop: 8 }}>
+                {(w.tasks ?? []).map((task) => (
+                    <details key={task.id} style={{ border: `1px solid ${T.borderSoft}`, borderRadius: R.inner, padding: '8px 10px' }}>
+                        <summary style={{ cursor: 'pointer', fontSize: FS.meta, fontWeight: 600 }}>{text(task.title || task.id)}</summary>
+                        <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 6 }}>{text([task.role, task.tool_policy].filter(Boolean).join(' · ') || task.type)}</div>
+                        {(task.acceptance ?? []).length ? <ul style={{ fontSize: FS.hint, color: T.fg2, paddingLeft: 18, margin: '6px 0' }}>{task.acceptance.map((criterion, index) => <li key={index}>{text(criterion)}</li>)}</ul> : <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 5 }}>{text(lang === 'zh' ? '未声明验收标准' : 'No acceptance criteria declared')}</div>}
+                    </details>
+                ))}
             </div>
             {w.published_contract && (
                 <Evidence
