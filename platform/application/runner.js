@@ -9,11 +9,14 @@ const stoppedRuns = new Set([
 ]);
 
 export class WorkflowRunner {
-    constructor(service, harness, { withWorkspace = null, verifier = null } = {}) {
+    constructor(service, harness, { withWorkspace = null, verifier = null, deliver = null } = {}) {
         this.service = service;
         this.harness = harness;
         this.withWorkspace = withWorkspace;
         this.verifier = verifier;
+        // ADR-003：delivery（publish_mr）任务的执行器由组合根注入 —— 登记投递
+        // 意图（outbox 事件）并尝试立即驱动；不是 agent 任务。
+        this.deliver = deliver;
     }
 
     async advance(runId) {
@@ -101,6 +104,11 @@ export class WorkflowRunner {
         const release = this.service.executionRelease(run);
         const waiting = (summary) => ({ output: { status: 'waiting_human', summary } });
         if (task.task_type === 'human_checkpoint') return waiting('等待维护者确认当前工作流。');
+        if (task.task_type === 'delivery') {
+            if (!this.deliver) return waiting('当前执行环境未配置 GitLab 投递器（ADR-003 outbox handler）。');
+            if (!patch) return waiting('当前运行缺少可投递的 PatchSet，请重新执行实施步骤。');
+            return this.deliver({ task, run, workItem, patch });
+        }
         if (
             run.workflow_id === 'llvm.issue-fix' &&
             ['verification', 'independent_review'].includes(task.task_type) &&

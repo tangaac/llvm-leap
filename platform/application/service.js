@@ -8,6 +8,26 @@ const clearLease = (task) => {
     task.lease_expires_at = null;
 };
 
+// Outbox 事件 → 投递视图（工具/API 输出；不暴露 payload 原文里的 MR 描述全文）。
+function gitlabDeliveryView(x) {
+    return {
+        id: x.id,
+        kind: x.kind,
+        status: x.status,
+        patchset_id: x.payload?.patchset_id ?? null,
+        work_item_id: x.payload?.work_item_id ?? null,
+        task_id: x.payload?.task_id ?? null,
+        branch: x.payload?.branch ?? null,
+        title: x.payload?.title ?? null,
+        attempts: x.attempts ?? 0,
+        last_error: x.last_error ?? null,
+        mr: x.result?.mr ?? null,
+        next_attempt_at: x.next_attempt_at ?? null,
+        created_at: x.created_at,
+        updated_at: x.updated_at,
+    };
+}
+
 // Old runs predate run.patchset_id. An unambiguous run-local patch can be
 // pinned on their next claim; a work item's newest patch is never a fallback.
 function runPatch(state, run) {
@@ -190,6 +210,32 @@ export class PlatformService {
                     (x) => x.dedupe_key === input.dedupe_key,
                 );
                 if (old) return old;
+            }
+            // 第二道护栏（2026-12-01 工单 #244525 重复建单复盘）：dedupe_key
+            // 命名空间在 pipeline 同步/调度/API 三条路径互不相交，同一上游 issue
+            // 曾从不同路径重复建单。同一 source_ref 只允许一个活跃工单，后到者
+            // 复用既有工单（dedupe_key 不同也收敛），并留审计。
+            if (input.source_ref?.system && input.source_ref?.id) {
+                const sameSource = Object.values(s.work_items).find(
+                    (x) =>
+                        !['cancelled', 'archived'].includes(x.status) &&
+                        x.source_ref?.system === input.source_ref.system &&
+                        String(x.source_ref?.id) === String(input.source_ref.id),
+                );
+                if (sameSource) {
+                    audit(
+                        s,
+                        input.created_by ?? 'system',
+                        'work_item.dedupe_source_ref',
+                        'work_item',
+                        sameSource.id,
+                        {
+                            source_ref: input.source_ref,
+                            requested_key: input.dedupe_key ?? null,
+                        },
+                    );
+                    return sameSource;
+                }
             }
             const w = makeWorkItem(input);
             s.work_items[w.id] = w;
@@ -950,5 +996,235 @@ export class PlatformService {
         const index = after ? rows.findIndex((x) => x.id === after) : -1;
         const filtered = after && index >= 0 ? rows.slice(index + 1) : rows;
         return filtered.slice(-Math.min(1000, Math.max(1, Number(limit) || 100))).reverse();
+    }
+
+    // ---- GitLab 投递（ADR-003）：意图写前登记为 Outbox 事件，执行在组合根 handler
+
+    // 登记投递意图：每 PatchSet 幂等（重复调用/重试复用同一 outbox 事件）。
+    // 远端写只能由 outbox handler（组合根注入）执行 —— 这里只登记 + 审计。
+    async requestGitlabMr({
+        patchset_id,
+        task_id,
+        work_item_id,
+        branch,
+        title,
+        body,
+        created_by,
+    }) {
+        return this.store.transaction((s) => {
+            const patch = s.patchsets[patchset_id];
+            assert(patch, 'patchset not found', 'NOT_FOUND');
+            if (branch && !String(branch).startsWith('ai/'))
+                assert(
+                    false,
+                    `refusing to deliver non-ai branch ${branch} (ADR-003)`,
+                    'VALIDATION_ERROR',
+                );
+            const item = s.work_items[work_item_id ?? patch.work_item_id];
+            assert(item, 'work item not found', 'NOT_FOUND');
+            const event = enqueue(
+                s,
+                'gitlab.create_mr',
+                patch.id,
+                {
+                    patchset_id,
+                    task_id: task_id ?? null,
+                    work_item_id: item.id,
+                    branch: branch ?? patch.branch ?? null,
+                    title: title ?? item.title,
+                    body: body ?? '',
+                },
+                `gitlab-mr:${patchset_id}`,
+            );
+            if (event.attempts > 0 || event.status !== 'pending') return event;
+            emit(s, 'GitlabDeliveryRequested', event.id, {
+                patchset_id,
+                work_item_id: item.id,
+            });
+            audit(s, created_by ?? 'workflow-runner', 'delivery.request', 'patchset', patch.id, {
+                branch: branch ?? null,
+                work_item_id: item.id,
+            });
+            return event;
+        });
+    }
+
+    // outbox handler 成功后的工单回写（幂等）：MR 信息落到 w.delivery。
+    // publish_mr 任务的完成由 runner 正常路径或 reconcile 补齐 —— 任务状态机
+    // 归 WorkflowRunner 管，这里不碰。
+    async recordGitlabMrDelivery(eventId, mr) {
+        return this.store.transaction((s) => {
+            const event = s.outbox.find(
+                (x) => x.id === eventId && x.kind === 'gitlab.create_mr',
+            );
+            assert(event, 'delivery event not found', 'NOT_FOUND');
+            const payload = event.payload ?? {};
+            const w = s.work_items[payload.work_item_id];
+            if (!w) return { work_item: null };
+            if (w.delivery && w.delivery.event_id === event.id && w.delivery.mr_iid != null) {
+                w.delivery = { ...w.delivery, mr_url: mr?.url ?? w.delivery.mr_url };
+                return { work_item: w };
+            }
+            w.delivery = {
+                mr_iid: mr?.iid ?? null,
+                mr_url: mr?.url ?? null,
+                branch: mr?.branch ?? payload.branch ?? null,
+                event_id: event.id,
+                patchset_id: payload.patchset_id,
+                delivered_at: now(),
+            };
+            w.version++;
+            w.updated_at = now();
+            emit(s, 'GitlabMrRecorded', event.id, {
+                mr_url: w.delivery.mr_url,
+                work_item_id: w.id,
+            });
+            audit(s, 'delivery-worker', 'delivery.record', 'work_item', w.id, {
+                mr_url: w.delivery.mr_url,
+                patchset_id: payload.patchset_id,
+            });
+            return { work_item: w };
+        });
+    }
+
+    // 崩溃恢复对账：已投递（done）事件补齐 publish_mr 任务的落账与工单回写。
+    // 任务停在 waiting_human（runner 登记后崩溃/退避中人工不可见）时补 succeeded。
+    async reconcileGitlabDeliveries() {
+        const events = (this.store.read().outbox ?? []).filter(
+            (x) => x.kind === 'gitlab.create_mr' && x.status === 'done',
+        );
+        let healed = 0;
+        for (const event of events) {
+            const s = this.store.read();
+            const payload = event.payload ?? {};
+            const task = payload.task_id ? s.tasks[payload.task_id] : null;
+            const run = task ? s.workflow_runs[task.run_id] : null;
+            if (
+                task &&
+                task.status === 'waiting_human' &&
+                !task.lease_id &&
+                run &&
+                run.status !== 'cancelled'
+            ) {
+                await this.store.transaction((s) => {
+                    const t = s.tasks[payload.task_id];
+                    const r = s.workflow_runs[t.run_id];
+                    if (
+                        t.status !== 'waiting_human' ||
+                        t.lease_id ||
+                        r.status === 'cancelled'
+                    )
+                        return;
+                    const mr = event.result?.mr ?? null;
+                    updateTask(s, r, t, 'succeeded', {
+                        output: {
+                            status: 'succeeded',
+                            summary: `内部 GitLab MR 已就绪：${mr?.url ?? '（url 缺失）'}`,
+                            mr_url: mr?.url ?? null,
+                            mr_iid: mr?.iid ?? null,
+                            delivery_event_id: event.id,
+                        },
+                    });
+                    emit(s, 'GitlabDeliveryReconciled', event.id, { task_id: t.id });
+                });
+                healed++;
+            }
+            const w = s.work_items[payload.work_item_id];
+            if (w && !w.delivery && event.result?.mr) {
+                await this.recordGitlabMrDelivery(event.id, event.result.mr);
+                healed++;
+            }
+        }
+        return { checked: events.length, healed };
+    }
+
+    gitlabDeliveryList({ status, work_item_id, patchset_id, limit = 100 } = {}) {
+        const s = this.store.read();
+        return (s.outbox ?? [])
+            .filter(
+                (x) =>
+                    x.kind === 'gitlab.create_mr' &&
+                    (!status || x.status === status) &&
+                    (!work_item_id || x.payload?.work_item_id === work_item_id) &&
+                    (!patchset_id || x.payload?.patchset_id === patchset_id),
+            )
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .slice(0, Math.min(500, Math.max(1, Number(limit) || 100)))
+            .map(gitlabDeliveryView);
+    }
+
+    getGitlabDelivery(eventId) {
+        const s = this.store.read();
+        const row = (s.outbox ?? []).find(
+            (x) => x.id === eventId && x.kind === 'gitlab.create_mr',
+        );
+        assert(row, 'delivery not found', 'NOT_FOUND');
+        return gitlabDeliveryView(row);
+    }
+
+    // 工单收敛（2026-12-01 #244525 复盘决策）：重复建单的后来者取消并指向
+    // canonical。级联取消活跃 run（与 cancelRun 同语义），终态工单拒绝重复操作。
+    async cancelWorkItem(
+        workItemId,
+        { reason = '', superseded_by = null, operator = 'web-user' } = {},
+    ) {
+        return this.store.transaction((s) => {
+            const w = s.work_items[workItemId];
+            assert(w, 'work item not found', 'NOT_FOUND');
+            if (w.status === 'cancelled') return w;
+            assert(
+                w.status !== 'archived',
+                'archived work item cannot be cancelled',
+                'INVALID_TRANSITION',
+            );
+            if (superseded_by) {
+                assert(
+                    s.work_items[superseded_by],
+                    'superseding work item not found',
+                    'NOT_FOUND',
+                );
+                assert(
+                    superseded_by !== workItemId,
+                    'work item cannot supersede itself',
+                    'VALIDATION_ERROR',
+                );
+            }
+            for (const r of Object.values(s.workflow_runs).filter(
+                (x) =>
+                    x.work_item_id === workItemId &&
+                    ['queued', 'running', 'paused', 'waiting_human'].includes(x.status),
+            )) {
+                for (const t of Object.values(s.tasks).filter(
+                    (x) =>
+                        x.run_id === r.id &&
+                        !['succeeded', 'skipped', 'cancelled'].includes(x.status),
+                )) {
+                    const from = t.status;
+                    t.status = 'cancelled';
+                    clearLease(t);
+                    t.updated_at = now();
+                    if (from === 'running')
+                        emit(s, 'TaskTransitioned', t.id, { from, to: 'cancelled' });
+                }
+                r.status = 'cancelled';
+                r.finished_at = now();
+                r.updated_at = now();
+                emit(s, 'WorkflowRunCancelled', r.id, {});
+            }
+            w.status = 'cancelled';
+            w.cancel_reason = String(reason ?? '').slice(0, 500);
+            w.superseded_by = superseded_by;
+            w.version++;
+            w.updated_at = now();
+            emit(s, 'WorkItemCancelled', w.id, {
+                reason: w.cancel_reason,
+                superseded_by: w.superseded_by,
+            });
+            audit(s, operator, 'work_item.cancel', 'work_item', w.id, {
+                reason: w.cancel_reason,
+                superseded_by: w.superseded_by,
+            });
+            return w;
+        });
     }
 }

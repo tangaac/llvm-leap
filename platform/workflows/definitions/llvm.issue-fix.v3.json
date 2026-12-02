@@ -1,0 +1,91 @@
+{
+    "id": "llvm.issue-fix",
+    "version": 3,
+    "name": "LLVM Issue Fix · Fixed Roles + GitLab Delivery",
+    "description": "v2 fixed-role pilot plus an outbox-driven delivery step: after independent review, the exact PatchSet is pushed to the internal GitLab (ai/* branch) and an MR is opened before the maintainer checkpoint.",
+    "input_kinds": [
+        "bug",
+        "feature"
+    ],
+    "tasks": [
+        {
+            "id": "triage",
+            "type": "triage",
+            "title": "Issue analysis and technical plan",
+            "role": "llvm_tech_lead",
+            "tool_policy": "read-only",
+            "acceptance": [
+                "Reproduction and scope are documented",
+                "A structured implementation plan is produced"
+            ]
+        },
+        {
+            "id": "implement",
+            "type": "implementation",
+            "title": "Implement fix in isolated worktree",
+            "role": "loongarch_backend_engineer",
+            "depends_on": [
+                "triage"
+            ],
+            "tool_policy": "workspace-write-no-push",
+            "acceptance": [
+                "Patch is produced",
+                "No commit or push is performed"
+            ]
+        },
+        {
+            "id": "verify",
+            "type": "verification",
+            "title": "Build and test verification",
+            "role": "test_engineer",
+            "depends_on": [
+                "implement"
+            ],
+            "tool_policy": "build-test-only",
+            "acceptance": [
+                "Required checks have recorded evidence"
+            ]
+        },
+        {
+            "id": "review",
+            "type": "independent_review",
+            "title": "Independent patch review",
+            "role": "independent_reviewer",
+            "depends_on": [
+                "verify"
+            ],
+            "tool_policy": "read-only",
+            "acceptance": [
+                "Findings are recorded against immutable PatchSet"
+            ]
+        },
+        {
+            "id": "publish_mr",
+            "type": "delivery",
+            "title": "Deliver PatchSet to internal GitLab as MR",
+            "role": "delivery_automation",
+            "depends_on": [
+                "review"
+            ],
+            "tool_policy": "gitlab-delivery",
+            "acceptance": [
+                "ai/* branch pushed to the internal GitLab",
+                "MR opened for the exact delivered PatchSet"
+            ]
+        },
+        {
+            "id": "maintainer",
+            "type": "human_checkpoint",
+            "title": "Maintainer approval",
+            "role": "maintainer",
+            "depends_on": [
+                "publish_mr"
+            ],
+            "tool_policy": "human-only",
+            "acceptance": [
+                "Human approval is bound to the exact PatchSet"
+            ]
+        }
+    ],
+    "release": "llvm.issue-fix.v3"
+}

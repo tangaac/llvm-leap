@@ -1,4 +1,5 @@
-import { installRolePolicies } from './platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
+import { installRolePolicies as installIssueFixV2Policies } from './platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js';
+import { installRolePolicies as installIssueFixV3Policies } from './platform/workflows/releases/llvm.issue-fix.v3/dsh-policy.js';
 import { WorkflowRegistry } from './platform/workflows/registry.js';
 import { defineLaepTools } from './platform/dsh-tools.js';
 import { laepDispatch } from './platform/web-api.js';
@@ -17,7 +18,17 @@ export const name = 'llvm-issue-workflow';
 export const inject = ['tools', 'subagents', 'webServer', 'llm'];
 
 export function apply(ctx) {
-    installRolePolicies(ctx, new WorkflowRegistry().release('llvm.issue-fix', 2).roles);
+    // 每个“经 Git 发布”的工作流版本都要装自己的固定角色策略（v3 在 v2 基础上
+    // 增加 publish_mr 投递步骤）。已发布 release 缺失时跳过并告警，不让宿主起不来。
+    const registry = new WorkflowRegistry();
+    for (const [install, version] of [
+        [installIssueFixV2Policies, 2],
+        [installIssueFixV3Policies, 3],
+    ]) {
+        const release = registry.release('llvm.issue-fix', version);
+        if (release) install(ctx, release.roles);
+        else console.warn(`LAEP release llvm.issue-fix@${version} unavailable; role policies skipped`);
+    }
     for (const tool of defineLaepTools()) ctx.tools.register(tool);
 
     // Persistent LAEP schedules dispatch through DSH when a schedule targets a

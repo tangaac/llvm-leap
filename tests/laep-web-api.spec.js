@@ -56,6 +56,8 @@ test('web-api: GET command-center / workflows / roles', async () => {
     // independent_review，v3 加 delivery）；完整 catalog 见 platform/team/roles.json。
     assert.ok(Array.isArray(res.payload) && res.payload.length >= 3);
     assert.ok(res.payload.some((row) => row.id === 'llvm_tech_lead'));
+    // 角色目录跟随 latest：v3 起 delivery_automation 也在列。
+    assert.ok(res.payload.some((row) => row.id === 'delivery_automation'));
     assert.ok(res.payload.every((row) => Array.isArray(row.tools) && row.preset));
 });
 
@@ -246,6 +248,38 @@ test('web-api: bad route 404 and invalid body 400', async () => {
     res = fakeRes();
     await laepDispatch(fakeReq('POST', '/laep/api/work-items', Buffer.from('not json')), res);
     assert.equal(res.status, 400);
+});
+
+test('web-api: cancel duplicate work item and inspect delivery routes (ADR-003)', async () => {
+    const { service } = getRuntime();
+    const canonical = await service.createWorkItem({ title: '路由测试 canonical' });
+    const dupe = await service.createWorkItem({ title: '路由测试 duplicate' });
+    let res = fakeRes();
+    await laepDispatch(
+        fakeReq('POST', `/laep/api/work-items/${dupe.id}/cancel`, {
+            reason: 'duplicate',
+            superseded_by: canonical.id,
+        }),
+        res,
+    );
+    assert.equal(res.status, 200);
+    assert.equal(res.payload.status, 'cancelled');
+    assert.equal(res.payload.superseded_by, canonical.id);
+    res = fakeRes();
+    await laepDispatch(fakeReq('GET', '/laep/api/deliveries'), res);
+    assert.equal(res.status, 200);
+    assert.ok(Array.isArray(res.payload));
+    res = fakeRes();
+    await laepDispatch(fakeReq('GET', '/laep/api/deliveries?status=done'), res);
+    assert.equal(res.status, 200);
+    assert.ok(res.payload.every((row) => row.status === 'done'));
+    res = fakeRes();
+    await laepDispatch(fakeReq('GET', '/laep/api/deliveries/ob_missing'), res);
+    assert.equal(res.status, 404);
+    res = fakeRes();
+    await laepDispatch(fakeReq('POST', '/laep/api/deliveries/ob_missing/retry', {}), res);
+    assert.equal(res.status, 404);
+    assert.match(res.payload.error, /delivery not found/);
 });
 
 test('web-api: persistent schedules support create/list/update/delete', async () => {

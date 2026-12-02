@@ -2,8 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { assert } from '../domain/model.js';
 import * as issueFixV2 from './releases/llvm.issue-fix.v2/contract.js';
+import * as issueFixV3 from './releases/llvm.issue-fix.v3/contract.js';
 
-const contracts = new Map([['llvm.issue-fix.v2', issueFixV2]]);
+const contracts = new Map([
+    ['llvm.issue-fix.v2', issueFixV2],
+    ['llvm.issue-fix.v3', issueFixV3],
+]);
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 
 export function canonicalJson(value) {

@@ -170,3 +170,57 @@ test('misfire policy skip advances the next time without dispatching stale work'
         rmSync(home, { recursive: true, force: true });
     }
 });
+
+test('workflow schedule templates validate and persist upstream_ref', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'laep-scheduler-upstream-'));
+    try {
+        const store = new JsonStore(home);
+        const scheduler = new PersistentScheduler(store, {
+            dispatch: async () => ({ status: 'queued' }),
+        });
+        const created = await scheduler.create({
+            name: 'Upstream scan',
+            target_type: 'workflow',
+            workflow_id: 'llvm.issue-fix',
+            workflow_version: 1,
+            kind: 'interval',
+            interval_minutes: 30,
+            timezone: 'Asia/Shanghai',
+            work_item_template: {
+                title: 'Upstream triage',
+                upstream_ref: {
+                    system: 'github-issue',
+                    id: '244525',
+                    url: 'https://github.com/llvm/llvm-project/issues/244525',
+                },
+            },
+        });
+        assert.deepEqual(created.work_item_template.upstream_ref, {
+            system: 'github-issue',
+            id: '244525',
+            url: 'https://github.com/llvm/llvm-project/issues/244525',
+        });
+        // 缺 id / 缺 system 的形状在 create/update 时即拒绝（去重复盘 2026-12-01）。
+        await assert.rejects(
+            () =>
+                scheduler.update(created.id, {
+                    work_item_template: { upstream_ref: { system: 'github-issue' } },
+                }),
+            /requires non-empty system and id/,
+        );
+        await assert.rejects(
+            () =>
+                scheduler.update(created.id, {
+                    work_item_template: { upstream_ref: 'github-issue:244525' },
+                }),
+            /must be an object/,
+        );
+        // 显式置 null 清空引用。
+        const cleared = await scheduler.update(created.id, {
+            work_item_template: { upstream_ref: null },
+        });
+        assert.equal(cleared.work_item_template.upstream_ref, null);
+    } finally {
+        rmSync(home, { recursive: true, force: true });
+    }
+});

@@ -50,7 +50,11 @@ function pageSession(detail, url) {
 }
 
 function roles() {
-    const release = getRuntime().registry.release('llvm.issue-fix', 2);
+    // 跟随 llvm.issue-fix 的最新已发布版本（目录即最新契约的角色面）。
+    const release = getRuntime().registry.release(
+        'llvm.issue-fix',
+        getRuntime().registry.latestVersion('llvm.issue-fix'),
+    );
     if (!release) return [];
     const catalog = JSON.parse(
         readFileSync(new URL('./team/roles.json', import.meta.url), 'utf8'),
@@ -73,7 +77,10 @@ function roles() {
 }
 
 function releasedPrompts() {
-    const release = getRuntime().registry.release('llvm.issue-fix', 2);
+    const release = getRuntime().registry.release(
+        'llvm.issue-fix',
+        getRuntime().registry.latestVersion('llvm.issue-fix'),
+    );
     if (!release) return [];
     return Object.entries(release.assets)
         .filter(([file]) => file.endsWith('.md'))
@@ -200,6 +207,19 @@ export async function laepDispatch(
             if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list());
             if (p[0] === 'work-items' && p.length === 2)
                 return send(200, await service.getWorkItem(p[1]));
+            // ADR-003 投递查询：Outbox 中 gitlab.create_mr 事件的投递视图。
+            if (p[0] === 'deliveries' && p.length === 1) {
+                const q = new URL(req.url, 'http://dsh.internal').searchParams;
+                return send(
+                    200,
+                    await service.gitlabDeliveryList({
+                        status: q.get('status') ?? undefined,
+                        work_item_id: q.get('work_item_id') ?? undefined,
+                    }),
+                );
+            }
+            if (p[0] === 'deliveries' && p.length === 2)
+                return send(200, await service.getGitlabDelivery(p[1]));
             if (p[0] === 'runs' && p.length === 2) return send(200, await service.getRun(p[1]));
             if (p[0] === 'schedules' && p.length === 2) {
                 const x = (await scheduler.list()).find((v) => v.id === p[1]);
@@ -453,6 +473,26 @@ export async function laepDispatch(
             }
             if (p[0] === 'runs' && p.length === 3 && ['pause', 'resume', 'cancel'].includes(p[2]))
                 return send(200, await service[`${p[2]}Run`](p[1]));
+            // 工单收敛（ADR 复盘 2026-12-01）：重复建单取消并指向 canonical。
+            // 只走应用服务（含级联取消活跃 run + 事件/审计），不直接改状态。
+            if (p[0] === 'work-items' && p.length === 3 && p[2] === 'cancel')
+                return send(
+                    200,
+                    await service.cancelWorkItem(p[1], {
+                        reason: body?.reason ?? '',
+                        superseded_by: body?.superseded_by ?? null,
+                        operator: 'web-user',
+                    }),
+                );
+            // ADR-003 投递运维：死信/退避行人工重推（与 laep_retry_delivery 同义）。
+            if (p[0] === 'deliveries' && p.length === 3 && p[2] === 'retry') {
+                service.getGitlabDelivery(p[1]); // 未知投递 → 404 delivery not found
+                const { outbox } = getRuntime();
+                await outbox.retry(p[1], 'web-user');
+                await outbox.drain({ limit: 1 });
+                await service.reconcileGitlabDeliveries();
+                return send(200, service.getGitlabDelivery(p[1]));
+            }
             // worktree 回收（P3）：护栏在 workspace.js（referenced/dirty/grace
             // 三重拒绝；目标路径必须落在 worktreesRoot 下）。本地 git 运维动作，
             // 非 agent 执行，不违反 HTTP 不执行 agent 的政策；audit_log 留痕。

@@ -35,6 +35,11 @@ import { verifyLlvmPatch } from './runtime/llvm-verifier.js';
 import { runtimeConfig } from './runtime/runtime-config.js';
 import { ensureLaepUpstreamSynced } from './runtime/upstream.js';
 import {
+    pushBranch,
+    createMergeRequest,
+    findOpenMergeRequestByBranch,
+} from './integrations/gitlab.js';
+import {
     workspaceSlug,
     ensureWorkspace,
     auditWorktrees,
@@ -106,6 +111,7 @@ export function runnerFor(executor) {
                 process.env.LAEP_ENABLE_LOCAL_VERIFICATION === '1'
                     ? verifyLlvmPatch(input, { target: runtimeConfig().litTarget })
                     : null,
+            deliver: deliverPatch,
         },
     );
 }
@@ -147,6 +153,88 @@ const httpRunner = (service) => {
     return { advance, drain: async (runId) => [await advance(runId)] };
 };
 
+// ---- ADR-003：GitLab 投递（组合根是唯一 import integrations/gitlab 写操作的地方）
+// 护栏：只写内部 GitLab（push ai/* 分支 + 开 MR）；幂等（先采纳同分支开放 MR）；
+// 上游 GitHub 永不写。handler 只被 OutboxWorker 调用。
+async function gitlabCreateMrHandler(payload, { id }) {
+    const rt = getRuntime();
+    const branch = payload.branch;
+    if (!branch || !String(branch).startsWith('ai/'))
+        throw new Error(`refusing to deliver non-ai branch ${branch} (ADR-003)`);
+    const item = rt.store.read().work_items[payload.work_item_id];
+    if (!item?.workspace_path)
+        throw new Error(`work item ${payload.work_item_id} has no workspace to push from`);
+    const open = await findOpenMergeRequestByBranch(rt.store, branch).catch(() => null);
+    if (open) {
+        await rt.service.recordGitlabMrDelivery(id, open);
+        return { mr: open, adopted: true };
+    }
+    pushBranch(rt.store, { worktree: item.workspace_path, branch });
+    const mr = await createMergeRequest(rt.store, {
+        branch,
+        title: payload.title,
+        body: payload.body,
+    });
+    await rt.service.recordGitlabMrDelivery(id, mr);
+    return { mr, adopted: false };
+}
+
+function mrTitle(workItem) {
+    return String(workItem.title ?? 'LAEP patch').slice(0, 200);
+}
+
+function mrBody(workItem, patch, run) {
+    const lines = [];
+    if (workItem.description?.trim()) lines.push(workItem.description.trim());
+    if (workItem.source_ref?.url) lines.push('', `上游 issue：${workItem.source_ref.url}`);
+    lines.push(
+        '',
+        '---',
+        `PatchSet: \`${patch.id}\`（base ${String(patch.base_commit_sha ?? '').slice(0, 12)} → head ${String(patch.head_commit_sha ?? '').slice(0, 12)}，${patch.changed_files?.length ?? 0} 个文件，+${patch.insertions ?? 0}/-${patch.deletions ?? 0}）`,
+        `产生运行：\`${run.id}\`（workflow ${run.workflow_id}@${run.workflow_version}，独立评审与验证证据记录在 LAEP 平台）`,
+        '',
+        '上游 GitHub PR 由维护者人工提交（AGENTS 硬规则 2：上游对自动化只读）。',
+    );
+    return lines.join('\n');
+}
+
+// runner 的 delivery 任务执行器（ADR-003）：登记意图 → 立即尝试 drain →
+// 按 final 状态产出任务结果。失败不重试堆叠：意图每 PatchSet 幂等，后台 tick
+// 会继续重试；超限死信后由人工 laep_retry_delivery / HTTP retry 重推。
+async function deliverPatch({ task, run, workItem, patch }) {
+    const rt = getRuntime();
+    const event = await rt.service.requestGitlabMr({
+        patchset_id: patch.id,
+        task_id: task.id,
+        work_item_id: workItem.id,
+        branch: patch.branch,
+        title: mrTitle(workItem),
+        body: mrBody(workItem, patch, run),
+    });
+    if (event.status === 'pending' || event.status === 'processing')
+        await rt.outbox.drain({ limit: 5 });
+    await rt.service.reconcileGitlabDeliveries();
+    const fresh = rt.store.read().outbox.find((x) => x.id === event.id);
+    const mr = fresh?.result?.mr ?? null;
+    if (fresh?.status === 'done')
+        return {
+            output: {
+                status: 'succeeded',
+                summary: `内部 GitLab MR 已就绪：${mr?.url ?? ''}${fresh.result?.adopted ? '（采纳已存在的开放 MR）' : ''}`,
+                mr_url: mr?.url ?? null,
+                mr_iid: mr?.iid ?? null,
+                delivery_event_id: fresh.id,
+            },
+        };
+    return {
+        output: {
+            status: 'waiting_human',
+            summary: `GitLab 投递未完成（${fresh?.last_error ?? fresh?.status}）；投递意图已登记，后台将自动重试，死信后需人工 laep_retry_delivery。`,
+            delivery_event_id: fresh?.id ?? event.id,
+        },
+    };
+}
+
 // Automation gate: one implementation, exercised by every dispatch path
 // (previously inlined in the HTTP adapter only — dsh-side schedule dispatch
 // never went through it).
@@ -167,16 +255,47 @@ async function dispatchScheduled(payload, service) {
     if (schedule.target_type === 'workflow') {
         const template = schedule.work_item_template ?? {};
         const key = payload.idempotency_key ?? `schedule:${schedule.id}:${payload.schedule_run_id}`;
+        // 去重复盘（2026-12-01 #244525）：手动触发曾每次铸新 manual:<uuid> 键，
+        // 同一上游 issue 重复建单。模板声明 upstream_ref 时，dedupe_key 与
+        // source_ref 均派生自上游 issue，跨路径（同步/API/调度）收敛到同一工单；
+        // 活跃 run 闸门阻止重复运行叠加。
+        const upstream = template.upstream_ref ?? null;
+        const dedupeKey = upstream ? `upstream-issue:${upstream.system}:${upstream.id}` : key;
+        const sourceRef = upstream
+            ? {
+                  system: upstream.system,
+                  id: upstream.id,
+                  ...(upstream.url ? { url: upstream.url } : {}),
+              }
+            : { system: 'laep-schedule', id: schedule.id };
         const item = await service.createWorkItem({
             title: template.title || schedule.name,
             kind: template.kind || 'bug',
             priority: template.priority || 'P2',
             description: template.description || schedule.description || '',
             workspace_path: template.workspace_path,
-            source_ref: { system: 'laep-schedule', id: schedule.id },
-            dedupe_key: key,
+            source_ref: sourceRef,
+            dedupe_key: dedupeKey,
             created_by: 'scheduler',
         });
+        if (!['new', 'accepted', 'active', 'blocked'].includes(item.status))
+            return {
+                status: 'skipped',
+                reason: `work_item_${item.status}`,
+                work_item_id: item.id,
+            };
+        const activeRun = Object.values(getRuntime().store.read().workflow_runs ?? {}).find(
+            (r) =>
+                r.work_item_id === item.id &&
+                ['queued', 'running', 'paused', 'waiting_human'].includes(r.status),
+        );
+        if (activeRun)
+            return {
+                status: 'skipped',
+                reason: 'work_item_has_active_run',
+                work_item_id: item.id,
+                run_id: activeRun.id,
+            };
         const started = await service.startRun(
             item.id,
             schedule.workflow_id,
@@ -229,6 +348,10 @@ export function getRuntime() {
                     });
                     return { run_id, status: 'ready_for_dsh_execution' };
                 },
+                // ADR-003：LAEP 唯一的远端写 handler（内部 GitLab）。组合根是
+                // 唯一 import integrations/gitlab.js 写函数的地方；重试/去重/
+                // 死信由 OutboxWorker 语义承担。
+                'gitlab.create_mr': gitlabCreateMrHandler,
             },
         });
         RUNTIME = {
@@ -248,7 +371,10 @@ export async function tickLaepScheduler() {
     return getRuntime().scheduler.tick();
 }
 export async function tickLaepOutbox() {
-    return getRuntime().outbox.drain({ limit: 20 });
+    const out = await getRuntime().outbox.drain({ limit: 20 });
+    // ADR-003：崩溃恢复对账 —— 已投递事件补齐 publish_mr 任务/工单落账。
+    const reconciled = await getRuntime().service.reconcileGitlabDeliveries();
+    return { ...out, reconciled };
 }
 // ---- worktree 生命周期（P2 provision 见上；P3 对账/回收见下）----------------
 

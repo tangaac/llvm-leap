@@ -1,6 +1,7 @@
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const tokenFile = () => path.join(homedir(), '.laep-gitlab-token');
 const defaults = {
@@ -103,6 +104,60 @@ export async function listMergeRequests(store, { state = 'all', perPage = 50 } =
         merge_status: row.merge_status,
         detailed_merge_status: row.detailed_merge_status,
     }));
+}
+
+// ---- 远程写操作（ADR-003 GitLab 投递）------------------------------------
+// 唯一允许的远端写：push ai/* 分支 + 在内部 GitLab 开 MR；上游 GitHub 永不写。
+// 按 AGENTS 规范 2，这些函数只由组合根（platform/runtime.js）注入的 outbox
+// handler 调用 —— 意图必须先经 PlatformService.requestGitlabMr 在事务内登记。
+// 失败直接抛出，交给 OutboxWorker 退避/死信；凭据不落入日志（错误串只含 API 响应片段）。
+
+function gitlabPushConfig(store) {
+    const saved = store.read().integrations?.gitlab ?? {};
+    const config = { ...defaults, ...saved };
+    const token = readGitlabToken();
+    if (!token) throw new Error('GitLab access token is not configured.');
+    const url = new URL(config.gitlabUrl);
+    return {
+        // token 只进 execFileSync 的参数（不回显 stdout/stderr 之外的日志）
+        remote: `${url.protocol}//oauth2:${encodeURIComponent(token)}@${url.host}/${config.gitlabProject}.git`,
+        targetBranch: config.gitlabTargetBranch,
+    };
+}
+
+export function pushBranch(store, { worktree, branch }) {
+    if (!branch || !String(branch).startsWith('ai/'))
+        throw new Error(`refusing to push non-ai branch ${branch} (ADR-003)`);
+    const { remote } = gitlabPushConfig(store);
+    execFileSync(
+        'git',
+        ['-C', worktree, 'push', remote, `${branch}:${branch}`, '--force-with-lease'],
+        { encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 },
+    );
+    return { pushed: branch };
+}
+
+export async function createMergeRequest(store, { branch, title, body }) {
+    const { targetBranch } = gitlabPushConfig(store);
+    const mr = await request(store, 'POST', '/merge_requests', {
+        source_branch: branch,
+        target_branch: targetBranch,
+        title,
+        description: body,
+        remove_source_branch: false,
+    });
+    return { iid: mr.iid, url: mr.web_url, branch };
+}
+
+// 同分支已开放 MR（create MR 幂等：崩溃重试后采纳，不重复开）。
+export async function findOpenMergeRequestByBranch(store, branch) {
+    const mrs = await request(
+        store,
+        'GET',
+        `/merge_requests?source_branch=${encodeURIComponent(branch)}&state=opened&per_page=20`,
+    );
+    const mr = (mrs ?? [])[0];
+    return mr ? { iid: mr.iid, url: mr.web_url, branch } : null;
 }
 
 export async function listAccessibleProjects(store, { search = '' } = {}) {

@@ -83,6 +83,19 @@ function workspacePath(value) {
     return value.trim() || null;
 }
 
+// 去重复盘（2026-12-01 #244525）：模板声明上游引用（如 github-issue:244525）
+// 后，调度建单的 dedupe_key/source_ref 派生自上游 issue，手动重触发不再复制工单。
+function upstreamRef(value) {
+    if (value == null) return null;
+    if (typeof value !== 'object' || Array.isArray(value))
+        throw new Error('work_item_template.upstream_ref must be an object');
+    const system = String(value.system ?? '').trim();
+    const refId = String(value.id ?? '').trim();
+    if (!system || !refId) throw new Error('upstream_ref requires non-empty system and id');
+    const url = value.url == null ? null : String(value.url).trim() || null;
+    return { system, id: refId, url };
+}
+
 export class PersistentScheduler {
     constructor(
         store,
@@ -181,6 +194,7 @@ export class PersistentScheduler {
                     20000,
                 ),
                 workspace_path: workspacePath(template.workspace_path),
+                upstream_ref: upstreamRef(template.upstream_ref),
             },
             overlap_policy: 'skip',
             misfire_policy: ['skip', 'fire_once'].includes(input.misfire_policy)
@@ -259,6 +273,10 @@ export class PersistentScheduler {
                         t.workspace_path === undefined
                             ? (x.work_item_template?.workspace_path ?? null)
                             : workspacePath(t.workspace_path),
+                    upstream_ref:
+                        t.upstream_ref === undefined
+                            ? (x.work_item_template?.upstream_ref ?? null)
+                            : upstreamRef(t.upstream_ref),
                 };
             }
             if (patch.overlap_policy !== undefined) x.overlap_policy = 'skip';

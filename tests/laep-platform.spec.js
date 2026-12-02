@@ -25,7 +25,109 @@ test('workflow registry loads versioned issue-fix and review DAGs', () => {
     const pilot = registry.get('llvm.issue-fix', 2);
     assert.equal(pilot.tasks.length, 5);
     assert.throws(() => registry.register({ ...pilot, name: 'overwrite' }), { code: 'CONFLICT' });
-    assert.throws(() => registry.register({ ...pilot, version: 3 }), /through Git/);
+    assert.throws(() => registry.register({ ...pilot, version: 4 }), /through Git/);
+});
+test('workflow v3 adds outbox-driven GitLab delivery before the maintainer checkpoint', () => {
+    const v3 = registry.get('llvm.issue-fix', 3);
+    const order = v3.tasks.map((t) => t.id);
+    assert.deepEqual(order, [
+        'triage',
+        'implement',
+        'verify',
+        'review',
+        'publish_mr',
+        'maintainer',
+    ]);
+    assert.deepEqual(v3.tasks.find((t) => t.id === 'maintainer').depends_on, ['publish_mr']);
+    const release = registry.release('llvm.issue-fix', 3);
+    assert.match(release.digest, /^[a-f0-9]{64}$/);
+    assert.equal(release.roles.delivery.role, 'delivery_automation');
+    assert.deepEqual(release.roles.delivery.inputs, []);
+});
+test('released fixed-role prompt evidence redacts secrets and pins its source', async () => {
+    const { installRolePolicies } = await import(
+        '../platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js'
+    );
+    // 让 rolePoliciesAvailable 认为当前执行上下文已装载角色策略（最小 fake scope）。
+    await installRolePolicies(
+        {
+            inject: async (_seams, fn) =>
+                fn({
+                    agentPresets: {
+                        register: async () => null,
+                        presetForSession: () => null,
+                    },
+                    effect: () => {},
+                    tools: { guard: () => {} },
+                    on: () => {},
+                }),
+        },
+        {},
+    );
+    const release = registry.release('llvm.issue-fix', 3);
+    const secret = 'fixture-evidence-secret-xyz';
+    const workItem = {
+        title: 'Evidence redaction',
+        description: 'api_key=' + secret,
+        kind: 'bug',
+        priority: 'P2',
+    };
+    const task = {
+        task_type: 'triage',
+        owner_role: 'llvm_tech_lead',
+        tool_policy_id: 'read-only',
+        title: 'Triage',
+        acceptance_criteria: [],
+        attempt_count: 1,
+    };
+    const executor = dshExecutor(
+        {
+            agent: {
+                session: { id: 'fake-role-session' },
+                ctx: {
+                    get: (name) =>
+                        name === 'subagents'
+                            ? {
+                                  list: () => ['spawn'],
+                                  getProvider: () => ({
+                                      capabilities: { agentPreset: true, outputSchema: true },
+                                  }),
+                              }
+                            : { fake: 'presets' },
+                },
+            },
+        },
+        {
+            runAgent: async () => ({
+                ok: true,
+                structured: {
+                    status: 'completed',
+                    summary: 'planned',
+                    blockers: [],
+                    implementation_plan: {
+                        reproduction: 'r',
+                        suspected_cause: 'c',
+                        steps: ['s'],
+                        proposed_checks: ['p'],
+                    },
+                },
+                sessionId: 'laep-evidence',
+            }),
+        },
+    );
+    const out = await executor({
+        role: 'llvm_tech_lead',
+        task,
+        workItem,
+        context: { release, run: { id: 'run_x', tasks: [] }, artifacts: {} },
+    });
+    assert.equal(out.status, 'succeeded');
+    const ev = out.execution_evidence;
+    assert.match(ev.contract_sha256, /^[a-f0-9]{64}$/);
+    assert.equal(ev.preset, 'laep-issue-fix-v3-triage');
+    assert.match(ev.prompt.path, /llvm\.issue-fix\.v3\/$/);
+    assert.match(ev.prompt.text, /api_key=\[redacted\]/);
+    assert.doesNotMatch(ev.prompt.text, new RegExp(secret));
 });
 test('workflow definition rejects cycles and missing dependencies', () => {
     assert.throws(

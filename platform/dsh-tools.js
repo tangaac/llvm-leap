@@ -243,5 +243,62 @@ export function defineLaepTools() {
                 return out(await service.approval({ ...args, subject_type: 'patchset' }));
             },
         }),
+        defineTool({
+            name: 'laep_cancel_work_item',
+            description:
+                'Cancel a duplicate LAEP work item and point it at the canonical one. Cascades cancellation to its active workflow runs. (2026-12-01 #244525 duplicate-disposal decision.)',
+            parameters: {
+                work_item_id: { type: 'string', required: true },
+                reason: { type: 'string' },
+                superseded_by_work_item_id: {
+                    type: 'string',
+                    description: 'Optional canonical work item id this duplicate points to',
+                },
+            },
+            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            async execute(args) {
+                const { service } = getRuntime();
+                return out(
+                    await service.cancelWorkItem(args.work_item_id, {
+                        reason: args.reason ?? '',
+                        superseded_by: args.superseded_by_work_item_id ?? null,
+                        operator: 'dsh-operator',
+                    }),
+                );
+            },
+        }),
+        defineTool({
+            name: 'laep_list_deliveries',
+            description:
+                'List GitLab delivery intents (ADR-003, outbox kind gitlab.create_mr): pending/processing/done/dead rows with MR links.',
+            parameters: {
+                status: { type: 'string' },
+                work_item_id: { type: 'string' },
+            },
+            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            async execute(args) {
+                const { service } = getRuntime();
+                return out(
+                    await service.gitlabDeliveryList({
+                        status: args.status,
+                        work_item_id: args.work_item_id,
+                    }),
+                );
+            },
+        }),
+        defineTool({
+            name: 'laep_retry_delivery',
+            description:
+                'Reset a dead or deferred GitLab delivery intent to pending so the outbox worker re-drives it (publish_mr tasks parked on it will then complete).',
+            parameters: { delivery_id: { type: 'string', required: true } },
+            output: { schema: { type: 'string' }, render: (v) => render(v) },
+            async execute(args) {
+                const { outbox, service } = getRuntime();
+                await outbox.retry(args.delivery_id, 'dsh-operator');
+                await outbox.drain({ limit: 1 });
+                await service.reconcileGitlabDeliveries();
+                return out(service.getGitlabDelivery(args.delivery_id));
+            },
+        }),
     ];
 }
