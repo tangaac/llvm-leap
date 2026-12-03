@@ -51,12 +51,12 @@ const WORKSPACE_RESOURCES = {
 // 每页只声明自身需要的资源，避免轮询拉取无关历史和外部集成数据。
 const PAGE_RESOURCES = {
     dash: ['cc', 'health', 'waitingQueue', 'deliveries', 'actionApprovals'],
-    issues: ['cc', 'workItems', 'sessions'],
-    runs: ['cc', 'runs', 'sessions', 'subagents', 'actionApprovals'],
-    review: ['cc', 'actionApprovals'],
+    issues: ['workItems', 'roles'],
+    runs: ['cc', 'workItems', 'runs'],
+    review: ['cc', 'workItems'],
     workflows: ['wfs', 'roles', 'promptFiles', 'laepTemplate', 'sessions', 'skills'],
-    schedules: ['schedules', 'wfs', 'dshSchedules', 'scheduleRuns', 'webhookRules', 'webhookLogs'],
-    sessions: ['sessions', 'subagents'],
+    schedules: ['schedules', 'wfs', 'dshSchedules', 'scheduleRuns'],
+    sessions: ['sessions', 'roles'],
     knowledge: ['knowledgeEntries'],
     analytics: ['analytics'],
     logs: ['cc', 'auditRows', 'eventRows', 'subagents', 'actionApprovals'],

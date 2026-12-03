@@ -6,32 +6,47 @@ import { useWorkspace } from './workspace-state.js';
 import { Pill, PrimButton } from './components.jsx';
 
 // 人工检查点的决策动作。结论备注按需展开，默认不占版面。
-function CheckpointActions({ task, layout = 'row', onDone }) {
-    const { act, busy } = useWorkspace();
+function CheckpointActions({ task, onDone, canPass = true }) {
+    const { act, busy, checkpointDrafts, setCheckpointDrafts } = useWorkspace();
     const { api } = useHost();
     const { bi } = useLanguage();
-    const [note, setNote] = useState('');
-    const [editing, setEditing] = useState(false);
+    const note = checkpointDrafts[task.id] ?? '';
+    const [editing, setEditing] = useState(Boolean(note));
+    const setNote = (value) =>
+        setCheckpointDrafts((previous) => {
+            const next = { ...previous };
+            if (value) next[task.id] = value;
+            else delete next[task.id];
+            return next;
+        });
     const locked = busy != null;
-    const isStack = layout === 'stack';
 
     const decide = async (decision, fallbackNote) => {
-        await act('task:' + task.id, () =>
-            api(`tasks/${task.id}/complete`, {
+        const result = await act('task:' + task.id, async () => {
+            await api(`tasks/${task.id}/complete`, {
                 body: { decision, note: note.trim() || fallbackNote },
-            }),
-        );
-        if (onDone) onDone();
+            });
+            setNote('');
+            return {
+                summary:
+                    decision === 'succeeded'
+                        ? bi('检查点已通过', 'Checkpoint passed')
+                        : bi('检查点已否决', 'Checkpoint rejected'),
+            };
+        });
+        if (result) {
+            if (onDone) await onDone();
+        }
     };
 
     return (
         <div
             style={{
                 display: 'flex',
-                flexDirection: isStack ? 'column' : 'row',
                 gap: 8,
-                alignItems: isStack ? 'stretch' : 'center',
-                flexWrap: isStack ? 'nowrap' : 'wrap',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                width: '100%',
             }}
         >
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -43,15 +58,17 @@ function CheckpointActions({ task, layout = 'row', onDone }) {
                         {bi('填写结论', 'Record decision')}
                     </PrimButton>
                 )}
-                <PrimButton
-                    variant="primary"
-                    busy={busy === 'task:' + task.id}
-                    disabled={locked}
-                    title={bi('完成人工检查点并继续流程', 'Complete checkpoint and continue')}
-                    onClick={() => decide('succeeded', '')}
-                >
-                    {bi('检查点通过', 'Checkpoint passed')}
-                </PrimButton>
+                {canPass && (
+                    <PrimButton
+                        variant="primary"
+                        busy={busy === 'task:' + task.id}
+                        disabled={locked}
+                        title={bi('完成人工检查点并继续流程', 'Complete checkpoint and continue')}
+                        onClick={() => decide('succeeded', '')}
+                    >
+                        {bi('通过检查点', 'Pass checkpoint')}
+                    </PrimButton>
+                )}
                 <PrimButton
                     variant="danger"
                     busy={busy === 'task:' + task.id}
@@ -73,9 +90,8 @@ function CheckpointActions({ task, layout = 'row', onDone }) {
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
                     style={{
-                        minWidth: isStack ? 0 : 200,
-                        width: isStack ? '100%' : undefined,
-                        flex: isStack ? undefined : '1 1 220px',
+                        minWidth: 0,
+                        flex: '1 1 220px',
                         boxSizing: 'border-box',
                         resize: 'vertical',
                         background: T.surfaceInset,
@@ -93,20 +109,31 @@ function CheckpointActions({ task, layout = 'row', onDone }) {
 }
 
 // 统一的 Workflow Run 生命周期操作栏（供运行列表与工单详情复用，确保状态门控与取消确认一致）。
-function RunActionBar({ run, onDone, emphasizePrimary = false }) {
-    const { act, busy, reloadRun } = useWorkspace();
+function RunActionBar({ run, onDone, emphasizePrimary = false, mode = 'all' }) {
+    const { act, busy, reloadRun, openRun, view } = useWorkspace();
     const { api } = useHost();
     const { bi, t } = useLanguage();
-    const canPause = ['queued', 'running', 'waiting_human'].includes(run.status);
-    const canResume = run.status === 'paused';
-    const canCancel = ['queued', 'running', 'waiting_human', 'paused'].includes(run.status);
-    const canRetry = ['failed', 'cancelled', 'succeeded', 'waiting_human'].includes(run.status);
+    const canPause =
+        mode !== 'primary' && ['queued', 'running', 'waiting_human'].includes(run.status);
+    const canResume = mode !== 'secondary' && run.status === 'paused';
+    const canCancel =
+        mode !== 'primary' && ['queued', 'running', 'waiting_human', 'paused'].includes(run.status);
+    const canRetry =
+        mode === 'primary'
+            ? run.status === 'failed'
+            : [
+                  'cancelled',
+                  'succeeded',
+                  'waiting_human',
+                  ...(mode === 'all' ? ['failed'] : []),
+              ].includes(run.status);
 
     const runCmd = (action, summary) =>
         act(`run:${action}:${run.id}`, async () => {
-            await api(`runs/${run.id}/${action}`, { body: {} });
-            await reloadRun(run.id);
-            if (onDone) await onDone();
+            const result = await api(`runs/${run.id}/${action}`, { body: {} });
+            if (action === 'retry' && view === 'runs' && result?.run?.id) openRun(result.run.id);
+            else if (onDone) await onDone();
+            else await reloadRun(run.id);
             return { summary };
         });
 
@@ -164,109 +191,6 @@ function RunActionBar({ run, onDone, emphasizePrimary = false }) {
     );
 }
 
-// 等待人工检查点的运行行：展示哪一单、卡在谁的哪一步、为什么卡住。
-function WaitingRow({ run, tasks }) {
-    const { itemTitle, openRun } = useWorkspace();
-    const { bi, t, relTime } = useLanguage();
-    const waiting = (tasks ?? []).filter((task) => task.status === 'waiting_human');
-    const done = (tasks ?? []).filter((task) =>
-        ['succeeded', 'skipped'].includes(task.status),
-    ).length;
-    return (
-        <div
-            style={{
-                borderTop: `1px solid ${T.hairline}`,
-                padding: '10px 0',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-            }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    gap: 10,
-                    alignItems: 'baseline',
-                    flexWrap: 'wrap',
-                }}
-            >
-                <button
-                    type="button"
-                    className="laep-focus"
-                    onClick={() => openRun(run.id)}
-                    title={bi('在运行页打开这次运行', 'Open this run')}
-                    style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        ...TYPO.body,
-                        fontWeight: 600,
-                        overflowWrap: 'anywhere',
-                    }}
-                >
-                    {itemTitle(run.work_item_id)}
-                </button>
-                <Pill s={run.status} />
-                <span style={{ flex: 1 }} />
-                <span style={{ ...TYPO.meta, color: T.fg3, fontVariantNumeric: 'tabular-nums' }}>
-                    {`${done}/${(tasks ?? []).length} ${t('stepProgress')}`}
-                </span>
-                <span style={{ ...TYPO.meta, color: T.fg3 }}>{relTime(run.created_at)}</span>
-            </div>
-            {waiting.map((task) => (
-                <div
-                    key={task.id}
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                        paddingLeft: 12,
-                        borderLeft: `2px solid ${T.warn}`,
-                    }}
-                >
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: 8,
-                            alignItems: 'baseline',
-                            flexWrap: 'wrap',
-                        }}
-                    >
-                        <span style={TYPO.body}>{task.title}</span>
-                        <span style={{ ...TYPO.meta, color: T.fg3 }}>{task.owner_role}</span>
-                        {task.attempt_count > 0 && (
-                            <span
-                                style={{
-                                    ...TYPO.meta,
-                                    color: T.fg3,
-                                    fontVariantNumeric: 'tabular-nums',
-                                }}
-                            >
-                                {`×${task.attempt_count}`}
-                            </span>
-                        )}
-                        <Pill s={task.status} />
-                    </div>
-                    <div style={{ ...TYPO.meta, color: T.fg2 }}>
-                        {task.output?.summary ?? (task.acceptance_criteria ?? []).join('；') ?? ''}
-                    </div>
-                    <CheckpointActions task={task} layout="stack" />
-                </div>
-            ))}
-            {!waiting.length && (
-                <div style={{ ...TYPO.meta, color: T.fg3 }}>
-                    {bi(
-                        '该运行已不在等待人工，队列可能尚未刷新。',
-                        'This run is no longer waiting; the queue may be stale.',
-                    )}
-                </div>
-            )}
-        </div>
-    );
-}
-
 // 高危动作审批队列（SecurityPolicy ActionApprovalQueue 与 Stuck 人工接管）。
 function ActionApprovalQueue({ approvals }) {
     const { act, busy } = useWorkspace();
@@ -313,7 +237,10 @@ function ActionApprovalQueue({ approvals }) {
                         </b>
                         <Pill s={item.risk ?? 'high'} />
                         <span style={{ ...TYPO.meta, color: T.fg3 }}>
-                            {[item.run_id && `run:${item.run_id}`, item.task_id && `task:${item.task_id}`]
+                            {[
+                                item.run_id && `run:${item.run_id}`,
+                                item.task_id && `task:${item.task_id}`,
+                            ]
                                 .filter(Boolean)
                                 .join(' · ')}
                         </span>
@@ -365,4 +292,4 @@ function ActionApprovalQueue({ approvals }) {
     );
 }
 
-export { CheckpointActions, RunActionBar, WaitingRow, ActionApprovalQueue };
+export { CheckpointActions, RunActionBar, ActionApprovalQueue };

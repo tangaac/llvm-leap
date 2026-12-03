@@ -1,281 +1,228 @@
-import React from 'react';
-import { T, TYPO, mono } from './styles.js';
+import React, { useState } from 'react';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
 import { useHost } from './host.jsx';
-import {
-    Section,
-    Kpi,
-    KpiStrip,
-    Pill,
-    PrimButton,
-    EmptyState,
-    Timeline,
-    Dot,
-} from './components.jsx';
-import { WorkItemRow } from './work-item-row.jsx';
-import { WaitingRow, ActionApprovalQueue } from './checkpoint.jsx';
+import { Pill, PrimButton } from './components.jsx';
+import { ActionApprovalQueue } from './checkpoint.jsx';
+import { stripMockPrefix } from './format.js';
 
 function Overview() {
-    const {
-        cc,
-        health,
-        waitingRuns,
-        setView,
-        waitingQueue,
-        actionApprovals,
-        narrow,
-        runTasks,
-        deliveries,
-    } = useWorkspace();
+    const { cc, waitingQueue, waitingRuns, actionApprovals, deliveries, setView, setCreating } =
+        useWorkspace();
     const { bi, t } = useLanguage();
-    const pendingActions = (actionApprovals ?? []).filter((a) => a.status === 'pending');
-    const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== 'waiting_human').slice(0, 8);
-    const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
-    const recentItems = (cc?.work_items ?? [])
-        .filter((item) => !waitingItemIds.has(item.id))
-        .slice(0, 8);
-    const counts = cc?.counts ?? {};
-    const events = (cc?.events ?? []).slice(0, 12);
-
-    const kpis = [
-        { label: t('workItems'), value: counts.work_items ?? 0, view: 'issues' },
-        { label: t('workflowRuns'), value: counts.runs ?? 0, view: 'runs' },
-        { label: t('running'), value: counts.running ?? 0, view: 'runs' },
-        {
-            label: t('pendingHuman'),
-            value: waitingRuns,
-            view: 'runs',
-            accent: waitingRuns > 0 ? T.warn : null,
-        },
-        { label: t('patchSets'), value: counts.patchsets ?? 0, view: 'review' },
+    const [queue, setQueue] = useState(null);
+    const pending = actionApprovals.filter((action) => action.status === 'pending');
+    const recentRuns = cc?.runs ?? [];
+    const latestByItem = new Map();
+    for (const run of recentRuns) {
+        if (!latestByItem.has(run.work_item_id)) latestByItem.set(run.work_item_id, run);
+    }
+    const blocked = [...latestByItem.values()].filter((run) =>
+        ['failed', 'paused'].includes(run.status),
+    );
+    const moving = recentRuns.filter((run) => ['running', 'queued'].includes(run.status));
+    const failedDeliveries = deliveries.filter((delivery) => delivery.status === 'dead');
+    const groups = [
+        ['review', bi('待审批', 'Needs decision'), waitingRuns + pending.length],
+        ['blocked', bi('待排查', 'Needs attention'), blocked.length + failedDeliveries.length],
+        ['moving', bi('进行中', 'In progress'), moving.length],
     ];
+    const active = queue ?? groups.find(([, , count]) => count > 0)?.[0] ?? 'review';
+    const groupLabel = groups.find(([id]) => id === active)?.[1];
+    const displayedRuns =
+        active === 'review' ? waitingQueue : active === 'blocked' ? blocked : moving;
+    const activeGroupHasItems =
+        displayedRuns.length > 0 ||
+        (active === 'review' && pending.length > 0) ||
+        (active === 'blocked' && failedDeliveries.length > 0);
+    const counts = cc?.counts;
+    const recentDeliveries = deliveries
+        .filter((delivery) => delivery.status !== 'dead')
+        .slice(0, 8);
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    gap: 6,
-                    flexWrap: 'wrap',
-                    ...TYPO.meta,
-                    color: T.fg3,
-                }}
-                title={t('apiLiveness')}
-            >
-                <Dot color={health?.ok ? T.ok : T.err} size={7} pulse={!health?.ok} />
-                <span style={{ color: health?.ok ? T.fg2 : T.err }}>
-                    {health?.ok
-                        ? bi('LAEP API 正常响应', 'LAEP API responding')
-                        : bi('LAEP API 暂不可用', 'LAEP API unavailable')}
-                </span>
-                {health?.node && <span>{`· Node ${health.node}`}</span>}
-                <span style={{ color: T.fg3 }}>{t('apiLiveness')}</span>
-            </div>
-
-            <KpiStrip columns={narrow ? 3 : 5}>
-                {kpis.map((kpi) => (
-                    <Kpi
-                        key={kpi.label}
-                        label={kpi.label}
-                        value={Number(kpi.value ?? 0).toLocaleString()}
-                        accent={kpi.accent}
-                        onClick={() => setView(kpi.view)}
-                    />
-                ))}
-            </KpiStrip>
-
-            <Section
-                title={bi('待处理的人工检查点', 'Human review queue')}
-                count={waitingRuns}
-                extra={
-                    waitingRuns > 0 ? (
-                        <PrimButton variant="text" onClick={() => setView('runs')}>
-                            {t('runs')}
-                        </PrimButton>
-                    ) : null
-                }
-            >
-                {waitingQueue.length ? (
-                    waitingQueue.map((run) => (
-                        <WaitingRow
-                            key={run.id}
-                            run={run}
-                            tasks={runTasks[run.id]?.tasks ?? run.tasks ?? []}
-                        />
-                    ))
-                ) : (
-                    <EmptyState>
-                        {bi(
-                            '当前没有待处理检查点。工作流运行到需要维护者判断时会显示在这里。',
-                            'No checkpoints need review. Runs that need a maintainer decision will appear here.',
-                        )}
-                    </EmptyState>
-                )}
-            </Section>
-
-            <Section
-                title={bi('高危动作审批与卡死接管 (SecurityPolicy)', 'High-Risk Action Approvals & Stuck Takeover')}
-                count={pendingActions.length}
-            >
-                <ActionApprovalQueue approvals={actionApprovals} />
-            </Section>
-
-            <div
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: narrow ? '1fr' : 'minmax(0, 1.15fr) minmax(0, 1fr)',
-                    gap: 20,
-                }}
-            >
-                <Section title={bi('最近运行', 'Recent runs')} count={recentRuns.length}>
-                    {recentRuns.length ? (
-                        recentRuns.map((run) => <RecentRunRow key={run.id} run={run} />)
-                    ) : (
-                        <EmptyState>{bi('暂无工作流运行。', 'No workflow runs yet.')}</EmptyState>
-                    )}
-                </Section>
-                <Section
-                    title={bi('最近更新的工单', 'Recently updated work items')}
-                    count={recentItems.length}
+        <div className="laep-inbox-grid">
+            <section className="laep-sheet">
+                <div className="laep-sheet-header">
+                    <h2>{bi('处理队列', 'Work queue')}</h2>
+                    <PrimButton variant="text" onClick={() => setView('runs')}>
+                        {bi('全部运行', 'All runs')}
+                    </PrimButton>
+                </div>
+                <div
+                    className="laep-segments"
+                    role="group"
+                    aria-label={bi('按事项状态筛选', 'Filter queue')}
                 >
-                    {recentItems.length ? (
-                        recentItems.map((item) => <WorkItemRow key={item.id} item={item} compact />)
-                    ) : (
-                        <EmptyState>{bi('还没有工单。', 'No work items yet.')}</EmptyState>
-                    )}
-                </Section>
-            </div>
-
-            <Section title={t('gitlabDelivery')} count={deliveries.length}>
-                {deliveries.length ? (
-                    deliveries
-                        .slice(0, 8)
-                        .map((delivery) => <DeliveryRow key={delivery.id} delivery={delivery} />)
-                ) : (
-                    <EmptyState>{t('noDeliveries')}</EmptyState>
+                    {groups.map(([id, label, count]) => (
+                        <button
+                            key={id}
+                            type="button"
+                            className="laep-queue-tab"
+                            aria-pressed={active === id}
+                            onClick={() => setQueue(id)}
+                        >
+                            {label}
+                            <strong>{count}</strong>
+                        </button>
+                    ))}
+                </div>
+                {displayedRuns.slice(0, 8).map((run) => (
+                    <RunRecord key={run.id} run={run} />
+                ))}
+                {active === 'review' && pending.length > 0 && (
+                    <ActionApprovalQueue approvals={pending} />
                 )}
-            </Section>
+                {active === 'blocked' &&
+                    failedDeliveries.map((delivery) => (
+                        <DeliveryRecord key={delivery.id} delivery={delivery} />
+                    ))}
+                {!activeGroupHasItems && (
+                    <div className="laep-inbox-empty">
+                        <strong>
+                            {counts
+                                ? bi(`暂无${groupLabel}事项`, `No items in “${groupLabel}”`)
+                                : bi('队列暂不可用', 'Queue unavailable')}
+                        </strong>
+                        {counts?.work_items === 0 ? (
+                            <PrimButton variant="text" onClick={() => setCreating(true)}>
+                                {bi('创建第一个工单', 'Create your first work item')}
+                            </PrimButton>
+                        ) : counts ? (
+                            <span>
+                                {bi(
+                                    '可在其他分组查看工单进展。',
+                                    'Select another group to see active work.',
+                                )}
+                            </span>
+                        ) : null}
+                    </div>
+                )}
+                {((active === 'review' && waitingRuns > waitingQueue.length) ||
+                    displayedRuns.length > 8) && (
+                    <PrimButton variant="text" onClick={() => setView('runs')}>
+                        {bi('查看更多运行', 'See more runs')}
+                    </PrimButton>
+                )}
+            </section>
 
-            <Section title={t('recentActivity')} count={events.length}>
-                <Timeline
-                    events={events}
-                    tasks={(cc?.runs ?? []).flatMap((run) => run.tasks ?? [])}
-                    empty={t('noActivity')}
-                />
-            </Section>
+            <aside className="laep-inbox-side">
+                <section className="laep-sheet">
+                    <div className="laep-sheet-header">
+                        <h2>{bi('交付概况', 'Delivery snapshot')}</h2>
+                    </div>
+                    {[
+                        ['issues', t('workItems'), counts?.work_items],
+                        ['runs', bi('正在执行', 'Running now'), counts?.running],
+                        ['review', t('patchSets'), counts?.patchsets],
+                    ].map(([view, label, count]) => (
+                        <button
+                            key={view}
+                            className="laep-record laep-metric-row"
+                            type="button"
+                            onClick={() => setView(view)}
+                        >
+                            <span className="laep-record-copy laep-muted">{label}</span>
+                            <strong>{count == null ? '—' : count.toLocaleString()}</strong>
+                            <span className="laep-record-trailing" aria-hidden="true">
+                                ›
+                            </span>
+                        </button>
+                    ))}
+                    {recentDeliveries.length > 0 && (
+                        <details className="laep-disclosure">
+                            <summary>{bi('最近 GitLab 投递', 'Recent GitLab deliveries')}</summary>
+                            {recentDeliveries.map((delivery) => (
+                                <DeliveryRecord key={delivery.id} delivery={delivery} />
+                            ))}
+                        </details>
+                    )}
+                    <div className="laep-side-footer">
+                        <PrimButton variant="text" onClick={() => setView('logs')}>
+                            {bi('查看投递队列', 'View delivery queue')}
+                        </PrimButton>
+                    </div>
+                </section>
+            </aside>
         </div>
     );
 }
 
-function RecentRunRow({ run }) {
+function RunRecord({ run }) {
     const { itemTitle, openRun } = useWorkspace();
     const { bi, relTime } = useLanguage();
+    const currentTask = (run.tasks ?? []).find((task) => task.status === run.status);
+    const paused = run.status === 'paused';
+    const tone =
+        run.status === 'failed'
+            ? 'failed'
+            : ['queued', 'running'].includes(run.status)
+              ? 'active'
+              : 'attention';
+    const action = {
+        waiting_human:
+            currentTask?.task_type === 'human_checkpoint'
+                ? bi('处理检查点', 'Review checkpoint')
+                : bi('处理人工待办', 'Handle request'),
+        failed: bi('排查失败', 'Inspect failure'),
+        paused: bi('查看暂停原因', 'Inspect pause'),
+        queued: bi('查看排队进度', 'View queued run'),
+        running: bi('查看执行进度', 'View progress'),
+    }[run.status];
+
     return (
-        <div
-            style={{
-                borderTop: `1px solid ${T.hairline}`,
-                padding: '7px 0',
-                display: 'flex',
-                gap: 10,
-                alignItems: 'baseline',
-                flexWrap: 'wrap',
-            }}
-        >
-            <button
-                type="button"
-                className="laep-focus"
-                onClick={() => openRun(run.id)}
-                title={bi('在运行页打开这次运行', 'Open this run')}
-                style={{
-                    background: 'transparent',
-                    border: 'none',
-                    padding: 0,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    ...TYPO.body,
-                    flex: '1 1 180px',
-                    overflowWrap: 'anywhere',
-                }}
-            >
-                {itemTitle(run.work_item_id)}
-            </button>
-            <Pill s={run.status} />
-            <span style={{ ...mono, color: T.fg3, fontSize: 11 }}>
-                {`${run.workflow_id}@${run.workflow_version}`}
+        <button type="button" className="laep-record" onClick={() => openRun(run.id)}>
+            <span className="laep-record-icon" data-tone={tone} aria-hidden="true">
+                {tone === 'active' ? '›' : paused ? 'Ⅱ' : '!'}
             </span>
-            <span style={{ ...TYPO.meta, color: T.fg3, whiteSpace: 'nowrap' }}>
-                {relTime(run.created_at)}
+            <span className="laep-record-copy">
+                <span className="laep-record-title">
+                    {stripMockPrefix(itemTitle(run.work_item_id))}
+                </span>
+                <span className="laep-record-meta">
+                    {currentTask?.task_type === 'human_checkpoint'
+                        ? bi('需要维护者检查', 'Maintainer decision needed')
+                        : (currentTask?.title ?? `${run.workflow_id}@${run.workflow_version}`)}
+                    {' · '}
+                    {relTime(run.updated_at ?? run.created_at)}
+                </span>
             </span>
-        </div>
+            <span className="laep-record-action">
+                {action}
+                <span aria-hidden="true"> ›</span>
+            </span>
+        </button>
     );
 }
 
-function DeliveryRow({ delivery }) {
-    const { act } = useWorkspace();
+function DeliveryRecord({ delivery }) {
+    const { act, busy } = useWorkspace();
     const { api } = useHost();
-    const { t, relTime } = useLanguage();
+    const { bi, t } = useLanguage();
     const mr = delivery.mr ?? {};
-    const mrUrl = mr.url ?? mr.web_url ?? null;
+    const mrUrl = mr.url ?? mr.web_url;
     return (
-        <div
-            style={{
-                borderTop: `1px solid ${T.hairline}`,
-                padding: '8px 0',
-                display: 'flex',
-                gap: 10,
-                alignItems: 'baseline',
-                flexWrap: 'wrap',
-            }}
-        >
+        <div className="laep-record laep-delivery-row">
+            <div className="laep-record-copy">
+                <span className="laep-record-title">
+                    {stripMockPrefix(
+                        delivery.title ?? delivery.branch ?? bi('GitLab 投递', 'GitLab delivery'),
+                    )}
+                </span>
+                {delivery.last_error && (
+                    <span className="laep-record-meta">{delivery.last_error}</span>
+                )}
+                {mrUrl && (
+                    <a href={mrUrl} target="_blank" rel="noreferrer">
+                        {t('mergeRequest')} !{mr.iid ?? ''}
+                    </a>
+                )}
+            </div>
             <Pill s={delivery.status} />
-            <span style={{ ...TYPO.body, flex: '1 1 160px', overflowWrap: 'anywhere' }}>
-                {delivery.title ?? delivery.kind ?? ''}
-            </span>
-            {mrUrl ? (
-                <a
-                    href={mrUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ ...TYPO.meta, color: T.link, whiteSpace: 'nowrap' }}
-                >
-                    {`${t('mergeRequest')} !${mr.iid ?? ''}`}
-                </a>
-            ) : (
-                <span style={{ ...TYPO.meta, color: T.fg3 }}>{`${t('mergeRequest')} —`}</span>
-            )}
-            {delivery.branch && (
-                <span style={{ ...mono, color: T.fg3, fontSize: 11 }}>{delivery.branch}</span>
-            )}
-            <span style={{ flex: 1 }} />
-            {delivery.attempts > 0 && (
-                <span style={{ ...TYPO.meta, color: T.fg3, fontVariantNumeric: 'tabular-nums' }}>
-                    {`${delivery.attempts} ${t('retryCount')}`}
-                </span>
-            )}
-            {delivery.last_error && (
-                <span
-                    title={delivery.last_error}
-                    style={{
-                        ...TYPO.meta,
-                        color: T.err,
-                        maxWidth: 260,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
-                    {delivery.last_error}
-                </span>
-            )}
-            <span style={{ ...TYPO.meta, color: T.fg3, whiteSpace: 'nowrap' }}>
-                {relTime(delivery.updated_at ?? delivery.created_at)}
-            </span>
             {delivery.status === 'dead' && (
                 <PrimButton
                     variant="text"
+                    disabled={busy != null}
                     onClick={() =>
                         act('delivery:' + delivery.id, () =>
                             api(`deliveries/${delivery.id}/retry`, { body: {} }),

@@ -111,7 +111,10 @@ function Workflows() {
                                         </span>
                                         {w.pack_id && <TagChip tag={`pack:${w.pack_id}`} compact />}
                                         {w.verifier_profile && (
-                                            <TagChip tag={`verifier:${w.verifier_profile}`} compact />
+                                            <TagChip
+                                                tag={`verifier:${w.verifier_profile}`}
+                                                compact
+                                            />
                                         )}
                                         <span style={{ flex: 1 }} />
                                         {!w.published_contract && (
@@ -134,110 +137,120 @@ function Workflows() {
                                     <div style={{ fontSize: 11, color: T.fg2, marginTop: 4 }}>
                                         {w.description}
                                     </div>
-                                    <WorkflowGraph workflow={w} />
-                                    <div
-                                        style={{
-                                            display: 'grid',
-                                            gridTemplateColumns:
-                                                'repeat(auto-fit,minmax(220px,1fr))',
-                                            gap: 7,
-                                            marginTop: 8,
-                                        }}
-                                    >
-                                        {(w.tasks ?? []).map((task) => (
-                                            <details
-                                                key={task.id}
-                                                style={{
-                                                    border: `1px solid ${T.hairline}`,
-                                                    borderRadius: R.inner,
-                                                    padding: '8px 10px',
-                                                }}
-                                            >
-                                                <summary
+                                    <details className="laep-disclosure">
+                                        <summary>
+                                            {bi('步骤与配置', 'Steps & configuration')} (
+                                            {w.tasks?.length ?? 0})
+                                        </summary>
+                                        <WorkflowGraph workflow={w} />
+                                        <div
+                                            style={{
+                                                display: 'grid',
+                                                gridTemplateColumns:
+                                                    'repeat(auto-fit,minmax(min(100%, 220px),1fr))',
+                                                gap: 7,
+                                                marginTop: 8,
+                                            }}
+                                        >
+                                            {(w.tasks ?? []).map((task) => (
+                                                <details
+                                                    key={task.id}
                                                     style={{
-                                                        cursor: 'pointer',
-                                                        fontSize: FS.meta,
-                                                        fontWeight: 600,
+                                                        border: `1px solid ${T.hairline}`,
+                                                        borderRadius: R.inner,
+                                                        padding: '8px 10px',
                                                     }}
                                                 >
-                                                    {task.title || task.id}
-                                                </summary>
-                                                <div
-                                                    style={{
-                                                        fontSize: FS.hint,
-                                                        color: T.fg3,
-                                                        marginTop: 6,
-                                                    }}
-                                                >
-                                                    {[
-                                                        task.role,
-                                                        task.executor && `exec:${task.executor}`,
-                                                        task.model_route && `model:${task.model_route}`,
-                                                        task.verifier_profile &&
-                                                            `verify:${task.verifier_profile}`,
-                                                        task.tool_policy,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(' · ') || task.type}
-                                                </div>
-                                                {Array.isArray(task.subagents) &&
-                                                    task.subagents.length > 0 && (
-                                                        <div
-                                                            style={{
-                                                                display: 'flex',
-                                                                gap: 4,
-                                                                flexWrap: 'wrap',
-                                                                marginTop: 5,
-                                                            }}
-                                                        >
-                                                            {task.subagents.map((sub, i) => (
-                                                                <TagChip
-                                                                    key={i}
-                                                                    tag={`subagent:${sub.role ?? sub.id ?? i}`}
-                                                                    compact
-                                                                />
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                {(task.acceptance ?? []).length ? (
-                                                    <ul
+                                                    <summary
                                                         style={{
-                                                            fontSize: FS.hint,
-                                                            color: T.fg2,
-                                                            paddingLeft: 18,
-                                                            margin: '6px 0',
+                                                            cursor: 'pointer',
+                                                            fontSize: FS.meta,
+                                                            fontWeight: 600,
                                                         }}
                                                     >
-                                                        {task.acceptance.map((criterion, index) => (
-                                                            <li key={index}>{criterion}</li>
-                                                        ))}
-                                                    </ul>
-                                                ) : (
+                                                        {task.title || task.id}
+                                                    </summary>
                                                     <div
                                                         style={{
                                                             fontSize: FS.hint,
                                                             color: T.fg3,
-                                                            marginTop: 5,
+                                                            marginTop: 6,
                                                         }}
                                                     >
-                                                        {bi(
-                                                            '未声明验收标准',
-                                                            'No acceptance criteria declared',
-                                                        )}
+                                                        {[
+                                                            task.role,
+                                                            task.executor &&
+                                                                `exec:${task.executor}`,
+                                                            task.model_route &&
+                                                                `model:${task.model_route}`,
+                                                            task.verifier_profile &&
+                                                                `verify:${task.verifier_profile}`,
+                                                            task.tool_policy,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(' · ') || task.type}
                                                     </div>
+                                                    {Array.isArray(task.subagents) &&
+                                                        task.subagents.length > 0 && (
+                                                            <div
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    gap: 4,
+                                                                    flexWrap: 'wrap',
+                                                                    marginTop: 5,
+                                                                }}
+                                                            >
+                                                                {task.subagents.map((sub, i) => (
+                                                                    <TagChip
+                                                                        key={i}
+                                                                        tag={`subagent:${sub.role ?? sub.id ?? i}`}
+                                                                        compact
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    {(task.acceptance ?? []).length ? (
+                                                        <ul
+                                                            style={{
+                                                                fontSize: FS.hint,
+                                                                color: T.fg2,
+                                                                paddingLeft: 18,
+                                                                margin: '6px 0',
+                                                            }}
+                                                        >
+                                                            {task.acceptance.map(
+                                                                (criterion, index) => (
+                                                                    <li key={index}>{criterion}</li>
+                                                                ),
+                                                            )}
+                                                        </ul>
+                                                    ) : (
+                                                        <div
+                                                            style={{
+                                                                fontSize: FS.hint,
+                                                                color: T.fg3,
+                                                                marginTop: 5,
+                                                            }}
+                                                        >
+                                                            {bi(
+                                                                '未声明验收标准',
+                                                                'No acceptance criteria declared',
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </details>
+                                            ))}
+                                        </div>
+                                        {w.published_contract && (
+                                            <Evidence
+                                                label={bi(
+                                                    'Git 发布的执行契约',
+                                                    'Git-published execution contract',
                                                 )}
-                                            </details>
-                                        ))}
-                                    </div>
-                                    {w.published_contract && (
-                                        <Evidence
-                                            label={bi(
-                                                'Git 发布的执行契约',
-                                                'Git-published execution contract',
-                                            )}
-                                            value={w.published_contract}
-                                        />
-                                    )}
+                                                value={w.published_contract}
+                                            />
+                                        )}
+                                    </details>
                                 </div>
                             ))
                         ) : (

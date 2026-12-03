@@ -75,7 +75,7 @@ const diffStyles = `
     }
     .laep-diff aside a {
         display: block; color: var(--dsw-alias-link, #9abce6);
-        padding: 5px 4px; font: 11px ui-monospace; text-decoration: none; overflow-wrap: anywhere;
+        padding: 5px 4px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; overflow-wrap: anywhere;
     }
     .laep-diff aside a:hover { text-decoration: underline; }
     .laep-diff section { padding: 12px 16px; min-width: 0; }
@@ -86,13 +86,13 @@ const diffStyles = `
         scroll-margin-top: 44px;
     }
     .laep-diff h3 {
-        font: 12px ui-monospace; margin: 0; padding: 8px 12px;
+        font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; padding: 8px 12px;
         background: var(--dsw-alias-bg-module-platform, #162231);
         border-bottom: 1px solid var(--dsw-alias-border-l2, #263649);
         display: flex; gap: 10px; align-items: baseline;
     }
     .laep-diff h3 .stat { color: var(--dsw-alias-label-tertiary, #91a3b8); font-weight: 400; }
-    .laep-diff .code { overflow: auto; font: 12px/1.6 ui-monospace; }
+    .laep-diff .code { overflow: auto; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .laep-diff .row {
         display: grid;
         grid-template-columns: 46px 46px 16px minmax(0, 1fr);

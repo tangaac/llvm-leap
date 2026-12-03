@@ -38,295 +38,13 @@ window.__ModuleLoader__.load({
           inject: () => inject
         });
         module.exports = __toCommonJS(entry_exports);
-        var import_react28 = __toESM(require("react"), 1);
+        var import_react29 = __toESM(require("react"), 1);
 
         // client-src/app.jsx
-        var import_react27 = __toESM(require("react"), 1);
-
-        // client-src/workspace-state.js
-        var import_react4 = __toESM(require("react"), 1);
-
-        // client-src/hooks.js
-        var import_react2 = require("react");
-
-        // client-src/host.jsx
-        var import_react = __toESM(require("react"), 1);
-
-        // client-src/modules/host-api.js
-        function createLaepHostApi({ documentRef = document, fetchImpl = fetch } = {}) {
-          function directoryBase() {
-            const url = new URL(documentRef.baseURI || "http://dsh.internal/", "http://dsh.internal/");
-            url.search = "";
-            url.hash = "";
-            if (!url.pathname.endsWith("/")) url.pathname += "/";
-            return url;
-          }
-          async function api(path, opts = {}) {
-            const res = await fetchImpl(new URL("laep/api/" + path, directoryBase()), {
-              method: opts.method || (opts.body ? "POST" : "GET"),
-              signal: opts.signal,
-              headers: { "content-type": "application/json", ...opts.headers || {} },
-              body: opts.body ? JSON.stringify(opts.body) : void 0
-            });
-            let payload;
-            try {
-              payload = await res.json();
-            } catch {
-              payload = { error: `HTTP ${res.status}` };
-            }
-            if (!res.ok) throw new Error(payload.error || `HTTP ${res.status}`);
-            return payload;
-          }
-          return { directoryBase, api };
-        }
-
-        // client-src/host.jsx
-        var HostContext = (0, import_react.createContext)(null);
-        function loadPrimitives() {
-          try {
-            return require("@deepseek-ai/dsh-client-ui-primitives");
-          } catch {
-            return null;
-          }
-        }
-        function loadPortal() {
-          try {
-            return require("react-dom").createPortal ?? null;
-          } catch {
-            return null;
-          }
-        }
-        function HostProvider({ ctx, children }) {
-          const host = (0, import_react.useMemo)(
-            () => ({
-              ...createLaepHostApi(),
-              primitives: loadPrimitives(),
-              createPortal: loadPortal(),
-              betterSidebarService() {
-                try {
-                  return ctx?.get?.("betterSidebar") ?? null;
-                } catch {
-                  return null;
-                }
-              }
-            }),
-            [ctx]
-          );
-          return /* @__PURE__ */ import_react.default.createElement(HostContext.Provider, { value: host }, children);
-        }
-        function useHost() {
-          return (0, import_react.useContext)(HostContext);
-        }
-
-        // client-src/hooks.js
-        function useNarrow(panelRef) {
-          const [narrow, setNarrow] = (0, import_react2.useState)(true);
-          (0, import_react2.useEffect)(() => {
-            const panel = panelRef.current;
-            if (!panel) return void 0;
-            const measure = () => setNarrow(panel.clientWidth < 760);
-            measure();
-            const observer = new ResizeObserver(measure);
-            observer.observe(panel);
-            return () => observer.disconnect();
-          }, [panelRef]);
-          return narrow;
-        }
-        var sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
-        var WORKSPACE_RESOURCES = {
-          cc: "command-center",
-          workItems: "work-items?limit=500",
-          health: "health",
-          packs: "packs",
-          executors: "executors",
-          verifiers: "verifiers",
-          skills: "skills",
-          subagents: "subagents",
-          actionApprovals: "action-approvals",
-          webhookRules: "webhooks/rules",
-          webhookLogs: "webhooks/logs",
-          wfs: "workflows",
-          roles: "roles",
-          promptFiles: "prompts",
-          laepTemplate: "prompts/laep",
-          schedules: "schedules",
-          gitlabConfig: "integrations/gitlab",
-          sessions: "sessions",
-          dshSchedules: "integrations/dsh-schedules",
-          analytics: "analytics",
-          runs: "runs?limit=200",
-          auditRows: "audit?limit=100",
-          eventRows: "events?limit=100",
-          scheduleRuns: "schedule-runs",
-          knowledgeEntries: "knowledge?status=all",
-          automation: "automation",
-          waitingQueue: "runs?status=waiting_human&limit=5",
-          deliveries: "deliveries"
-        };
-        var PAGE_RESOURCES = {
-          dash: ["cc", "health", "waitingQueue", "deliveries", "actionApprovals"],
-          issues: ["cc", "workItems", "sessions"],
-          runs: ["cc", "runs", "sessions", "subagents", "actionApprovals"],
-          review: ["cc", "actionApprovals"],
-          workflows: ["wfs", "roles", "promptFiles", "laepTemplate", "sessions", "skills"],
-          schedules: ["schedules", "wfs", "dshSchedules", "scheduleRuns", "webhookRules", "webhookLogs"],
-          sessions: ["sessions", "subagents"],
-          knowledge: ["knowledgeEntries"],
-          analytics: ["analytics"],
-          logs: ["cc", "auditRows", "eventRows", "subagents", "actionApprovals"],
-          settings: ["cc", "gitlabConfig", "automation", "webhookRules", "webhookLogs"]
-        };
-        function useWorkspaceData(view) {
-          const { api, directoryBase } = useHost();
-          const [data, setData] = (0, import_react2.useState)({});
-          const [failures, setFailures] = (0, import_react2.useState)([]);
-          const [refreshing, setRefreshing] = (0, import_react2.useState)(true);
-          const request = (0, import_react2.useRef)(null);
-          const viewRef = (0, import_react2.useRef)(view);
-          viewRef.current = view;
-          const refresh = (0, import_react2.useCallback)(
-            ({ afterWrite = false } = {}) => {
-              if (request.current && !afterWrite) return request.current.promise;
-              request.current?.abort();
-              const controller = new AbortController();
-              request.current = controller;
-              setRefreshing(true);
-              controller.promise = (async () => {
-                const activeView = viewRef.current;
-                const keys = /* @__PURE__ */ new Set([
-                  ...PAGE_RESOURCES[activeView] ?? PAGE_RESOURCES.dash,
-                  "wfs",
-                  "packs",
-                  "executors",
-                  "verifiers"
-                ]);
-                const resources = [...keys].map((key) => [key, WORKSPACE_RESOURCES[key]]);
-                const results = await Promise.allSettled(
-                  resources.map(([, path]) => api(path, { signal: controller.signal }))
-                );
-                if (controller.signal.aborted) return;
-                const updated = {};
-                const errors = [];
-                results.forEach((result, index) => {
-                  const [key, path] = resources[index];
-                  if (result.status === "fulfilled") updated[key] = result.value;
-                  else {
-                    errors.push(path + " — " + String(result.reason?.message ?? result.reason));
-                  }
-                });
-                setData((previous) => ({ ...previous, ...updated }));
-                setFailures(errors);
-                if (request.current === controller) {
-                  setRefreshing(false);
-                  request.current = null;
-                }
-              })();
-              return controller.promise;
-            },
-            [api]
-          );
-          (0, import_react2.useEffect)(() => {
-            const onEvent = () => refresh();
-            const timer = setInterval(onEvent, 2e4);
-            let stream;
-            try {
-              stream = new EventSource(new URL("laep/api/events/stream", directoryBase()));
-              stream.addEventListener("domain", onEvent);
-            } catch {
-            }
-            return () => {
-              clearInterval(timer);
-              stream?.close();
-              request.current?.abort();
-              request.current = null;
-            };
-          }, [directoryBase, refresh]);
-          (0, import_react2.useEffect)(() => {
-            refresh({ afterWrite: true });
-          }, [view, refresh]);
-          const setAutomation = (0, import_react2.useCallback)(
-            (automation) => setData((previous) => ({ ...previous, automation })),
-            []
-          );
-          return { data, failures, refresh, refreshing, setAutomation };
-        }
-        function useAbortableCache(pathFor, onError) {
-          const { api } = useHost();
-          const [items, setItems] = (0, import_react2.useState)({});
-          const itemsRef = (0, import_react2.useRef)(items);
-          itemsRef.current = items;
-          const inflight = (0, import_react2.useRef)(/* @__PURE__ */ new Map());
-          const abort = (0, import_react2.useCallback)((id) => {
-            inflight.current.get(id)?.abort();
-            inflight.current.delete(id);
-          }, []);
-          const abortAll = (0, import_react2.useCallback)(() => {
-            for (const controller of inflight.current.values()) controller.abort();
-            inflight.current.clear();
-          }, []);
-          (0, import_react2.useEffect)(() => abortAll, [abortAll]);
-          const load = (0, import_react2.useCallback)(
-            async (id, { force = false, silent = false } = {}) => {
-              if (!id) return null;
-              if (!force && (itemsRef.current[id] || inflight.current.has(id))) {
-                return itemsRef.current[id] ?? null;
-              }
-              if (force) abort(id);
-              const controller = new AbortController();
-              inflight.current.set(id, controller);
-              try {
-                const detail = await api(pathFor(id), { signal: controller.signal });
-                if (controller.signal.aborted) return null;
-                setItems((prev) => ({ ...prev, [id]: detail }));
-                return detail;
-              } catch (error) {
-                if (!controller.signal.aborted && !silent && onError) onError(error);
-                return null;
-              } finally {
-                if (inflight.current.get(id) === controller) inflight.current.delete(id);
-              }
-            },
-            [api, pathFor, abort, onError]
-          );
-          return { items, load, abort, abortAll };
-        }
-        function useAbortableValue(onError) {
-          const { api } = useHost();
-          const [value, setValue] = (0, import_react2.useState)(null);
-          const active = (0, import_react2.useRef)(null);
-          const abort = (0, import_react2.useCallback)(() => {
-            active.current?.abort();
-            active.current = null;
-          }, []);
-          (0, import_react2.useEffect)(() => abort, [abort]);
-          const load = (0, import_react2.useCallback)(
-            async (path, { reset = false, errorPrefix } = {}) => {
-              abort();
-              const controller = new AbortController();
-              active.current = controller;
-              if (reset) setValue(null);
-              try {
-                const result = await api(path, { signal: controller.signal });
-                if (controller.signal.aborted) return null;
-                setValue(result);
-                return result;
-              } catch (error) {
-                if (!controller.signal.aborted && onError) {
-                  const msg = String(error.message ?? error);
-                  onError(errorPrefix ? errorPrefix + msg : msg);
-                }
-                return null;
-              } finally {
-                if (active.current === controller) active.current = null;
-              }
-            },
-            [api, abort, onError]
-          );
-          return { value, setValue, load, abort };
-        }
+        var import_react28 = __toESM(require("react"), 1);
 
         // client-src/language.jsx
-        var import_react3 = __toESM(require("react"), 1);
+        var import_react = __toESM(require("react"), 1);
 
         // client-src/styles.js
         var T = {
@@ -887,23 +605,23 @@ window.__ModuleLoader__.load({
               return payload.summary ?? payload.reason ?? payload.title ?? payload.status ?? payload.action ?? "";
           }
         }
-        var LanguageContext = (0, import_react3.createContext)(null);
+        var LanguageContext = (0, import_react.createContext)(null);
         function LanguageProvider({ children }) {
-          const [lang, setLang] = (0, import_react3.useState)(() => {
+          const [lang, setLang] = (0, import_react.useState)(() => {
             try {
               return localStorage.getItem("laep-lang") === "en" ? "en" : "zh";
             } catch {
               return "zh";
             }
           });
-          const setLanguage = (0, import_react3.useCallback)((next) => {
+          const setLanguage = (0, import_react.useCallback)((next) => {
             setLang(next);
             try {
               localStorage.setItem("laep-lang", next);
             } catch {
             }
           }, []);
-          const locale = (0, import_react3.useMemo)(() => {
+          const locale = (0, import_react.useMemo)(() => {
             const bi = (zh, en) => lang === "en" ? en : zh;
             const t = (key, vars) => {
               let out = pick(I18N[key], lang, key);
@@ -940,10 +658,292 @@ window.__ModuleLoader__.load({
               duration: (ms) => formatElapsed(ms) ?? bi("未采集", "Unavailable")
             };
           }, [lang, setLanguage]);
-          return /* @__PURE__ */ import_react3.default.createElement(LanguageContext.Provider, { value: locale }, children);
+          return /* @__PURE__ */ import_react.default.createElement(LanguageContext.Provider, { value: locale }, children);
         }
         function useLanguage() {
-          return (0, import_react3.useContext)(LanguageContext);
+          return (0, import_react.useContext)(LanguageContext);
+        }
+
+        // client-src/workspace-state.js
+        var import_react4 = __toESM(require("react"), 1);
+
+        // client-src/hooks.js
+        var import_react3 = require("react");
+
+        // client-src/host.jsx
+        var import_react2 = __toESM(require("react"), 1);
+
+        // client-src/modules/host-api.js
+        function createLaepHostApi({ documentRef = document, fetchImpl = fetch } = {}) {
+          function directoryBase() {
+            const url = new URL(documentRef.baseURI || "http://dsh.internal/", "http://dsh.internal/");
+            url.search = "";
+            url.hash = "";
+            if (!url.pathname.endsWith("/")) url.pathname += "/";
+            return url;
+          }
+          async function api(path, opts = {}) {
+            const res = await fetchImpl(new URL("laep/api/" + path, directoryBase()), {
+              method: opts.method || (opts.body ? "POST" : "GET"),
+              signal: opts.signal,
+              headers: { "content-type": "application/json", ...opts.headers || {} },
+              body: opts.body ? JSON.stringify(opts.body) : void 0
+            });
+            let payload;
+            try {
+              payload = await res.json();
+            } catch {
+              payload = { error: `HTTP ${res.status}` };
+            }
+            if (!res.ok) throw new Error(payload.error || `HTTP ${res.status}`);
+            return payload;
+          }
+          return { directoryBase, api };
+        }
+
+        // client-src/host.jsx
+        var HostContext = (0, import_react2.createContext)(null);
+        function loadPrimitives() {
+          try {
+            return require("@deepseek-ai/dsh-client-ui-primitives");
+          } catch {
+            return null;
+          }
+        }
+        function loadPortal() {
+          try {
+            return require("react-dom").createPortal ?? null;
+          } catch {
+            return null;
+          }
+        }
+        function HostProvider({ ctx, children }) {
+          const host = (0, import_react2.useMemo)(
+            () => ({
+              ...createLaepHostApi(),
+              primitives: loadPrimitives(),
+              createPortal: loadPortal(),
+              betterSidebarService() {
+                try {
+                  return ctx?.get?.("betterSidebar") ?? null;
+                } catch {
+                  return null;
+                }
+              }
+            }),
+            [ctx]
+          );
+          return /* @__PURE__ */ import_react2.default.createElement(HostContext.Provider, { value: host }, children);
+        }
+        function useHost() {
+          return (0, import_react2.useContext)(HostContext);
+        }
+
+        // client-src/hooks.js
+        function useNarrow(panelRef) {
+          const [narrow, setNarrow] = (0, import_react3.useState)(true);
+          (0, import_react3.useEffect)(() => {
+            const panel = panelRef.current;
+            if (!panel) return void 0;
+            const measure = () => setNarrow(panel.clientWidth < 760);
+            measure();
+            const observer = new ResizeObserver(measure);
+            observer.observe(panel);
+            return () => observer.disconnect();
+          }, [panelRef]);
+          return narrow;
+        }
+        var sessionPath = (row) => `sessions/by-id/${encodeURIComponent(row.id)}`;
+        var WORKSPACE_RESOURCES = {
+          cc: "command-center",
+          workItems: "work-items?limit=500",
+          health: "health",
+          packs: "packs",
+          executors: "executors",
+          verifiers: "verifiers",
+          skills: "skills",
+          subagents: "subagents",
+          actionApprovals: "action-approvals",
+          webhookRules: "webhooks/rules",
+          webhookLogs: "webhooks/logs",
+          wfs: "workflows",
+          roles: "roles",
+          promptFiles: "prompts",
+          laepTemplate: "prompts/laep",
+          schedules: "schedules",
+          gitlabConfig: "integrations/gitlab",
+          sessions: "sessions",
+          dshSchedules: "integrations/dsh-schedules",
+          analytics: "analytics",
+          runs: "runs?limit=200",
+          auditRows: "audit?limit=100",
+          eventRows: "events?limit=100",
+          scheduleRuns: "schedule-runs",
+          knowledgeEntries: "knowledge?status=all",
+          automation: "automation",
+          waitingQueue: "runs?status=waiting_human&limit=5",
+          deliveries: "deliveries"
+        };
+        var PAGE_RESOURCES = {
+          dash: ["cc", "health", "waitingQueue", "deliveries", "actionApprovals"],
+          issues: ["workItems", "roles"],
+          runs: ["cc", "workItems", "runs"],
+          review: ["cc", "workItems"],
+          workflows: ["wfs", "roles", "promptFiles", "laepTemplate", "sessions", "skills"],
+          schedules: ["schedules", "wfs", "dshSchedules", "scheduleRuns"],
+          sessions: ["sessions", "roles"],
+          knowledge: ["knowledgeEntries"],
+          analytics: ["analytics"],
+          logs: ["cc", "auditRows", "eventRows", "subagents", "actionApprovals"],
+          settings: ["cc", "gitlabConfig", "automation", "webhookRules", "webhookLogs"]
+        };
+        function useWorkspaceData(view) {
+          const { api, directoryBase } = useHost();
+          const [data, setData] = (0, import_react3.useState)({});
+          const [failures, setFailures] = (0, import_react3.useState)([]);
+          const [refreshing, setRefreshing] = (0, import_react3.useState)(true);
+          const request = (0, import_react3.useRef)(null);
+          const viewRef = (0, import_react3.useRef)(view);
+          viewRef.current = view;
+          const refresh = (0, import_react3.useCallback)(
+            ({ afterWrite = false } = {}) => {
+              if (request.current && !afterWrite) return request.current.promise;
+              request.current?.abort();
+              const controller = new AbortController();
+              request.current = controller;
+              setRefreshing(true);
+              controller.promise = (async () => {
+                const activeView = viewRef.current;
+                const keys = /* @__PURE__ */ new Set([
+                  ...PAGE_RESOURCES[activeView] ?? PAGE_RESOURCES.dash,
+                  "wfs",
+                  "packs",
+                  "executors",
+                  "verifiers"
+                ]);
+                const resources = [...keys].map((key) => [key, WORKSPACE_RESOURCES[key]]);
+                const results = await Promise.allSettled(
+                  resources.map(([, path]) => api(path, { signal: controller.signal }))
+                );
+                if (controller.signal.aborted) return;
+                const updated = {};
+                const errors = [];
+                results.forEach((result, index) => {
+                  const [key, path] = resources[index];
+                  if (result.status === "fulfilled") updated[key] = result.value;
+                  else {
+                    errors.push(path + " — " + String(result.reason?.message ?? result.reason));
+                  }
+                });
+                setData((previous) => ({ ...previous, ...updated }));
+                setFailures(errors);
+                if (request.current === controller) {
+                  setRefreshing(false);
+                  request.current = null;
+                }
+              })();
+              return controller.promise;
+            },
+            [api]
+          );
+          (0, import_react3.useEffect)(() => {
+            const onEvent = () => refresh();
+            const timer = setInterval(onEvent, 2e4);
+            let stream;
+            try {
+              stream = new EventSource(new URL("laep/api/events/stream", directoryBase()));
+              stream.addEventListener("domain", onEvent);
+            } catch {
+            }
+            return () => {
+              clearInterval(timer);
+              stream?.close();
+              request.current?.abort();
+              request.current = null;
+            };
+          }, [directoryBase, refresh]);
+          (0, import_react3.useEffect)(() => {
+            refresh({ afterWrite: true });
+          }, [view, refresh]);
+          const setAutomation = (0, import_react3.useCallback)(
+            (automation) => setData((previous) => ({ ...previous, automation })),
+            []
+          );
+          return { data, failures, refresh, refreshing, setAutomation };
+        }
+        function useAbortableCache(pathFor, onError) {
+          const { api } = useHost();
+          const [items, setItems] = (0, import_react3.useState)({});
+          const itemsRef = (0, import_react3.useRef)(items);
+          itemsRef.current = items;
+          const inflight = (0, import_react3.useRef)(/* @__PURE__ */ new Map());
+          const abort = (0, import_react3.useCallback)((id) => {
+            inflight.current.get(id)?.abort();
+            inflight.current.delete(id);
+          }, []);
+          const abortAll = (0, import_react3.useCallback)(() => {
+            for (const controller of inflight.current.values()) controller.abort();
+            inflight.current.clear();
+          }, []);
+          (0, import_react3.useEffect)(() => abortAll, [abortAll]);
+          const load = (0, import_react3.useCallback)(
+            async (id, { force = false, silent = false } = {}) => {
+              if (!id) return null;
+              if (!force && (itemsRef.current[id] || inflight.current.has(id))) {
+                return itemsRef.current[id] ?? null;
+              }
+              if (force) abort(id);
+              const controller = new AbortController();
+              inflight.current.set(id, controller);
+              try {
+                const detail = await api(pathFor(id), { signal: controller.signal });
+                if (controller.signal.aborted) return null;
+                setItems((prev) => ({ ...prev, [id]: detail }));
+                return detail;
+              } catch (error) {
+                if (!controller.signal.aborted && !silent && onError) onError(error);
+                return null;
+              } finally {
+                if (inflight.current.get(id) === controller) inflight.current.delete(id);
+              }
+            },
+            [api, pathFor, abort, onError]
+          );
+          return { items, load, abort, abortAll };
+        }
+        function useAbortableValue(onError) {
+          const { api } = useHost();
+          const [value, setValue] = (0, import_react3.useState)(null);
+          const active = (0, import_react3.useRef)(null);
+          const abort = (0, import_react3.useCallback)(() => {
+            active.current?.abort();
+            active.current = null;
+          }, []);
+          (0, import_react3.useEffect)(() => abort, [abort]);
+          const load = (0, import_react3.useCallback)(
+            async (path, { reset = false, errorPrefix } = {}) => {
+              abort();
+              const controller = new AbortController();
+              active.current = controller;
+              if (reset) setValue(null);
+              try {
+                const result = await api(path, { signal: controller.signal });
+                if (controller.signal.aborted) return null;
+                setValue(result);
+                return result;
+              } catch (error) {
+                if (!controller.signal.aborted && onError) {
+                  const msg = String(error.message ?? error);
+                  onError(errorPrefix ? errorPrefix + msg : msg);
+                }
+                return null;
+              } finally {
+                if (active.current === controller) active.current = null;
+              }
+            },
+            [api, abort, onError]
+          );
+          return { value, setValue, load, abort };
         }
 
         // client-src/workspace-state.js
@@ -957,6 +957,10 @@ window.__ModuleLoader__.load({
           const [view, setView] = (0, import_react4.useState)("dash");
           const [activePack, setActivePack] = (0, import_react4.useState)("all");
           const [selectedWorkItem, setSelectedWorkItem] = (0, import_react4.useState)(null);
+          const [issueTarget, setIssueTarget] = (0, import_react4.useState)(null);
+          const [issueLoading, setIssueLoading] = (0, import_react4.useState)(false);
+          const [issueError, setIssueError] = (0, import_react4.useState)(false);
+          const latestIssueRequest = (0, import_react4.useRef)(null);
           const [selectedTask, setSelectedTask] = (0, import_react4.useState)(null);
           const [selectedSession, setSelectedSession] = (0, import_react4.useState)(null);
           const [sessionReturn, setSessionReturn] = (0, import_react4.useState)(null);
@@ -965,6 +969,7 @@ window.__ModuleLoader__.load({
           expandedRef.current = expanded;
           const [focusRun, setFocusRun] = (0, import_react4.useState)(null);
           const [creating, setCreating] = (0, import_react4.useState)(false);
+          const [checkpointDrafts, setCheckpointDrafts] = (0, import_react4.useState)({});
           const [busy, setBusy] = (0, import_react4.useState)(null);
           const [toast, setToast] = (0, import_react4.useState)("");
           const toastTimer = (0, import_react4.useRef)(null);
@@ -980,16 +985,6 @@ window.__ModuleLoader__.load({
           const patchCache = useAbortableCache(patchPath, onError);
           const issueLoader = useAbortableValue(say);
           const sessionLoader = useAbortableValue(say);
-          const waitingQueue = data.waitingQueue ?? [];
-          (0, import_react4.useEffect)(() => {
-            if (view !== "dash" || !waitingQueue.length) return;
-            setExpanded(
-              (previous) => Object.hasOwn(previous, waitingQueue[0].id) ? previous : { ...previous, [waitingQueue[0].id]: true }
-            );
-            waitingQueue.forEach((run) => {
-              runCache.load(run.id, { silent: true });
-            });
-          }, [view, waitingQueue, runCache.load]);
           const act = (0, import_react4.useCallback)(
             async (label, fn) => {
               setBusy(label);
@@ -1007,23 +1002,10 @@ window.__ModuleLoader__.load({
             },
             [refresh, say, bi]
           );
-          const openRun = (0, import_react4.useCallback)(
-            async (id) => {
-              setView("runs");
-              setFocusRun(id);
-              setExpanded((prev) => ({ ...prev, [id]: true }));
-              await runCache.load(id);
-            },
-            [runCache.load]
-          );
-          const toggleRun = (0, import_react4.useCallback)(
-            async (id) => {
-              const nextOpen = !expandedRef.current[id];
-              setExpanded((prev) => ({ ...prev, [id]: nextOpen }));
-              if (nextOpen) await runCache.load(id);
-            },
-            [runCache.load]
-          );
+          const openRun = (0, import_react4.useCallback)((id) => {
+            setFocusRun(id);
+            setView("runs");
+          }, []);
           const reloadRun = (0, import_react4.useCallback)(
             (id) => runCache.load(id, { force: true, silent: true }),
             [runCache.load]
@@ -1043,15 +1025,24 @@ window.__ModuleLoader__.load({
             [patchCache.abort, patchCache.load]
           );
           const openWorkItem = (0, import_react4.useCallback)(
-            async (id) => {
+            async (id, section = "overview", patchId = null, runId = null) => {
+              setIssueTarget({ section, patchId, runId });
               patchCache.abortAll();
               setSelectedWorkItem(id);
               setSelectedTask(null);
               setView("issues");
-              await issueLoader.load(`work-items/${id}`, {
+              const request = {};
+              latestIssueRequest.current = request;
+              setIssueLoading(true);
+              setIssueError(false);
+              const detail = await issueLoader.load(`work-items/${id}`, {
                 reset: true,
                 errorPrefix: bi("无法加载工单：", "Unable to load issue: ")
               });
+              if (latestIssueRequest.current === request) {
+                setIssueLoading(false);
+                setIssueError(!detail);
+              }
             },
             [patchCache.abortAll, issueLoader.load, bi]
           );
@@ -1074,7 +1065,7 @@ window.__ModuleLoader__.load({
               }
               return openSession(
                 { id: task.session_id, source: "laep", task_id: task.id, run_id: task.run_id },
-                view === "issues" ? "issues" : null
+                ["issues", "runs"].includes(view) ? view : null
               );
             },
             [openSession, say, t, view]
@@ -1151,6 +1142,9 @@ window.__ModuleLoader__.load({
               view,
               setView,
               selectedWorkItem,
+              issueTarget,
+              issueLoading,
+              issueError,
               setSelectedWorkItem,
               issueDetail: issueLoader.value,
               setIssueDetail: issueLoader.setValue,
@@ -1166,8 +1160,11 @@ window.__ModuleLoader__.load({
               expanded,
               setExpanded,
               focusRun,
+              setFocusRun,
               creating,
               setCreating,
+              checkpointDrafts,
+              setCheckpointDrafts,
               busy,
               setBusy,
               toast,
@@ -1179,7 +1176,7 @@ window.__ModuleLoader__.load({
               say,
               act,
               openRun,
-              toggleRun,
+              loadRun: runCache.load,
               reloadRun,
               loadPatch,
               reloadPatch,
@@ -1202,6 +1199,9 @@ window.__ModuleLoader__.load({
               narrow,
               view,
               selectedWorkItem,
+              issueTarget,
+              issueLoading,
+              issueError,
               issueLoader.value,
               issueLoader.setValue,
               selectedTask,
@@ -1214,6 +1214,7 @@ window.__ModuleLoader__.load({
               expanded,
               focusRun,
               creating,
+              checkpointDrafts,
               busy,
               toast,
               failures,
@@ -1223,7 +1224,7 @@ window.__ModuleLoader__.load({
               say,
               act,
               openRun,
-              toggleRun,
+              runCache.load,
               reloadRun,
               loadPatch,
               reloadPatch,
@@ -1239,7 +1240,7 @@ window.__ModuleLoader__.load({
         var useWorkspace = () => (0, import_react4.useContext)(WorkspaceContext);
 
         // client-src/overview.jsx
-        var import_react8 = __toESM(require("react"), 1);
+        var import_react7 = __toESM(require("react"), 1);
 
         // client-src/components.jsx
         var import_react5 = __toESM(require("react"), 1);
@@ -1900,133 +1901,54 @@ window.__ModuleLoader__.load({
           );
         }
 
-        // client-src/work-item-row.jsx
+        // client-src/checkpoint.jsx
         var import_react6 = __toESM(require("react"), 1);
-        function WorkItemRow({ item: w, compact = false }) {
-          const { bi, relTime: relTime2, kindLabel } = useLanguage();
-          const { openWorkItem } = useWorkspace();
-          const metaText = [kindLabel(w.kind), relTime2(w.updated_at)].filter(Boolean).join(" · ");
-          const title = /* @__PURE__ */ import_react6.default.createElement(
-            "button",
-            {
-              type: "button",
-              onClick: () => openWorkItem(w.id),
-              style: {
-                background: "transparent",
-                padding: 0,
-                border: 0,
-                color: T.link,
-                cursor: "pointer",
-                textAlign: "left",
-                ...TYPO.body,
-                fontWeight: 600,
-                overflowWrap: "anywhere"
-              }
-            },
-            w.title
-          );
-          if (compact) {
-            return /* @__PURE__ */ import_react6.default.createElement(
-              "div",
-              {
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: "7px 0",
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "baseline",
-                  flexWrap: "wrap"
-                }
-              },
-              /* @__PURE__ */ import_react6.default.createElement("span", { style: { flex: "1 1 200px", minWidth: 0 } }, title),
-              /* @__PURE__ */ import_react6.default.createElement(PriorityChip, { priority: w.priority }),
-              /* @__PURE__ */ import_react6.default.createElement(Pill, { s: w.status }),
-              /* @__PURE__ */ import_react6.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 6,
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    flex: "1 1 100%",
-                    color: T.fg2,
-                    fontSize: 12
-                  }
-                },
-                /* @__PURE__ */ import_react6.default.createElement("span", null, metaText),
-                (w.subsystem_tags ?? []).map((tag) => /* @__PURE__ */ import_react6.default.createElement(TagChip, { key: tag, tag, compact: true }))
-              )
-            );
-          }
+        function CheckpointActions({ task, onDone, canPass = true }) {
+          const { act, busy, checkpointDrafts, setCheckpointDrafts } = useWorkspace();
+          const { api } = useHost();
+          const { bi } = useLanguage();
+          const note = checkpointDrafts[task.id] ?? "";
+          const [editing, setEditing] = (0, import_react6.useState)(Boolean(note));
+          const setNote = (value) => setCheckpointDrafts((previous) => {
+            const next = { ...previous };
+            if (value) next[task.id] = value;
+            else delete next[task.id];
+            return next;
+          });
+          const locked = busy != null;
+          const decide = async (decision, fallbackNote) => {
+            const result = await act("task:" + task.id, async () => {
+              await api(`tasks/${task.id}/complete`, {
+                body: { decision, note: note.trim() || fallbackNote }
+              });
+              setNote("");
+              return {
+                summary: decision === "succeeded" ? bi("检查点已通过", "Checkpoint passed") : bi("检查点已否决", "Checkpoint rejected")
+              };
+            });
+            if (result) {
+              if (onDone) await onDone();
+            }
+          };
           return /* @__PURE__ */ import_react6.default.createElement(
             "div",
             {
               style: {
-                borderTop: `1px solid ${T.hairline}`,
-                padding: PAD.row,
                 display: "flex",
-                alignItems: "center",
-                gap: 10,
-                flexWrap: "wrap"
-              }
-            },
-            /* @__PURE__ */ import_react6.default.createElement("div", { style: { flex: "1 1 150px", minWidth: 0 } }, title, /* @__PURE__ */ import_react6.default.createElement("div", { style: { color: T.fg2, fontSize: 12, marginTop: 3 } }, metaText), /* @__PURE__ */ import_react6.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  gap: 5,
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  marginTop: 6
-                }
-              },
-              /* @__PURE__ */ import_react6.default.createElement(PriorityChip, { priority: w.priority }),
-              (w.subsystem_tags ?? []).map((tag) => /* @__PURE__ */ import_react6.default.createElement(TagChip, { key: tag, tag }))
-            ), w.workspace_path && /* @__PURE__ */ import_react6.default.createElement("span", { title: w.workspace_path, style: { color: T.fg2, ...TYPO.meta } }, bi("⌂ 隔离工作区", "⌂ Isolated workspace"))),
-            /* @__PURE__ */ import_react6.default.createElement(Pill, { s: w.status })
-          );
-        }
-
-        // client-src/checkpoint.jsx
-        var import_react7 = __toESM(require("react"), 1);
-        function CheckpointActions({ task, layout = "row", onDone }) {
-          const { act, busy } = useWorkspace();
-          const { api } = useHost();
-          const { bi } = useLanguage();
-          const [note, setNote] = (0, import_react7.useState)("");
-          const [editing, setEditing] = (0, import_react7.useState)(false);
-          const locked = busy != null;
-          const isStack = layout === "stack";
-          const decide = async (decision, fallbackNote) => {
-            await act(
-              "task:" + task.id,
-              () => api(`tasks/${task.id}/complete`, {
-                body: { decision, note: note.trim() || fallbackNote }
-              })
-            );
-            if (onDone) onDone();
-          };
-          return /* @__PURE__ */ import_react7.default.createElement(
-            "div",
-            {
-              style: {
-                display: "flex",
-                flexDirection: isStack ? "column" : "row",
                 gap: 8,
-                alignItems: isStack ? "stretch" : "center",
-                flexWrap: isStack ? "nowrap" : "wrap"
+                alignItems: "center",
+                flexWrap: "wrap",
+                width: "100%"
               }
             },
-            /* @__PURE__ */ import_react7.default.createElement("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } }, !editing && /* @__PURE__ */ import_react7.default.createElement(
+            /* @__PURE__ */ import_react6.default.createElement("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } }, !editing && /* @__PURE__ */ import_react6.default.createElement(
               PrimButton,
               {
                 onClick: () => setEditing(true),
                 title: bi("填写检查结论", "Record the checkpoint conclusion")
               },
               bi("填写结论", "Record decision")
-            ), /* @__PURE__ */ import_react7.default.createElement(
+            ), canPass && /* @__PURE__ */ import_react6.default.createElement(
               PrimButton,
               {
                 variant: "primary",
@@ -2035,8 +1957,8 @@ window.__ModuleLoader__.load({
                 title: bi("完成人工检查点并继续流程", "Complete checkpoint and continue"),
                 onClick: () => decide("succeeded", "")
               },
-              bi("检查点通过", "Checkpoint passed")
-            ), /* @__PURE__ */ import_react7.default.createElement(
+              bi("通过检查点", "Pass checkpoint")
+            ), /* @__PURE__ */ import_react6.default.createElement(
               PrimButton,
               {
                 variant: "danger",
@@ -2047,7 +1969,7 @@ window.__ModuleLoader__.load({
               },
               bi("否决", "Reject")
             )),
-            editing && /* @__PURE__ */ import_react7.default.createElement(
+            editing && /* @__PURE__ */ import_react6.default.createElement(
               "textarea",
               {
                 "aria-label": bi("人工检查结论备注", "Maintainer checkpoint note"),
@@ -2059,9 +1981,8 @@ window.__ModuleLoader__.load({
                 value: note,
                 onChange: (event) => setNote(event.target.value),
                 style: {
-                  minWidth: isStack ? 0 : 200,
-                  width: isStack ? "100%" : void 0,
-                  flex: isStack ? void 0 : "1 1 220px",
+                  minWidth: 0,
+                  flex: "1 1 220px",
                   boxSizing: "border-box",
                   resize: "vertical",
                   background: T.surfaceInset,
@@ -2076,21 +1997,27 @@ window.__ModuleLoader__.load({
             )
           );
         }
-        function RunActionBar({ run, onDone, emphasizePrimary = false }) {
-          const { act, busy, reloadRun } = useWorkspace();
+        function RunActionBar({ run, onDone, emphasizePrimary = false, mode = "all" }) {
+          const { act, busy, reloadRun, openRun, view } = useWorkspace();
           const { api } = useHost();
           const { bi, t } = useLanguage();
-          const canPause = ["queued", "running", "waiting_human"].includes(run.status);
-          const canResume = run.status === "paused";
-          const canCancel = ["queued", "running", "waiting_human", "paused"].includes(run.status);
-          const canRetry = ["failed", "cancelled", "succeeded", "waiting_human"].includes(run.status);
+          const canPause = mode !== "primary" && ["queued", "running", "waiting_human"].includes(run.status);
+          const canResume = mode !== "secondary" && run.status === "paused";
+          const canCancel = mode !== "primary" && ["queued", "running", "waiting_human", "paused"].includes(run.status);
+          const canRetry = mode === "primary" ? run.status === "failed" : [
+            "cancelled",
+            "succeeded",
+            "waiting_human",
+            ...mode === "all" ? ["failed"] : []
+          ].includes(run.status);
           const runCmd = (action, summary) => act(`run:${action}:${run.id}`, async () => {
-            await api(`runs/${run.id}/${action}`, { body: {} });
-            await reloadRun(run.id);
-            if (onDone) await onDone();
+            const result = await api(`runs/${run.id}/${action}`, { body: {} });
+            if (action === "retry" && view === "runs" && result?.run?.id) openRun(result.run.id);
+            else if (onDone) await onDone();
+            else await reloadRun(run.id);
             return { summary };
           });
-          return /* @__PURE__ */ import_react7.default.createElement(import_react7.default.Fragment, null, canResume && /* @__PURE__ */ import_react7.default.createElement(
+          return /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, canResume && /* @__PURE__ */ import_react6.default.createElement(
             PrimButton,
             {
               variant: emphasizePrimary ? "primary" : "text",
@@ -2099,7 +2026,7 @@ window.__ModuleLoader__.load({
               onClick: () => runCmd("resume", bi("运行已恢复", "Run resumed"))
             },
             emphasizePrimary ? bi("恢复运行", "Resume run") : t("resume")
-          ), canPause && /* @__PURE__ */ import_react7.default.createElement(
+          ), canPause && /* @__PURE__ */ import_react6.default.createElement(
             PrimButton,
             {
               variant: "text",
@@ -2108,7 +2035,7 @@ window.__ModuleLoader__.load({
               onClick: () => runCmd("pause", bi("运行已暂停", "Run paused"))
             },
             t("pause")
-          ), canRetry && /* @__PURE__ */ import_react7.default.createElement(
+          ), canRetry && /* @__PURE__ */ import_react6.default.createElement(
             PrimButton,
             {
               variant: emphasizePrimary && run.status !== "waiting_human" ? "primary" : "text",
@@ -2117,7 +2044,7 @@ window.__ModuleLoader__.load({
               onClick: () => runCmd("retry", bi("已创建新的工作流运行", "New workflow run created"))
             },
             t("retryRun")
-          ), canCancel && /* @__PURE__ */ import_react7.default.createElement(
+          ), canCancel && /* @__PURE__ */ import_react6.default.createElement(
             PrimButton,
             {
               variant: "text",
@@ -2132,117 +2059,18 @@ window.__ModuleLoader__.load({
             emphasizePrimary ? t("cancelRun") : t("cancel")
           ));
         }
-        function WaitingRow({ run, tasks }) {
-          const { itemTitle, openRun } = useWorkspace();
-          const { bi, t, relTime: relTime2 } = useLanguage();
-          const waiting = (tasks ?? []).filter((task) => task.status === "waiting_human");
-          const done = (tasks ?? []).filter(
-            (task) => ["succeeded", "skipped"].includes(task.status)
-          ).length;
-          return /* @__PURE__ */ import_react7.default.createElement(
-            "div",
-            {
-              style: {
-                borderTop: `1px solid ${T.hairline}`,
-                padding: "10px 0",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8
-              }
-            },
-            /* @__PURE__ */ import_react7.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  gap: 10,
-                  alignItems: "baseline",
-                  flexWrap: "wrap"
-                }
-              },
-              /* @__PURE__ */ import_react7.default.createElement(
-                "button",
-                {
-                  type: "button",
-                  className: "laep-focus",
-                  onClick: () => openRun(run.id),
-                  title: bi("在运行页打开这次运行", "Open this run"),
-                  style: {
-                    background: "transparent",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                    textAlign: "left",
-                    ...TYPO.body,
-                    fontWeight: 600,
-                    overflowWrap: "anywhere"
-                  }
-                },
-                itemTitle(run.work_item_id)
-              ),
-              /* @__PURE__ */ import_react7.default.createElement(Pill, { s: run.status }),
-              /* @__PURE__ */ import_react7.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react7.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, fontVariantNumeric: "tabular-nums" } }, `${done}/${(tasks ?? []).length} ${t("stepProgress")}`),
-              /* @__PURE__ */ import_react7.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, relTime2(run.created_at))
-            ),
-            waiting.map((task) => /* @__PURE__ */ import_react7.default.createElement(
-              "div",
-              {
-                key: task.id,
-                style: {
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                  paddingLeft: 12,
-                  borderLeft: `2px solid ${T.warn}`
-                }
-              },
-              /* @__PURE__ */ import_react7.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 8,
-                    alignItems: "baseline",
-                    flexWrap: "wrap"
-                  }
-                },
-                /* @__PURE__ */ import_react7.default.createElement("span", { style: TYPO.body }, task.title),
-                /* @__PURE__ */ import_react7.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, task.owner_role),
-                task.attempt_count > 0 && /* @__PURE__ */ import_react7.default.createElement(
-                  "span",
-                  {
-                    style: {
-                      ...TYPO.meta,
-                      color: T.fg3,
-                      fontVariantNumeric: "tabular-nums"
-                    }
-                  },
-                  `×${task.attempt_count}`
-                ),
-                /* @__PURE__ */ import_react7.default.createElement(Pill, { s: task.status })
-              ),
-              /* @__PURE__ */ import_react7.default.createElement("div", { style: { ...TYPO.meta, color: T.fg2 } }, task.output?.summary ?? (task.acceptance_criteria ?? []).join("；") ?? ""),
-              /* @__PURE__ */ import_react7.default.createElement(CheckpointActions, { task, layout: "stack" })
-            )),
-            !waiting.length && /* @__PURE__ */ import_react7.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, bi(
-              "该运行已不在等待人工，队列可能尚未刷新。",
-              "This run is no longer waiting; the queue may be stale."
-            ))
-          );
-        }
         function ActionApprovalQueue({ approvals }) {
           const { act, busy } = useWorkspace();
           const { api } = useHost();
           const { bi, relTime: relTime2 } = useLanguage();
           const pending = (approvals ?? []).filter((a) => a.status === "pending");
           if (!pending.length) {
-            return /* @__PURE__ */ import_react7.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, bi(
+            return /* @__PURE__ */ import_react6.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, bi(
               "当前没有待审批的高危动作或卡死升级请求。",
               "No pending high-risk action approvals or stuck escalations."
             ));
           }
-          return /* @__PURE__ */ import_react7.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, pending.map((item) => /* @__PURE__ */ import_react7.default.createElement(
+          return /* @__PURE__ */ import_react6.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, pending.map((item) => /* @__PURE__ */ import_react6.default.createElement(
             "div",
             {
               key: item.id,
@@ -2256,7 +2084,7 @@ window.__ModuleLoader__.load({
                 gap: 6
               }
             },
-            /* @__PURE__ */ import_react7.default.createElement(
+            /* @__PURE__ */ import_react6.default.createElement(
               "div",
               {
                 style: {
@@ -2266,14 +2094,17 @@ window.__ModuleLoader__.load({
                   flexWrap: "wrap"
                 }
               },
-              /* @__PURE__ */ import_react7.default.createElement("b", { style: { ...TYPO.body, fontWeight: 600 } }, item.tool ?? item.action_type ?? "action"),
-              /* @__PURE__ */ import_react7.default.createElement(Pill, { s: item.risk ?? "high" }),
-              /* @__PURE__ */ import_react7.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, [item.run_id && `run:${item.run_id}`, item.task_id && `task:${item.task_id}`].filter(Boolean).join(" · ")),
-              /* @__PURE__ */ import_react7.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react7.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, relTime2(item.created_at))
+              /* @__PURE__ */ import_react6.default.createElement("b", { style: { ...TYPO.body, fontWeight: 600 } }, item.tool ?? item.action_type ?? "action"),
+              /* @__PURE__ */ import_react6.default.createElement(Pill, { s: item.risk ?? "high" }),
+              /* @__PURE__ */ import_react6.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, [
+                item.run_id && `run:${item.run_id}`,
+                item.task_id && `task:${item.task_id}`
+              ].filter(Boolean).join(" · ")),
+              /* @__PURE__ */ import_react6.default.createElement("span", { style: { flex: 1 } }),
+              /* @__PURE__ */ import_react6.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, relTime2(item.created_at))
             ),
-            /* @__PURE__ */ import_react7.default.createElement("div", { style: { ...TYPO.meta, color: T.fg2, overflowWrap: "anywhere" } }, item.action_summary || item.reason || item.command || item.file_path || ""),
-            /* @__PURE__ */ import_react7.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ import_react7.default.createElement(
+            /* @__PURE__ */ import_react6.default.createElement("div", { style: { ...TYPO.meta, color: T.fg2, overflowWrap: "anywhere" } }, item.action_summary || item.reason || item.command || item.file_path || ""),
+            /* @__PURE__ */ import_react6.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ import_react6.default.createElement(
               PrimButton,
               {
                 variant: "primary",
@@ -2287,7 +2118,7 @@ window.__ModuleLoader__.load({
                 )
               },
               bi("批准放行", "Approve action")
-            ), /* @__PURE__ */ import_react7.default.createElement(
+            ), /* @__PURE__ */ import_react6.default.createElement(
               PrimButton,
               {
                 variant: "danger",
@@ -2311,223 +2142,241 @@ window.__ModuleLoader__.load({
 
         // client-src/overview.jsx
         function Overview() {
-          const {
-            cc,
-            health,
-            waitingRuns,
-            setView,
-            waitingQueue,
-            actionApprovals,
-            narrow,
-            runTasks,
-            deliveries
-          } = useWorkspace();
+          const { cc, waitingQueue, waitingRuns, actionApprovals, deliveries, setView, setCreating } = useWorkspace();
           const { bi, t } = useLanguage();
-          const pendingActions = (actionApprovals ?? []).filter((a) => a.status === "pending");
-          const recentRuns = (cc?.runs ?? []).filter((run) => run.status !== "waiting_human").slice(0, 8);
-          const waitingItemIds = new Set(waitingQueue.map((run) => run.work_item_id));
-          const recentItems = (cc?.work_items ?? []).filter((item) => !waitingItemIds.has(item.id)).slice(0, 8);
-          const counts = cc?.counts ?? {};
-          const events = (cc?.events ?? []).slice(0, 12);
-          const kpis = [
-            { label: t("workItems"), value: counts.work_items ?? 0, view: "issues" },
-            { label: t("workflowRuns"), value: counts.runs ?? 0, view: "runs" },
-            { label: t("running"), value: counts.running ?? 0, view: "runs" },
-            {
-              label: t("pendingHuman"),
-              value: waitingRuns,
-              view: "runs",
-              accent: waitingRuns > 0 ? T.warn : null
-            },
-            { label: t("patchSets"), value: counts.patchsets ?? 0, view: "review" }
+          const [queue, setQueue] = (0, import_react7.useState)(null);
+          const pending = actionApprovals.filter((action) => action.status === "pending");
+          const recentRuns = cc?.runs ?? [];
+          const latestByItem = /* @__PURE__ */ new Map();
+          for (const run of recentRuns) {
+            if (!latestByItem.has(run.work_item_id)) latestByItem.set(run.work_item_id, run);
+          }
+          const blocked = [...latestByItem.values()].filter(
+            (run) => ["failed", "paused"].includes(run.status)
+          );
+          const moving = recentRuns.filter((run) => ["running", "queued"].includes(run.status));
+          const failedDeliveries = deliveries.filter((delivery) => delivery.status === "dead");
+          const groups = [
+            ["review", bi("待审批", "Needs decision"), waitingRuns + pending.length],
+            ["blocked", bi("待排查", "Needs attention"), blocked.length + failedDeliveries.length],
+            ["moving", bi("进行中", "In progress"), moving.length]
           ];
-          return /* @__PURE__ */ import_react8.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react8.default.createElement(
+          const active = queue ?? groups.find(([, , count]) => count > 0)?.[0] ?? "review";
+          const groupLabel = groups.find(([id]) => id === active)?.[1];
+          const displayedRuns = active === "review" ? waitingQueue : active === "blocked" ? blocked : moving;
+          const activeGroupHasItems = displayedRuns.length > 0 || active === "review" && pending.length > 0 || active === "blocked" && failedDeliveries.length > 0;
+          const counts = cc?.counts;
+          const recentDeliveries = deliveries.filter((delivery) => delivery.status !== "dead").slice(0, 8);
+          return /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-inbox-grid" }, /* @__PURE__ */ import_react7.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-sheet-header" }, /* @__PURE__ */ import_react7.default.createElement("h2", null, bi("处理队列", "Work queue")), /* @__PURE__ */ import_react7.default.createElement(PrimButton, { variant: "text", onClick: () => setView("runs") }, bi("全部运行", "All runs"))), /* @__PURE__ */ import_react7.default.createElement(
             "div",
             {
-              style: {
-                display: "flex",
-                justifyContent: "flex-end",
-                alignItems: "center",
-                gap: 6,
-                flexWrap: "wrap",
-                ...TYPO.meta,
-                color: T.fg3
-              },
-              title: t("apiLiveness")
+              className: "laep-segments",
+              role: "group",
+              "aria-label": bi("按事项状态筛选", "Filter queue")
             },
-            /* @__PURE__ */ import_react8.default.createElement(Dot, { color: health?.ok ? T.ok : T.err, size: 7, pulse: !health?.ok }),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { color: health?.ok ? T.fg2 : T.err } }, health?.ok ? bi("LAEP API 正常响应", "LAEP API responding") : bi("LAEP API 暂不可用", "LAEP API unavailable")),
-            health?.node && /* @__PURE__ */ import_react8.default.createElement("span", null, `· Node ${health.node}`),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { color: T.fg3 } }, t("apiLiveness"))
-          ), /* @__PURE__ */ import_react8.default.createElement(KpiStrip, { columns: narrow ? 3 : 5 }, kpis.map((kpi) => /* @__PURE__ */ import_react8.default.createElement(
-            Kpi,
-            {
-              key: kpi.label,
-              label: kpi.label,
-              value: Number(kpi.value ?? 0).toLocaleString(),
-              accent: kpi.accent,
-              onClick: () => setView(kpi.view)
-            }
-          ))), /* @__PURE__ */ import_react8.default.createElement(
-            Section,
-            {
-              title: bi("待处理的人工检查点", "Human review queue"),
-              count: waitingRuns,
-              extra: waitingRuns > 0 ? /* @__PURE__ */ import_react8.default.createElement(PrimButton, { variant: "text", onClick: () => setView("runs") }, t("runs")) : null
-            },
-            waitingQueue.length ? waitingQueue.map((run) => /* @__PURE__ */ import_react8.default.createElement(
-              WaitingRow,
-              {
-                key: run.id,
-                run,
-                tasks: runTasks[run.id]?.tasks ?? run.tasks ?? []
-              }
-            )) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, bi(
-              "当前没有待处理检查点。工作流运行到需要维护者判断时会显示在这里。",
-              "No checkpoints need review. Runs that need a maintainer decision will appear here."
-            ))
-          ), /* @__PURE__ */ import_react8.default.createElement(
-            Section,
-            {
-              title: bi("高危动作审批与卡死接管 (SecurityPolicy)", "High-Risk Action Approvals & Stuck Takeover"),
-              count: pendingActions.length
-            },
-            /* @__PURE__ */ import_react8.default.createElement(ActionApprovalQueue, { approvals: actionApprovals })
-          ), /* @__PURE__ */ import_react8.default.createElement(
-            "div",
-            {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "minmax(0, 1.15fr) minmax(0, 1fr)",
-                gap: 20
-              }
-            },
-            /* @__PURE__ */ import_react8.default.createElement(Section, { title: bi("最近运行", "Recent runs"), count: recentRuns.length }, recentRuns.length ? recentRuns.map((run) => /* @__PURE__ */ import_react8.default.createElement(RecentRunRow, { key: run.id, run })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, bi("暂无工作流运行。", "No workflow runs yet."))),
-            /* @__PURE__ */ import_react8.default.createElement(
-              Section,
-              {
-                title: bi("最近更新的工单", "Recently updated work items"),
-                count: recentItems.length
-              },
-              recentItems.length ? recentItems.map((item) => /* @__PURE__ */ import_react8.default.createElement(WorkItemRow, { key: item.id, item, compact: true })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, bi("还没有工单。", "No work items yet."))
-            )
-          ), /* @__PURE__ */ import_react8.default.createElement(Section, { title: t("gitlabDelivery"), count: deliveries.length }, deliveries.length ? deliveries.slice(0, 8).map((delivery) => /* @__PURE__ */ import_react8.default.createElement(DeliveryRow, { key: delivery.id, delivery })) : /* @__PURE__ */ import_react8.default.createElement(EmptyState, null, t("noDeliveries"))), /* @__PURE__ */ import_react8.default.createElement(Section, { title: t("recentActivity"), count: events.length }, /* @__PURE__ */ import_react8.default.createElement(
-            Timeline,
-            {
-              events,
-              tasks: (cc?.runs ?? []).flatMap((run) => run.tasks ?? []),
-              empty: t("noActivity")
-            }
-          )));
-        }
-        function RecentRunRow({ run }) {
-          const { itemTitle, openRun } = useWorkspace();
-          const { bi, relTime: relTime2 } = useLanguage();
-          return /* @__PURE__ */ import_react8.default.createElement(
-            "div",
-            {
-              style: {
-                borderTop: `1px solid ${T.hairline}`,
-                padding: "7px 0",
-                display: "flex",
-                gap: 10,
-                alignItems: "baseline",
-                flexWrap: "wrap"
-              }
-            },
-            /* @__PURE__ */ import_react8.default.createElement(
+            groups.map(([id, label, count]) => /* @__PURE__ */ import_react7.default.createElement(
               "button",
               {
+                key: id,
                 type: "button",
-                className: "laep-focus",
-                onClick: () => openRun(run.id),
-                title: bi("在运行页打开这次运行", "Open this run"),
-                style: {
-                  background: "transparent",
-                  border: "none",
-                  padding: 0,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  ...TYPO.body,
-                  flex: "1 1 180px",
-                  overflowWrap: "anywhere"
-                }
+                className: "laep-queue-tab",
+                "aria-pressed": active === id,
+                onClick: () => setQueue(id)
               },
-              itemTitle(run.work_item_id)
-            ),
-            /* @__PURE__ */ import_react8.default.createElement(Pill, { s: run.status }),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...mono, color: T.fg3, fontSize: 11 } }, `${run.workflow_id}@${run.workflow_version}`),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, whiteSpace: "nowrap" } }, relTime2(run.created_at))
+              label,
+              /* @__PURE__ */ import_react7.default.createElement("strong", null, count)
+            ))
+          ), displayedRuns.slice(0, 8).map((run) => /* @__PURE__ */ import_react7.default.createElement(RunRecord, { key: run.id, run })), active === "review" && pending.length > 0 && /* @__PURE__ */ import_react7.default.createElement(ActionApprovalQueue, { approvals: pending }), active === "blocked" && failedDeliveries.map((delivery) => /* @__PURE__ */ import_react7.default.createElement(DeliveryRecord, { key: delivery.id, delivery })), !activeGroupHasItems && /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-inbox-empty" }, /* @__PURE__ */ import_react7.default.createElement("strong", null, counts ? bi(`暂无${groupLabel}事项`, `No items in “${groupLabel}”`) : bi("队列暂不可用", "Queue unavailable")), counts?.work_items === 0 ? /* @__PURE__ */ import_react7.default.createElement(PrimButton, { variant: "text", onClick: () => setCreating(true) }, bi("创建第一个工单", "Create your first work item")) : counts ? /* @__PURE__ */ import_react7.default.createElement("span", null, bi(
+            "可在其他分组查看工单进展。",
+            "Select another group to see active work."
+          )) : null), (active === "review" && waitingRuns > waitingQueue.length || displayedRuns.length > 8) && /* @__PURE__ */ import_react7.default.createElement(PrimButton, { variant: "text", onClick: () => setView("runs") }, bi("查看更多运行", "See more runs"))), /* @__PURE__ */ import_react7.default.createElement("aside", { className: "laep-inbox-side" }, /* @__PURE__ */ import_react7.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-sheet-header" }, /* @__PURE__ */ import_react7.default.createElement("h2", null, bi("交付概况", "Delivery snapshot"))), [
+            ["issues", t("workItems"), counts?.work_items],
+            ["runs", bi("正在执行", "Running now"), counts?.running],
+            ["review", t("patchSets"), counts?.patchsets]
+          ].map(([view, label, count]) => /* @__PURE__ */ import_react7.default.createElement(
+            "button",
+            {
+              key: view,
+              className: "laep-record laep-metric-row",
+              type: "button",
+              onClick: () => setView(view)
+            },
+            /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-copy laep-muted" }, label),
+            /* @__PURE__ */ import_react7.default.createElement("strong", null, count == null ? "—" : count.toLocaleString()),
+            /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-trailing", "aria-hidden": "true" }, "›")
+          )), recentDeliveries.length > 0 && /* @__PURE__ */ import_react7.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react7.default.createElement("summary", null, bi("最近 GitLab 投递", "Recent GitLab deliveries")), recentDeliveries.map((delivery) => /* @__PURE__ */ import_react7.default.createElement(DeliveryRecord, { key: delivery.id, delivery }))), /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-side-footer" }, /* @__PURE__ */ import_react7.default.createElement(PrimButton, { variant: "text", onClick: () => setView("logs") }, bi("查看投递队列", "View delivery queue"))))));
+        }
+        function RunRecord({ run }) {
+          const { itemTitle, openRun } = useWorkspace();
+          const { bi, relTime: relTime2 } = useLanguage();
+          const currentTask = (run.tasks ?? []).find((task) => task.status === run.status);
+          const paused = run.status === "paused";
+          const tone = run.status === "failed" ? "failed" : ["queued", "running"].includes(run.status) ? "active" : "attention";
+          const action = {
+            waiting_human: currentTask?.task_type === "human_checkpoint" ? bi("处理检查点", "Review checkpoint") : bi("处理人工待办", "Handle request"),
+            failed: bi("排查失败", "Inspect failure"),
+            paused: bi("查看暂停原因", "Inspect pause"),
+            queued: bi("查看排队进度", "View queued run"),
+            running: bi("查看执行进度", "View progress")
+          }[run.status];
+          return /* @__PURE__ */ import_react7.default.createElement("button", { type: "button", className: "laep-record", onClick: () => openRun(run.id) }, /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-icon", "data-tone": tone, "aria-hidden": "true" }, tone === "active" ? "›" : paused ? "Ⅱ" : "!"), /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-copy" }, /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(itemTitle(run.work_item_id))), /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-meta" }, currentTask?.task_type === "human_checkpoint" ? bi("需要维护者检查", "Maintainer decision needed") : currentTask?.title ?? `${run.workflow_id}@${run.workflow_version}`, " · ", relTime2(run.updated_at ?? run.created_at))), /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-action" }, action, /* @__PURE__ */ import_react7.default.createElement("span", { "aria-hidden": "true" }, " ›")));
+        }
+        function DeliveryRecord({ delivery }) {
+          const { act, busy } = useWorkspace();
+          const { api } = useHost();
+          const { bi, t } = useLanguage();
+          const mr = delivery.mr ?? {};
+          const mrUrl = mr.url ?? mr.web_url;
+          return /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-record laep-delivery-row" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "laep-record-copy" }, /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(
+            delivery.title ?? delivery.branch ?? bi("GitLab 投递", "GitLab delivery")
+          )), delivery.last_error && /* @__PURE__ */ import_react7.default.createElement("span", { className: "laep-record-meta" }, delivery.last_error), mrUrl && /* @__PURE__ */ import_react7.default.createElement("a", { href: mrUrl, target: "_blank", rel: "noreferrer" }, t("mergeRequest"), " !", mr.iid ?? "")), /* @__PURE__ */ import_react7.default.createElement(Pill, { s: delivery.status }), delivery.status === "dead" && /* @__PURE__ */ import_react7.default.createElement(
+            PrimButton,
+            {
+              variant: "text",
+              disabled: busy != null,
+              onClick: () => act(
+                "delivery:" + delivery.id,
+                () => api(`deliveries/${delivery.id}/retry`, { body: {} })
+              )
+            },
+            t("deliveryRetry")
+          ));
+        }
+
+        // client-src/issue-list.jsx
+        var import_react9 = __toESM(require("react"), 1);
+
+        // client-src/work-item-row.jsx
+        var import_react8 = __toESM(require("react"), 1);
+        function WorkItemRow({ item }) {
+          const { bi, relTime: relTime2, kindLabel } = useLanguage();
+          const { openWorkItem } = useWorkspace();
+          const mock = isMockTitle(item.title);
+          const meta = [
+            item.source_ref?.id ? "#" + item.source_ref.id : null,
+            kindLabel(item.kind),
+            relTime2(item.updated_at),
+            mock ? bi("模拟", "Mock") : null
+          ].filter(Boolean).join(" · ");
+          return /* @__PURE__ */ import_react8.default.createElement(
+            "button",
+            {
+              type: "button",
+              className: "laep-record laep-item-row",
+              onClick: () => openWorkItem(item.id)
+            },
+            /* @__PURE__ */ import_react8.default.createElement("span", { className: "laep-record-copy" }, /* @__PURE__ */ import_react8.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(item.title)), /* @__PURE__ */ import_react8.default.createElement("span", { className: "laep-record-meta" }, meta)),
+            /* @__PURE__ */ import_react8.default.createElement("span", { className: "laep-item-status" }, /* @__PURE__ */ import_react8.default.createElement(PriorityChip, { priority: item.priority }), /* @__PURE__ */ import_react8.default.createElement(Pill, { s: item.status })),
+            /* @__PURE__ */ import_react8.default.createElement("span", { className: "laep-record-trailing", "aria-hidden": "true" }, "›")
           );
         }
-        function DeliveryRow({ delivery }) {
-          const { act } = useWorkspace();
-          const { api } = useHost();
-          const { t, relTime: relTime2 } = useLanguage();
-          const mr = delivery.mr ?? {};
-          const mrUrl = mr.url ?? mr.web_url ?? null;
-          return /* @__PURE__ */ import_react8.default.createElement(
-            "div",
-            {
-              style: {
-                borderTop: `1px solid ${T.hairline}`,
-                padding: "8px 0",
-                display: "flex",
-                gap: 10,
-                alignItems: "baseline",
-                flexWrap: "wrap"
-              }
-            },
-            /* @__PURE__ */ import_react8.default.createElement(Pill, { s: delivery.status }),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...TYPO.body, flex: "1 1 160px", overflowWrap: "anywhere" } }, delivery.title ?? delivery.kind ?? ""),
-            mrUrl ? /* @__PURE__ */ import_react8.default.createElement(
-              "a",
-              {
-                href: mrUrl,
-                target: "_blank",
-                rel: "noreferrer",
-                style: { ...TYPO.meta, color: T.link, whiteSpace: "nowrap" }
-              },
-              `${t("mergeRequest")} !${mr.iid ?? ""}`
-            ) : /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, `${t("mergeRequest")} —`),
-            delivery.branch && /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...mono, color: T.fg3, fontSize: 11 } }, delivery.branch),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { flex: 1 } }),
-            delivery.attempts > 0 && /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, fontVariantNumeric: "tabular-nums" } }, `${delivery.attempts} ${t("retryCount")}`),
-            delivery.last_error && /* @__PURE__ */ import_react8.default.createElement(
-              "span",
-              {
-                title: delivery.last_error,
-                style: {
-                  ...TYPO.meta,
-                  color: T.err,
-                  maxWidth: 260,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap"
-                }
-              },
-              delivery.last_error
-            ),
-            /* @__PURE__ */ import_react8.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, whiteSpace: "nowrap" } }, relTime2(delivery.updated_at ?? delivery.created_at)),
-            delivery.status === "dead" && /* @__PURE__ */ import_react8.default.createElement(
-              PrimButton,
-              {
-                variant: "text",
-                onClick: () => act(
-                  "delivery:" + delivery.id,
-                  () => api(`deliveries/${delivery.id}/retry`, { body: {} })
-                )
-              },
-              t("deliveryRetry")
-            )
+
+        // client-src/issue-list.jsx
+        var STATUSES = ["new", "accepted", "active", "blocked", "done", "cancelled", "archived"];
+        var PRIORITIES = ["P0", "P1", "P2", "P3"];
+        var PAGE_SIZE = 12;
+        var DEFAULTS = { query: "", status: "", priority: "", kind: "", label: "" };
+        function IssueList() {
+          const { workItems, setCreating } = useWorkspace();
+          const { bi, t, statusLabel: statusLabel2, kindLabel, priorityLabel, priorityDesc } = useLanguage();
+          const [filters, setFilters] = (0, import_react9.useState)(DEFAULTS);
+          const [page, setPage] = (0, import_react9.useState)(1);
+          const query = filters.query.trim().toLowerCase();
+          const filtered = workItems.filter(
+            (item) => (!filters.status || item.status === filters.status) && (!filters.priority || item.priority === filters.priority) && (!filters.kind || item.kind === filters.kind) && (!filters.label || item.subsystem_tags?.includes(filters.label)) && (!query || [item.title, item.description, item.source_ref?.id, ...item.subsystem_tags ?? []].join(" ").toLowerCase().includes(query))
           );
+          const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+          const current = Math.min(page, pageCount);
+          const start = (current - 1) * PAGE_SIZE;
+          const results = filtered.slice(start, start + PAGE_SIZE);
+          const kinds = [...new Set(workItems.map((item) => item.kind).filter(Boolean))].sort();
+          const labels = [...new Set(workItems.flatMap((item) => item.subsystem_tags ?? []))].sort();
+          const hasFilters = Object.values(filters).some(Boolean);
+          const setFilter = (id, value) => {
+            setFilters((previous) => ({ ...previous, [id]: value }));
+            setPage(1);
+          };
+          const reset = () => {
+            setFilters(DEFAULTS);
+            setPage(1);
+          };
+          const select = (id, label, options) => /* @__PURE__ */ import_react9.default.createElement(
+            "select",
+            {
+              className: "laep-select",
+              "aria-label": label,
+              value: filters[id],
+              onChange: (event) => setFilter(id, event.target.value)
+            },
+            /* @__PURE__ */ import_react9.default.createElement("option", { value: "" }, label),
+            options.map(([value, name]) => /* @__PURE__ */ import_react9.default.createElement("option", { key: value, value }, name))
+          );
+          return /* @__PURE__ */ import_react9.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react9.default.createElement("div", { className: "laep-list-toolbar" }, /* @__PURE__ */ import_react9.default.createElement(
+            PrimInput,
+            {
+              type: "search",
+              "aria-label": bi("搜索工单", "Search work items"),
+              value: filters.query,
+              onChange: (event) => setFilter("query", event.target.value),
+              placeholder: bi(
+                "搜索标题、描述或 Issue 编号",
+                "Search title, description, or issue number"
+              )
+            }
+          ), select(
+            "status",
+            bi("全部状态", "All statuses"),
+            STATUSES.map((value) => [value, statusLabel2(value)])
+          ), /* @__PURE__ */ import_react9.default.createElement("details", { className: "laep-disclosure laep-list-filters" }, /* @__PURE__ */ import_react9.default.createElement("summary", null, bi("更多筛选", "More filters"), Object.values(filters).slice(2).filter(Boolean).length > 0 && " •"), /* @__PURE__ */ import_react9.default.createElement("div", { className: "laep-list-toolbar" }, select(
+            "priority",
+            bi("全部优先级", "All priorities"),
+            PRIORITIES.map((value) => [
+              value,
+              `${value} · ${priorityLabel(value)}`
+            ])
+          ), select(
+            "kind",
+            bi("全部类型", "All types"),
+            kinds.map((value) => [value, kindLabel(value)])
+          ), select(
+            "label",
+            bi("全部标签", "All labels"),
+            labels.map((value) => [value, value])
+          )), /* @__PURE__ */ import_react9.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react9.default.createElement("summary", null, bi("优先级说明", "Priority criteria")), /* @__PURE__ */ import_react9.default.createElement("dl", { className: "laep-patch-identifiers" }, PRIORITIES.map((priority) => /* @__PURE__ */ import_react9.default.createElement(import_react9.default.Fragment, { key: priority }, /* @__PURE__ */ import_react9.default.createElement("dt", null, priority, " · ", priorityLabel(priority)), /* @__PURE__ */ import_react9.default.createElement("dd", null, priorityDesc(priority))))))), hasFilters && /* @__PURE__ */ import_react9.default.createElement(PrimButton, { variant: "text", onClick: reset }, bi("清除筛选", "Clear filters"))), results.length ? results.map((item) => /* @__PURE__ */ import_react9.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react9.default.createElement(
+            EmptyState,
+            {
+              action: /* @__PURE__ */ import_react9.default.createElement(
+                PrimButton,
+                {
+                  variant: "text",
+                  onClick: hasFilters ? reset : () => setCreating(true)
+                },
+                hasFilters ? bi("清除筛选", "Clear filters") : t("newWorkItem")
+              )
+            },
+            hasFilters ? bi("没有符合筛选条件的工单。", "No work items match these filters.") : bi("暂无工单。", "No work items yet.")
+          ), filtered.length > 0 && /* @__PURE__ */ import_react9.default.createElement("div", { className: "laep-list-footer" }, /* @__PURE__ */ import_react9.default.createElement("span", { role: "status" }, start + 1, "–", start + results.length, " / ", filtered.length), pageCount > 1 && /* @__PURE__ */ import_react9.default.createElement("div", { className: "laep-list-toolbar" }, /* @__PURE__ */ import_react9.default.createElement(
+            PrimButton,
+            {
+              disabled: current === 1,
+              onClick: () => setPage(current - 1)
+            },
+            bi("上一页", "Previous")
+          ), /* @__PURE__ */ import_react9.default.createElement(
+            PrimButton,
+            {
+              disabled: current === pageCount,
+              onClick: () => setPage(current + 1)
+            },
+            bi("下一页", "Next")
+          ))));
         }
 
         // client-src/issue-detail.jsx
-        var import_react13 = __toESM(require("react"), 1);
+        var import_react15 = __toESM(require("react"), 1);
 
         // client-src/task-graph.jsx
-        var import_react9 = __toESM(require("react"), 1);
+        var import_react10 = __toESM(require("react"), 1);
         function layoutDag(nodes, { nodeWidth, nodeHeight, columnGap, rowGap, inset, hopOver = false }) {
           const byId = new Map(nodes.map((node) => [node.id, node]));
           const ranks = /* @__PURE__ */ new Map();
@@ -2581,7 +2430,7 @@ window.__ModuleLoader__.load({
           const evidence = attempt.output?.execution_evidence;
           const observed = evidence?.observed_model;
           const usage = attemptUsage(attempt);
-          return /* @__PURE__ */ import_react9.default.createElement("details", { open, style: { borderTop: `1px solid ${T.hairline}`, padding: "9px 0" } }, /* @__PURE__ */ import_react9.default.createElement("summary", { style: { cursor: "pointer", color: T.fg, listStyle: "none" } }, /* @__PURE__ */ import_react9.default.createElement("b", { style: { fontSize: FS.title } }, `${bi("尝试", "Attempt")} ${attempt.number}`), /* @__PURE__ */ import_react9.default.createElement("span", { style: { margin: "0 7px" } }, /* @__PURE__ */ import_react9.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react9.default.createElement("span", { style: meta }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react9.default.createElement("span", { style: { ...meta, marginLeft: 7 } }, bi("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react9.default.createElement("div", { style: { ...meta, marginTop: 7 } }, [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")), evidence && /* @__PURE__ */ import_react9.default.createElement("div", { style: meta }, bi("实际模型", "Observed model"), " ", observed ? [observed.provider, observed.model].filter(Boolean).join("/") : bi("未采集", "Unavailable"), evidence.executor ? ` · exec:${evidence.executor}` : "", evidence.preset ? ` · ${evidence.preset}` : "", evidence.condensed ? ` · ${bi("已压缩上下文", "Condensed")}` : ""), Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && /* @__PURE__ */ import_react9.default.createElement(
+          return /* @__PURE__ */ import_react10.default.createElement("details", { open, style: { borderTop: `1px solid ${T.hairline}`, padding: "9px 0" } }, /* @__PURE__ */ import_react10.default.createElement("summary", { style: { cursor: "pointer", color: T.fg, listStyle: "none" } }, /* @__PURE__ */ import_react10.default.createElement("b", { style: { fontSize: FS.title } }, `${bi("尝试", "Attempt")} ${attempt.number}`), /* @__PURE__ */ import_react10.default.createElement("span", { style: { margin: "0 7px" } }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react10.default.createElement("span", { style: meta }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react10.default.createElement("span", { style: { ...meta, marginLeft: 7 } }, bi("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react10.default.createElement("div", { style: { ...meta, marginTop: 7 } }, [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")), evidence && /* @__PURE__ */ import_react10.default.createElement("div", { style: meta }, bi("实际模型", "Observed model"), " ", observed ? [observed.provider, observed.model].filter(Boolean).join("/") : bi("未采集", "Unavailable"), evidence.executor ? ` · exec:${evidence.executor}` : "", evidence.preset ? ` · ${evidence.preset}` : "", evidence.condensed ? ` · ${bi("已压缩上下文", "Condensed")}` : ""), Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
               style: {
@@ -2592,9 +2441,9 @@ window.__ModuleLoader__.load({
                 fontSize: FS.hint
               }
             },
-            /* @__PURE__ */ import_react9.default.createElement("b", { style: { color: T.fg2 } }, bi("子任务清单 (TaskTracker)", "TaskTracker checklist")),
-            /* @__PURE__ */ import_react9.default.createElement("ul", { style: { margin: "4px 0 0", paddingLeft: 18 } }, attempt.output.subtasks.map((st, idx) => /* @__PURE__ */ import_react9.default.createElement("li", { key: st.id ?? idx, style: { color: st.status === "done" ? T.ok : T.fg2 } }, `[${st.status ?? "todo"}] ${st.title ?? st.id}`)))
-          ), (attempt.output?.stuck_alert || attempt.output?.budget_alert) && /* @__PURE__ */ import_react9.default.createElement(
+            /* @__PURE__ */ import_react10.default.createElement("b", { style: { color: T.fg2 } }, bi("子任务清单 (TaskTracker)", "TaskTracker checklist")),
+            /* @__PURE__ */ import_react10.default.createElement("ul", { style: { margin: "4px 0 0", paddingLeft: 18 } }, attempt.output.subtasks.map((st, idx) => /* @__PURE__ */ import_react10.default.createElement("li", { key: st.id ?? idx, style: { color: st.status === "done" ? T.ok : T.fg2 } }, `[${st.status ?? "todo"}] ${st.title ?? st.id}`)))
+          ), (attempt.output?.stuck_alert || attempt.output?.budget_alert) && /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
               style: {
@@ -2606,9 +2455,9 @@ window.__ModuleLoader__.load({
                 color: T.warn
               }
             },
-            attempt.output?.stuck_alert && /* @__PURE__ */ import_react9.default.createElement("div", null, bi("卡死告警：", "Stuck alert: ") + (attempt.output.stuck_alert.reason ?? JSON.stringify(attempt.output.stuck_alert))),
-            attempt.output?.budget_alert && /* @__PURE__ */ import_react9.default.createElement("div", null, bi("预算告警：", "Budget alert: ") + (attempt.output.budget_alert.reason ?? JSON.stringify(attempt.output.budget_alert)))
-          ), /* @__PURE__ */ import_react9.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react9.default.createElement(UsageMeter, { usage })), /* @__PURE__ */ import_react9.default.createElement(Evidence, { label: bi("输入摘要", "Input summary"), value: attempt.input_summary }), /* @__PURE__ */ import_react9.default.createElement(Evidence, { label: bi("执行结论", "Outcome"), value: attempt.output ?? attempt.error }), (attempt.error || attempt.output?.summary) && /* @__PURE__ */ import_react9.default.createElement(
+            attempt.output?.stuck_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("卡死告警：", "Stuck alert: ") + (attempt.output.stuck_alert.reason ?? JSON.stringify(attempt.output.stuck_alert))),
+            attempt.output?.budget_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("预算告警：", "Budget alert: ") + (attempt.output.budget_alert.reason ?? JSON.stringify(attempt.output.budget_alert)))
+          ), /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react10.default.createElement(UsageMeter, { usage })), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("输入摘要", "Input summary"), value: attempt.input_summary }), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("执行结论", "Outcome"), value: attempt.output ?? attempt.error }), (attempt.error || attempt.output?.summary) && /* @__PURE__ */ import_react10.default.createElement(
             "p",
             {
               style: {
@@ -2619,7 +2468,7 @@ window.__ModuleLoader__.load({
               }
             },
             attempt.error || attempt.output.summary
-          ), attempt.session_id && /* @__PURE__ */ import_react9.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react9.default.createElement(
+          ), attempt.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react10.default.createElement(
             PrimButton,
             {
               onClick: () => openSession({
@@ -2634,7 +2483,7 @@ window.__ModuleLoader__.load({
         function TaskGraph({ run, openSession, inspectedTask }) {
           const { bi } = useLanguage();
           const tasks = run.tasks ?? [];
-          const [selectedId, setSelectedId] = (0, import_react9.useState)(inspectedTask?.id ?? null);
+          const [selectedId, setSelectedId] = (0, import_react10.useState)(inspectedTask?.id ?? null);
           const selected = tasks.find((task) => task.id === selectedId) ?? tasks.find((task) => task.status === "running" || task.status === "waiting_human") ?? tasks.find((task) => task.status === "failed") ?? tasks.find((task) => task.attempts?.length) ?? tasks[0];
           const nodeWidth = 172;
           const nodeHeight = 96;
@@ -2646,9 +2495,9 @@ window.__ModuleLoader__.load({
             inset: 6,
             hopOver: true
           }) : null;
-          const scroller = (0, import_react9.useRef)(null);
-          const [overflowing, setOverflowing] = (0, import_react9.useState)(false);
-          (0, import_react9.useEffect)(() => {
+          const scroller = (0, import_react10.useRef)(null);
+          const [overflowing, setOverflowing] = (0, import_react10.useState)(false);
+          (0, import_react10.useEffect)(() => {
             const el = scroller.current;
             if (!el) return void 0;
             const measure = () => setOverflowing(el.scrollWidth > el.clientWidth + 2);
@@ -2657,7 +2506,7 @@ window.__ModuleLoader__.load({
             observer.observe(el);
             return () => observer.disconnect();
           }, [layout?.width, tasks.length]);
-          (0, import_react9.useEffect)(() => {
+          (0, import_react10.useEffect)(() => {
             const el = scroller.current;
             if (!el || !selected) return;
             const node = el.querySelector('[data-selected="true"]');
@@ -2679,7 +2528,7 @@ window.__ModuleLoader__.load({
           }
           const attempts = selected.attempts ?? [];
           const selectedTone = STATUS_META[selected.status]?.color ?? T.fg3;
-          return /* @__PURE__ */ import_react9.default.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ import_react9.default.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ import_react9.default.createElement(
+          return /* @__PURE__ */ import_react10.default.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ import_react10.default.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
               ref: scroller,
@@ -2690,12 +2539,12 @@ window.__ModuleLoader__.load({
               ),
               style: { overflow: "auto", padding: "4px 0" }
             },
-            /* @__PURE__ */ import_react9.default.createElement(
+            /* @__PURE__ */ import_react10.default.createElement(
               "div",
               {
                 style: { position: "relative", width: layout.width, height: layout.height }
               },
-              /* @__PURE__ */ import_react9.default.createElement(
+              /* @__PURE__ */ import_react10.default.createElement(
                 "svg",
                 {
                   width: layout.width,
@@ -2706,7 +2555,7 @@ window.__ModuleLoader__.load({
                 layout.edges.map((edge) => {
                   const onChain = chain.has(edge.toId) && chain.has(edge.fromId);
                   const active = edge.toId === selected.id || edge.fromId === selected.id;
-                  return /* @__PURE__ */ import_react9.default.createElement(
+                  return /* @__PURE__ */ import_react10.default.createElement(
                     "path",
                     {
                       key: edge.key,
@@ -2725,7 +2574,7 @@ window.__ModuleLoader__.load({
                 const tone = STATUS_META[task.status]?.color ?? T.fg3;
                 const onChain = chain.has(task.id);
                 const lastAttempt = (task.attempts ?? []).at(-1);
-                return /* @__PURE__ */ import_react9.default.createElement(
+                return /* @__PURE__ */ import_react10.default.createElement(
                   "button",
                   {
                     key: task.id,
@@ -2752,7 +2601,7 @@ window.__ModuleLoader__.load({
                       transition: "background-color 150ms ease-out, border-color 150ms ease-out"
                     }
                   },
-                  /* @__PURE__ */ import_react9.default.createElement(
+                  /* @__PURE__ */ import_react10.default.createElement(
                     "b",
                     {
                       style: {
@@ -2767,7 +2616,7 @@ window.__ModuleLoader__.load({
                     },
                     task.title
                   ),
-                  /* @__PURE__ */ import_react9.default.createElement(
+                  /* @__PURE__ */ import_react10.default.createElement(
                     "div",
                     {
                       style: {
@@ -2785,11 +2634,11 @@ window.__ModuleLoader__.load({
                       formatElapsed(lastAttempt?.duration_ms)
                     ].filter(Boolean).join(" · ")
                   ),
-                  /* @__PURE__ */ import_react9.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } }, /* @__PURE__ */ import_react9.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: 10, color: T.accent } }, `+${task.subagents.length} sub`))
+                  /* @__PURE__ */ import_react10.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 10, color: T.accent } }, `+${task.subagents.length} sub`))
                 );
               })
             )
-          ), overflowing && /* @__PURE__ */ import_react9.default.createElement(
+          ), overflowing && /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
               "aria-hidden": true,
@@ -2803,10 +2652,10 @@ window.__ModuleLoader__.load({
                 background: "linear-gradient(to right, transparent, var(--dsw-alias-bg-base, rgba(0,0,0,.04)))"
               }
             }
-          )), /* @__PURE__ */ import_react9.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } }, overflowing ? bi(
+          )), /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } }, overflowing ? bi(
             "横向滚动查看完整依赖链，点击节点查看步骤详情",
             "Scroll horizontally for the full chain; select a node for details"
-          ) : bi("点击节点查看步骤详情", "Select a node for details")), /* @__PURE__ */ import_react9.default.createElement(
+          ) : bi("点击节点查看步骤详情", "Select a node for details")), /* @__PURE__ */ import_react10.default.createElement(
             "section",
             {
               key: selected.id,
@@ -2818,7 +2667,7 @@ window.__ModuleLoader__.load({
                 borderLeft: `3px solid ${selectedTone}`
               }
             },
-            /* @__PURE__ */ import_react9.default.createElement(
+            /* @__PURE__ */ import_react10.default.createElement(
               "div",
               {
                 style: {
@@ -2829,23 +2678,23 @@ window.__ModuleLoader__.load({
                   paddingBottom: 7
                 }
               },
-              /* @__PURE__ */ import_react9.default.createElement("b", { style: { fontSize: FS.title } }, selected.title),
-              /* @__PURE__ */ import_react9.default.createElement(Pill, { s: selected.status }),
-              selected.executor && /* @__PURE__ */ import_react9.default.createElement(TagChip, { tag: `exec:${selected.executor}`, compact: true }),
-              selected.model_route && /* @__PURE__ */ import_react9.default.createElement(TagChip, { tag: `route:${selected.model_route}`, compact: true }),
-              selected.verifier_profile && /* @__PURE__ */ import_react9.default.createElement(TagChip, { tag: `verify:${selected.verifier_profile}`, compact: true }),
-              Array.isArray(selected.subagents) && selected.subagents.length > 0 && /* @__PURE__ */ import_react9.default.createElement(
+              /* @__PURE__ */ import_react10.default.createElement("b", { style: { fontSize: FS.title } }, selected.title),
+              /* @__PURE__ */ import_react10.default.createElement(Pill, { s: selected.status }),
+              selected.executor && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `exec:${selected.executor}`, compact: true }),
+              selected.model_route && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `route:${selected.model_route}`, compact: true }),
+              selected.verifier_profile && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `verify:${selected.verifier_profile}`, compact: true }),
+              Array.isArray(selected.subagents) && selected.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement(
                 TagChip,
                 {
                   tag: `subagents:${selected.subagents.length}`,
                   compact: true
                 }
               ),
-              /* @__PURE__ */ import_react9.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, bi("节点时间线", "Task timeline"))
+              /* @__PURE__ */ import_react10.default.createElement("span", { style: { flex: 1 } }),
+              /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, bi("节点时间线", "Task timeline"))
             ),
-            selected.depends_on?.length > 0 && /* @__PURE__ */ import_react9.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 7 } }, `${bi("依赖 · ", "Depends on · ")}${selected.depends_on.map((id) => layout.byId.get(id)?.title ?? id).join(", ")}`),
-            attempts.length ? attempts.map((attempt, index) => /* @__PURE__ */ import_react9.default.createElement(
+            selected.depends_on?.length > 0 && /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 7 } }, `${bi("依赖 · ", "Depends on · ")}${selected.depends_on.map((id) => layout.byId.get(id)?.title ?? id).join(", ")}`),
+            attempts.length ? attempts.map((attempt, index) => /* @__PURE__ */ import_react10.default.createElement(
               AttemptEvidence,
               {
                 key: attempt.number,
@@ -2854,11 +2703,11 @@ window.__ModuleLoader__.load({
                 openSession,
                 open: attempt.number === inspectedTask?.inspected_attempt && selected.id === inspectedTask?.id || index === attempts.length - 1
               }
-            )) : /* @__PURE__ */ import_react9.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3 } }, selected.attempt_count ? bi(
+            )) : /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3 } }, selected.attempt_count ? bi(
               `已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`,
               `${selected.attempt_count} attempt(s) counted; structured details were not captured`
             ) : bi("暂无执行尝试", "No execution attempts recorded")),
-            !attempts.length && selected.session_id && /* @__PURE__ */ import_react9.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react9.default.createElement(PrimButton, { onClick: () => openSession(selected) }, bi("查看提示词与会话", "Open prompt and conversation")))
+            !attempts.length && selected.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react10.default.createElement(PrimButton, { onClick: () => openSession(selected) }, bi("查看提示词与会话", "Open prompt and conversation")))
           ));
         }
         function WorkflowGraph({ workflow }) {
@@ -2874,7 +2723,7 @@ window.__ModuleLoader__.load({
             rowGap: 12,
             inset: 5
           });
-          return /* @__PURE__ */ import_react9.default.createElement(
+          return /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
               style: { overflow: "auto", padding: "4px 0" },
@@ -2884,7 +2733,7 @@ window.__ModuleLoader__.load({
                 "Workflow dependency graph, scroll horizontally"
               )
             },
-            /* @__PURE__ */ import_react9.default.createElement("div", { style: { position: "relative", width: layout.width, height: layout.height } }, /* @__PURE__ */ import_react9.default.createElement(
+            /* @__PURE__ */ import_react10.default.createElement("div", { style: { position: "relative", width: layout.width, height: layout.height } }, /* @__PURE__ */ import_react10.default.createElement(
               "svg",
               {
                 width: layout.width,
@@ -2892,7 +2741,7 @@ window.__ModuleLoader__.load({
                 "aria-hidden": "true",
                 style: { position: "absolute", inset: 0, pointerEvents: "none" }
               },
-              layout.edges.map((edge) => /* @__PURE__ */ import_react9.default.createElement(
+              layout.edges.map((edge) => /* @__PURE__ */ import_react10.default.createElement(
                 "path",
                 {
                   key: edge.key,
@@ -2904,7 +2753,7 @@ window.__ModuleLoader__.load({
               ))
             ), tasks.map((task) => {
               const { x, y } = layout.positions.get(task.id);
-              return /* @__PURE__ */ import_react9.default.createElement(
+              return /* @__PURE__ */ import_react10.default.createElement(
                 "article",
                 {
                   key: task.id,
@@ -2922,14 +2771,14 @@ window.__ModuleLoader__.load({
                     gap: 3
                   }
                 },
-                /* @__PURE__ */ import_react9.default.createElement("b", { style: { fontSize: FS.title } }, task.title ?? task.id),
-                /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, task.role ?? task.type ?? ""),
-                /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, [
+                /* @__PURE__ */ import_react10.default.createElement("b", { style: { fontSize: FS.title } }, task.title ?? task.id),
+                /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, task.role ?? task.type ?? ""),
+                /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, [
                   task.executor && `exec:${task.executor}`,
                   task.model_route && `model:${task.model_route}`,
                   task.tool_policy
                 ].filter(Boolean).join(" · ") || "—"),
-                /* @__PURE__ */ import_react9.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, [
+                /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, [
                   bi(
                     `${task.acceptance?.length ?? 0} 项验收标准`,
                     `${task.acceptance?.length ?? 0} acceptance criteria`
@@ -2941,12 +2790,180 @@ window.__ModuleLoader__.load({
           );
         }
 
-        // client-src/patch-review.jsx
+        // client-src/runs.jsx
         var import_react11 = __toESM(require("react"), 1);
+        var STATUS_FILTERS = [
+          ["all", ["全部状态", "All statuses"], null],
+          ["review", ["待审批", "Needs decision"], ["waiting_human"]],
+          ["attention", ["待排查", "Needs attention"], ["failed", "paused"]],
+          ["active", ["进行中", "In progress"], ["queued", "running"]],
+          ["finished", ["已结束", "Finished"], ["succeeded", "cancelled"]]
+        ];
+        var DONE = ["succeeded", "skipped"];
+        function patchForRun(patches, run) {
+          if (!run) return null;
+          if (run.patchset_id) return patches.find((patch) => patch.id === run.patchset_id) ?? null;
+          const matches = patches.filter((patch) => patch.run_id === run.id);
+          return matches.length === 1 ? matches[0] : null;
+        }
+        function nextTask(tasks) {
+          for (const status of ["waiting_human", "running", "failed", "ready", "pending"]) {
+            const task = tasks.find((candidate) => candidate.status === status);
+            if (task) return task;
+          }
+          return null;
+        }
+        function RunBrief({ run, onDone, onPatch, onEvidence, expandedControls = false, patchReady }) {
+          const { bi } = useLanguage();
+          const tasks = run.tasks ?? [];
+          const task = nextTask(tasks);
+          const completed = tasks.filter((step) => DONE.includes(step.status)).length;
+          const terminal = ["succeeded", "cancelled"].includes(run.status);
+          const waiting = run.status === "waiting_human" && task?.status === "waiting_human";
+          const governed = run.governance?.enforce_runner_completion ?? ["llvm.issue-fix", "repo.issue-fix"].includes(run.workflow_id);
+          const needsPatch = waiting && task.task_type === "human_checkpoint" && governed;
+          const canDecide = waiting && (!governed || task.task_type === "human_checkpoint");
+          const text = {
+            paused: bi("恢复运行后可继续推进步骤。", "Resume this run to continue its steps."),
+            queued: bi(
+              "在 DSH 会话中调用 laep_run_next_task 推进此运行。",
+              "Use laep_run_next_task in a DSH session to advance this run."
+            ),
+            running: task?.status === "running" ? bi("Agent 正在执行当前步骤。", "An Agent is working on this step.") : bi("在 DSH 会话中推进下一步。", "Advance the next step from a DSH session."),
+            waiting_human: needsPatch ? patchReady === true ? bi(
+              "补丁已通过质量门，可以完成人工检查点。",
+              "The patch passed its gate. You can complete the checkpoint."
+            ) : bi(
+              "检查此运行的验证结果与评审，再完成维护者审批。",
+              "Review this run’s checks and findings before completing maintainer approval."
+            ) : canDecide ? bi("记录检查结论后即可继续。", "Record the checkpoint decision to continue.") : bi("查看阻塞原因后重试运行。", "Inspect the blocker before retrying."),
+            failed: bi(
+              "查看失败步骤的证据，确认原因后重试。",
+              "Inspect the failing step before retrying."
+            ),
+            succeeded: bi("所有必要步骤已结束。", "All required steps are complete."),
+            cancelled: bi("此运行已取消。", "This run was cancelled.")
+          }[run.status];
+          return /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-brief" }, tasks.length > 0 && /* @__PURE__ */ import_react11.default.createElement("label", { className: "laep-progress" }, /* @__PURE__ */ import_react11.default.createElement("span", null, bi(
+            `已完成 ${completed} / ${tasks.length} 步`,
+            `${completed} / ${tasks.length} steps complete`
+          )), /* @__PURE__ */ import_react11.default.createElement("progress", { value: completed, max: tasks.length })), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-next", "data-status": run.status }, /* @__PURE__ */ import_react11.default.createElement("div", null, /* @__PURE__ */ import_react11.default.createElement("strong", null, !terminal && task?.title || bi("运行进展", "Run progress")), text && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-muted" }, text), !terminal && (task?.error || task?.output?.summary) && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-output" }, task.error || task.output.summary)), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, needsPatch && patchReady !== true && onPatch && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "primary", onClick: () => onPatch(task.patchset_id) }, bi("查看补丁与审批", "Open patch and approval")), canDecide && (!needsPatch || patchReady === true) && /* @__PURE__ */ import_react11.default.createElement(CheckpointActions, { task, onDone }), onEvidence && !terminal && task && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: onEvidence }, bi("查看步骤证据", "Inspect step evidence")), /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "primary", emphasizePrimary: true }), expandedControls && run.status !== "failed" && /* @__PURE__ */ import_react11.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react11.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "secondary" }))))));
+        }
+        function RunDetails({ run, detail, reload, isLoading, failed }) {
+          const { itemTitle, openWorkItem, openTaskSession, cc, loadPatch, patchDetails } = useWorkspace();
+          const { bi, t, fmtTime: fmtTime2 } = useLanguage();
+          const [tab, setTab] = (0, import_react11.useState)("steps");
+          const data = detail ?? run;
+          const tasks = data.tasks ?? [];
+          const latest = patchForRun(cc?.patchsets ?? [], data);
+          const checkpoint = tasks.find(
+            (task) => task.status === "waiting_human" && task.task_type === "human_checkpoint"
+          );
+          const gateId = checkpoint && (checkpoint.patchset_id || latest?.id);
+          (0, import_react11.useEffect)(() => {
+            if (gateId) loadPatch(gateId);
+          }, [gateId, loadPatch]);
+          const openPatch = (patchId) => openWorkItem(data.work_item_id, "changes", patchId || latest?.id, data.id);
+          return /* @__PURE__ */ import_react11.default.createElement("section", { className: "laep-sheet laep-run-detail" }, /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-sheet-header" }, /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-meta" }, data.workflow_id, "@", data.workflow_version), /* @__PURE__ */ import_react11.default.createElement(Pill, { s: data.status })), /* @__PURE__ */ import_react11.default.createElement("h2", { className: "laep-run-title" }, stripMockPrefix(itemTitle(data.work_item_id))), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-record-meta" }, fmtTime2(data.created_at), elapsedOf(data) != null && ` · ${formatElapsed(elapsedOf(data))}`), /* @__PURE__ */ import_react11.default.createElement(
+            RunBrief,
+            {
+              run: data,
+              onDone: reload,
+              onPatch: openPatch,
+              patchReady: gateId && patchDetails[gateId]?.gate?.ready,
+              onEvidence: () => setTab("evidence")
+            }
+          ), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions laep-run-menu" }, /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: () => openWorkItem(data.work_item_id) }, bi("打开工单", "Open work item")), latest && (!checkpoint || patchDetails[gateId]?.gate?.ready) && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: () => openPatch(latest.id) }, bi("查看补丁", "Open patch")), data.status !== "failed" && /* @__PURE__ */ import_react11.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react11.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run: data, onDone: reload, mode: "secondary" })))), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-segments", role: "group", "aria-label": bi("运行详情", "Run detail") }, [
+            ["steps", bi("步骤", "Steps")],
+            ["evidence", bi("任务证据", "Task evidence")],
+            ["history", bi("运行记录", "History")]
+          ].map(([id, label]) => /* @__PURE__ */ import_react11.default.createElement(
+            "button",
+            {
+              key: id,
+              type: "button",
+              "aria-pressed": tab === id,
+              onClick: () => setTab(id)
+            },
+            label
+          ))), isLoading && !detail && (tab !== "steps" || !tasks.length) && /* @__PURE__ */ import_react11.default.createElement(Skeleton, { rows: 3, height: 15 }), failed && !detail && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-fetch-error" }, bi("运行详情加载失败", "Run details could not be loaded"), /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: reload }, bi("重新加载", "Reload"))), tab === "steps" && tasks.map((task) => /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-record", key: task.id }, /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-copy" }, task.title), /* @__PURE__ */ import_react11.default.createElement(Pill, { s: task.status }))), tab === "evidence" && detail && /* @__PURE__ */ import_react11.default.createElement(import_react11.default.Fragment, null, /* @__PURE__ */ import_react11.default.createElement(UsageMeter, { usage: sumTasksUsage(tasks) }), /* @__PURE__ */ import_react11.default.createElement(TaskGraph, { run: detail, openSession: openTaskSession }), /* @__PURE__ */ import_react11.default.createElement(
+            Evidence,
+            {
+              label: bi("固定版本执行契约", "Pinned execution contract"),
+              value: detail.execution_contract ?? detail.definition
+            }
+          )), tab === "history" && detail && /* @__PURE__ */ import_react11.default.createElement(Timeline, { events: detail.events ?? [], tasks, empty: t("noHistory") }));
+        }
+        function Runs() {
+          const { runs, runTasks, itemTitle, focusRun, setFocusRun, loadRun, reloadRun } = useWorkspace();
+          const { bi, relTime: relTime2 } = useLanguage();
+          const [status, setStatus] = (0, import_react11.useState)("all");
+          const [load, setLoad] = (0, import_react11.useState)(null);
+          const allowed = STATUS_FILTERS.find(([id]) => id === status)?.[2];
+          const visible = runs.filter((run) => !allowed || allowed.includes(run.status));
+          const activeId = status === "all" && focusRun || visible.find((run) => run.id === focusRun)?.id || visible[0]?.id;
+          const selected = activeId ? runTasks[activeId] : null;
+          const active = visible.find((run) => run.id === activeId) ?? selected;
+          const updateTime = active?.updated_at;
+          const isStale = Boolean(selected && updateTime && selected.updated_at !== updateTime);
+          (0, import_react11.useEffect)(() => {
+            if (!activeId) return void 0;
+            let ignore = false;
+            setLoad(null);
+            loadRun(activeId, { force: isStale }).then((result) => {
+              if (!ignore) setLoad({ id: activeId, failed: !result });
+            });
+            return () => {
+              ignore = true;
+            };
+          }, [activeId, updateTime, isStale, loadRun]);
+          const reload = async () => {
+            setLoad(null);
+            const result = await reloadRun(activeId);
+            setLoad({ id: activeId, failed: !result });
+          };
+          return /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-grid" }, /* @__PURE__ */ import_react11.default.createElement("section", { className: "laep-sheet laep-run-list" }, /* @__PURE__ */ import_react11.default.createElement(
+            "select",
+            {
+              className: "laep-select",
+              "aria-label": bi("按运行状态筛选", "Filter runs by status"),
+              value: status,
+              onChange: (event) => {
+                setStatus(event.target.value);
+                setFocusRun(null);
+              }
+            },
+            STATUS_FILTERS.map(([id, label]) => /* @__PURE__ */ import_react11.default.createElement("option", { key: id, value: id }, bi(...label)))
+          ), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-options" }, visible.map((run) => /* @__PURE__ */ import_react11.default.createElement(
+            "button",
+            {
+              type: "button",
+              className: "laep-run-option",
+              key: run.id,
+              "aria-current": active?.id === run.id ? "true" : void 0,
+              onClick: () => setFocusRun(run.id)
+            },
+            /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(itemTitle(run.work_item_id))),
+            /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-meta" }, /* @__PURE__ */ import_react11.default.createElement(Pill, { s: run.status }), relTime2(run.created_at))
+          )), !visible.length && /* @__PURE__ */ import_react11.default.createElement(EmptyState, null, bi("没有符合条件的运行。", "No runs match this filter.")))), active ? /* @__PURE__ */ import_react11.default.createElement(
+            RunDetails,
+            {
+              key: active.id,
+              run: active,
+              detail: selected,
+              reload,
+              isLoading: load?.id !== activeId,
+              failed: load?.id === activeId && load.failed
+            }
+          ) : /* @__PURE__ */ import_react11.default.createElement("section", { className: "laep-sheet" }, activeId && load?.id !== activeId ? /* @__PURE__ */ import_react11.default.createElement(Skeleton, null) : /* @__PURE__ */ import_react11.default.createElement(EmptyState, null, activeId && load?.failed ? bi("此运行暂不可用。", "This run is unavailable.") : bi("选择一条运行查看进展。", "Select a run to see progress."))));
+        }
+
+        // client-src/patch-review.jsx
+        var import_react13 = __toESM(require("react"), 1);
 
         // client-src/diff-viewer.jsx
-        var import_react10 = __toESM(require("react"), 1);
-        var DiffViewerContext = (0, import_react10.createContext)(null);
+        var import_react12 = __toESM(require("react"), 1);
+        var DiffViewerContext = (0, import_react12.createContext)(null);
         var DIFF_THEME_TOKENS = [
           "--dsw-alias-bg-base",
           "--dsw-alias-bg-layer-1",
@@ -3014,7 +3031,7 @@ window.__ModuleLoader__.load({
             }
             .laep-diff aside a {
                 display: block; color: var(--dsw-alias-link, #9abce6);
-                padding: 5px 4px; font: 11px ui-monospace; text-decoration: none; overflow-wrap: anywhere;
+                padding: 5px 4px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; overflow-wrap: anywhere;
             }
             .laep-diff aside a:hover { text-decoration: underline; }
             .laep-diff section { padding: 12px 16px; min-width: 0; }
@@ -3025,13 +3042,13 @@ window.__ModuleLoader__.load({
                 scroll-margin-top: 44px;
             }
             .laep-diff h3 {
-                font: 12px ui-monospace; margin: 0; padding: 8px 12px;
+                font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; padding: 8px 12px;
                 background: var(--dsw-alias-bg-module-platform, #162231);
                 border-bottom: 1px solid var(--dsw-alias-border-l2, #263649);
                 display: flex; gap: 10px; align-items: baseline;
             }
             .laep-diff h3 .stat { color: var(--dsw-alias-label-tertiary, #91a3b8); font-weight: 400; }
-            .laep-diff .code { overflow: auto; font: 12px/1.6 ui-monospace; }
+            .laep-diff .code { overflow: auto; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
             .laep-diff .row {
                 display: grid;
                 grid-template-columns: 46px 46px 16px minmax(0, 1fr);
@@ -3093,32 +3110,32 @@ window.__ModuleLoader__.load({
         function DiffViewer({ diff, id, title, onClose }) {
           const { bi } = useLanguage();
           const files = diffFiles(diff, bi("Diff 元信息", "Diff metadata"));
-          return /* @__PURE__ */ import_react10.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react10.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: var(--dsw-alias-bg-base, #0b1017); }" + diffStyles), /* @__PURE__ */ import_react10.default.createElement("header", null, /* @__PURE__ */ import_react10.default.createElement("span", null, title), onClose && /* @__PURE__ */ import_react10.default.createElement("button", { type: "button", onClick: onClose, style: { float: "right" } }, bi("关闭", "Close"))), /* @__PURE__ */ import_react10.default.createElement("main", null, /* @__PURE__ */ import_react10.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react10.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react10.default.createElement("section", null, files.map(({ name, lines }, index) => {
+          return /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react12.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: var(--dsw-alias-bg-base, #0b1017); }" + diffStyles), /* @__PURE__ */ import_react12.default.createElement("header", null, /* @__PURE__ */ import_react12.default.createElement("span", null, title), onClose && /* @__PURE__ */ import_react12.default.createElement("button", { type: "button", onClick: onClose, style: { float: "right" } }, bi("关闭", "Close"))), /* @__PURE__ */ import_react12.default.createElement("main", null, /* @__PURE__ */ import_react12.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react12.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react12.default.createElement("section", null, files.map(({ name, lines }, index) => {
             const rows = annotate(lines);
             const added = rows.filter((row) => row.kind === "add").length;
             const removed = rows.filter((row) => row.kind === "del").length;
-            return /* @__PURE__ */ import_react10.default.createElement("article", { key: index, id: `${id}-${index}` }, /* @__PURE__ */ import_react10.default.createElement("h3", null, /* @__PURE__ */ import_react10.default.createElement("span", null, name), /* @__PURE__ */ import_react10.default.createElement("span", { className: "stat" }, `+${added} −${removed}`)), /* @__PURE__ */ import_react10.default.createElement("div", { className: "code" }, rows.map((row, rowIndex) => {
+            return /* @__PURE__ */ import_react12.default.createElement("article", { key: index, id: `${id}-${index}` }, /* @__PURE__ */ import_react12.default.createElement("h3", null, /* @__PURE__ */ import_react12.default.createElement("span", null, name), /* @__PURE__ */ import_react12.default.createElement("span", { className: "stat" }, `+${added} −${removed}`)), /* @__PURE__ */ import_react12.default.createElement("div", { className: "code" }, rows.map((row, rowIndex) => {
               if (row.kind === "hunk" || row.kind === "meta") {
-                return /* @__PURE__ */ import_react10.default.createElement(
+                return /* @__PURE__ */ import_react12.default.createElement(
                   "div",
                   {
                     key: rowIndex,
                     className: `row full ${row.kind}`
                   },
-                  /* @__PURE__ */ import_react10.default.createElement("span", null, row.line || " ")
+                  /* @__PURE__ */ import_react12.default.createElement("span", null, row.line || " ")
                 );
               }
-              return /* @__PURE__ */ import_react10.default.createElement("div", { key: rowIndex, className: `row ${row.kind}` }, /* @__PURE__ */ import_react10.default.createElement("span", { className: "no" }, row.old), /* @__PURE__ */ import_react10.default.createElement("span", { className: "no" }, row.next), /* @__PURE__ */ import_react10.default.createElement("span", { className: "marker" }, row.kind === "add" ? "+" : row.kind === "del" ? "−" : ""), /* @__PURE__ */ import_react10.default.createElement("span", null, row.line || " "));
+              return /* @__PURE__ */ import_react12.default.createElement("div", { key: rowIndex, className: `row ${row.kind}` }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "no" }, row.old), /* @__PURE__ */ import_react12.default.createElement("span", { className: "no" }, row.next), /* @__PURE__ */ import_react12.default.createElement("span", { className: "marker" }, row.kind === "add" ? "+" : row.kind === "del" ? "−" : ""), /* @__PURE__ */ import_react12.default.createElement("span", null, row.line || " "));
             })));
           }))));
         }
         function DiffViewerProvider({ children }) {
           const { createPortal } = useHost();
-          const [popups, setPopups] = (0, import_react10.useState)([]);
-          const [inline, setInline] = (0, import_react10.useState)(null);
-          const windows = (0, import_react10.useRef)(/* @__PURE__ */ new Map());
-          const sequence = (0, import_react10.useRef)(0);
-          (0, import_react10.useEffect)(() => {
+          const [popups, setPopups] = (0, import_react12.useState)([]);
+          const [inline, setInline] = (0, import_react12.useState)(null);
+          const windows = (0, import_react12.useRef)(/* @__PURE__ */ new Map());
+          const sequence = (0, import_react12.useRef)(0);
+          (0, import_react12.useEffect)(() => {
             const opened = windows.current;
             return () => {
               for (const [popup, onClose] of opened) {
@@ -3147,9 +3164,9 @@ window.__ModuleLoader__.load({
             setPopups((previous) => [...previous, { id, diff, title, target: popup.document.body }]);
             popup.focus();
           }
-          return /* @__PURE__ */ import_react10.default.createElement(DiffViewerContext.Provider, { value: open }, children, popups.map(
-            ({ target, ...viewer }) => createPortal(/* @__PURE__ */ import_react10.default.createElement(DiffViewer, { ...viewer }), target, viewer.id)
-          ), inline && /* @__PURE__ */ import_react10.default.createElement(
+          return /* @__PURE__ */ import_react12.default.createElement(DiffViewerContext.Provider, { value: open }, children, popups.map(
+            ({ target, ...viewer }) => createPortal(/* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...viewer }), target, viewer.id)
+          ), inline && /* @__PURE__ */ import_react12.default.createElement(
             "div",
             {
               role: "dialog",
@@ -3157,19 +3174,18 @@ window.__ModuleLoader__.load({
               "aria-label": inline.title,
               style: { position: "fixed", inset: "5%", zIndex: 60, overflow: "auto" }
             },
-            /* @__PURE__ */ import_react10.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) })
+            /* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) })
           ));
         }
         function useDiffViewer() {
-          return (0, import_react10.useContext)(DiffViewerContext);
+          return (0, import_react12.useContext)(DiffViewerContext);
         }
 
         // client-src/patch-review.jsx
-        var SMALL = { fontSize: 11, color: T.fg3 };
+        var SMALL2 = { fontSize: 11, color: T.fg3 };
         function PatchChangedFiles({ files }) {
-          const { bi } = useLanguage();
           if (!files.length) return null;
-          return /* @__PURE__ */ import_react11.default.createElement(
+          return /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               style: {
@@ -3179,11 +3195,10 @@ window.__ModuleLoader__.load({
                 marginBottom: 8
               }
             },
-            /* @__PURE__ */ import_react11.default.createElement("b", { style: { fontSize: FS.meta } }, bi("变更文件", "Changed files")),
             files.map((file, i) => {
               const fp = typeof file === "string" ? file : file.path ?? file.new_path ?? file.old_path ?? "";
               const { dir, base } = splitFilePath(fp);
-              return /* @__PURE__ */ import_react11.default.createElement(
+              return /* @__PURE__ */ import_react13.default.createElement(
                 "div",
                 {
                   key: i,
@@ -3195,42 +3210,40 @@ window.__ModuleLoader__.load({
                     color: T.fg2
                   }
                 },
-                typeof file === "string" || fp ? /* @__PURE__ */ import_react11.default.createElement(import_react11.default.Fragment, null, dir && /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: T.fg3 } }, dir), /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: T.fg } }, base)) : `${file.status ?? "M"}  ${file.old_path ?? JSON.stringify(file)}`
+                typeof file === "string" || fp ? /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, dir && /* @__PURE__ */ import_react13.default.createElement("span", { style: { color: T.fg3 } }, dir), /* @__PURE__ */ import_react13.default.createElement("span", { style: { color: T.fg } }, base)) : `${file.status ?? "M"}  ${file.old_path ?? JSON.stringify(file)}`
               );
             })
           );
         }
         function PatchGateSummary({ gate }) {
           const { bi } = useLanguage();
-          if (!gate) return /* @__PURE__ */ import_react11.default.createElement(Skeleton, { rows: 2, height: 12 });
-          return /* @__PURE__ */ import_react11.default.createElement(import_react11.default.Fragment, null, /* @__PURE__ */ import_react11.default.createElement(
-            "div",
-            {
-              style: {
-                display: "flex",
-                gap: 8,
-                flexWrap: "wrap",
-                fontSize: 11,
-                marginBottom: 8
-              }
-            },
-            /* @__PURE__ */ import_react11.default.createElement("span", null, bi("质量门：", "Quality gate:")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: gate.reviewed ? T.ok : T.fg3 } }, gate.reviewed ? bi("✓ 已评审", "✓ Reviewed") : bi("— 未评审", "— Not reviewed")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: gate.checks_passed ? T.ok : T.fg3 } }, gate.checks_passed ? bi("✓ 测试通过", "✓ Tests passed") : bi("— 无通过的检查", "— No passing checks")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: gate.approved ? T.ok : T.fg3 } }, gate.approved ? bi("✓ 已批准", "✓ Approved") : bi("— 未批准", "— Not approved")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: gate.blocking_findings ? T.err : T.fg3 } }, gate.blocking_findings ? bi(
-              `✗ ${gate.blocking_findings} 个阻塞 finding`,
-              `✗ ${gate.blocking_findings} blocking finding(s)`
-            ) : bi("✓ 无阻塞 finding", "✓ No blocking findings")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { fontWeight: 700, color: gate.ready ? T.ok : T.warn } }, gate.ready ? "READY" : "BLOCKED")
-          ), !gate.reviewed && /* @__PURE__ */ import_react11.default.createElement("p", { style: { color: T.warn, fontSize: FS.meta, margin: "0 0 8px" } }, bi(
-            "批准前需要先记录已接受的人工审查。",
-            "Record an accepted maintainer review before approval."
-          )));
+          if (!gate) return /* @__PURE__ */ import_react13.default.createElement(Skeleton, { rows: 2, height: 12 });
+          const fields = [
+            [gate.reviewed, bi("审查通过", "Review accepted"), bi("待审查", "Review pending")],
+            [
+              gate.checks_passed,
+              bi("验证通过", "Checks passed"),
+              bi("缺少通过的验证", "Passing checks missing")
+            ],
+            [
+              gate.blocking_findings === 0,
+              bi("无阻塞问题", "No blocking findings"),
+              bi(
+                `${gate.blocking_findings} 个阻塞问题`,
+                `${gate.blocking_findings} blocking findings`
+              )
+            ],
+            [
+              gate.approved,
+              bi("维护者已批准", "Maintainer approved"),
+              bi("待维护者批准", "Approval pending")
+            ]
+          ];
+          return /* @__PURE__ */ import_react13.default.createElement("ul", { className: "laep-patch-gate", "aria-label": bi("补丁质量门", "Patch quality gate") }, fields.map(([ok, passed, pending]) => /* @__PURE__ */ import_react13.default.createElement("li", { key: passed, "data-complete": ok }, /* @__PURE__ */ import_react13.default.createElement("span", { "aria-hidden": "true" }, ok ? "✓" : "○"), " ", ok ? passed : pending)));
         }
         function PatchEvidenceLists({ reviews, checks, approvals }) {
           const { bi } = useLanguage();
-          return /* @__PURE__ */ import_react11.default.createElement(import_react11.default.Fragment, null, reviews.length > 0 && /* @__PURE__ */ import_react11.default.createElement(
+          return /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, reviews.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               style: {
@@ -3239,8 +3252,8 @@ window.__ModuleLoader__.load({
                 paddingTop: 8
               }
             },
-            /* @__PURE__ */ import_react11.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("审查结论", "Reviews")),
-            reviews.slice().reverse().map((review) => /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("审查结论", "Reviews")),
+            reviews.slice().reverse().map((review) => /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 key: review.id,
@@ -3252,9 +3265,9 @@ window.__ModuleLoader__.load({
                   paddingTop: 5
                 }
               },
-              /* @__PURE__ */ import_react11.default.createElement(Pill, { s: review.status }),
-              /* @__PURE__ */ import_react11.default.createElement("span", { style: SMALL }, `${review.kind ?? "review"} · ${review.reviewer_id ?? "reviewer"}`),
-              /* @__PURE__ */ import_react11.default.createElement(
+              /* @__PURE__ */ import_react13.default.createElement(Pill, { s: review.status }),
+              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL2 }, `${review.kind ?? "review"} · ${review.reviewer_id ?? "reviewer"}`),
+              /* @__PURE__ */ import_react13.default.createElement(
                 "span",
                 {
                   style: {
@@ -3267,7 +3280,7 @@ window.__ModuleLoader__.load({
                 review.summary || bi("未填写审查摘要", "No review summary")
               )
             ))
-          ), checks.length > 0 && /* @__PURE__ */ import_react11.default.createElement(
+          ), checks.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               style: {
@@ -3276,8 +3289,8 @@ window.__ModuleLoader__.load({
                 paddingTop: 8
               }
             },
-            /* @__PURE__ */ import_react11.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("质量检查", "Quality checks")),
-            checks.slice().reverse().map((check) => /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("质量检查", "Quality checks")),
+            checks.slice().reverse().map((check) => /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 key: check.id,
@@ -3286,7 +3299,7 @@ window.__ModuleLoader__.load({
                   padding: "6px 0"
                 }
               },
-              /* @__PURE__ */ import_react11.default.createElement(
+              /* @__PURE__ */ import_react13.default.createElement(
                 "div",
                 {
                   style: {
@@ -3296,9 +3309,9 @@ window.__ModuleLoader__.load({
                     flexWrap: "wrap"
                   }
                 },
-                /* @__PURE__ */ import_react11.default.createElement(Pill, { s: check.status }),
-                /* @__PURE__ */ import_react11.default.createElement("b", { style: { fontSize: 11 } }, check.check_type ?? bi("检查", "Check")),
-                /* @__PURE__ */ import_react11.default.createElement(
+                /* @__PURE__ */ import_react13.default.createElement(Pill, { s: check.status }),
+                /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11 } }, check.check_type ?? bi("检查", "Check")),
+                /* @__PURE__ */ import_react13.default.createElement(
                   "span",
                   {
                     style: {
@@ -3311,8 +3324,8 @@ window.__ModuleLoader__.load({
                   check.command || bi("未记录命令", "No command recorded")
                 )
               ),
-              /* @__PURE__ */ import_react11.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 3 } }, check.summary || bi("未填写检查摘要", "No check summary")),
-              (check.evidence ?? []).length > 0 && /* @__PURE__ */ import_react11.default.createElement("details", { style: { marginTop: 3 } }, /* @__PURE__ */ import_react11.default.createElement(
+              /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 3 } }, check.summary || bi("未填写检查摘要", "No check summary")),
+              (check.evidence ?? []).length > 0 && /* @__PURE__ */ import_react13.default.createElement("details", { style: { marginTop: 3 } }, /* @__PURE__ */ import_react13.default.createElement(
                 "summary",
                 {
                   style: {
@@ -3325,7 +3338,7 @@ window.__ModuleLoader__.load({
                   `查看证据 · ${check.evidence.length} 项`,
                   `View evidence · ${check.evidence.length} item(s)`
                 )
-              ), /* @__PURE__ */ import_react11.default.createElement(
+              ), /* @__PURE__ */ import_react13.default.createElement(
                 "ul",
                 {
                   style: {
@@ -3335,10 +3348,10 @@ window.__ModuleLoader__.load({
                     color: T.fg2
                   }
                 },
-                check.evidence.map((evidence, i) => /* @__PURE__ */ import_react11.default.createElement("li", { key: i, style: { overflowWrap: "anywhere" } }, typeof evidence === "string" ? evidence : JSON.stringify(evidence)))
+                check.evidence.map((evidence, i) => /* @__PURE__ */ import_react13.default.createElement("li", { key: i, style: { overflowWrap: "anywhere" } }, typeof evidence === "string" ? evidence : JSON.stringify(evidence)))
               ))
             ))
-          ), approvals.length > 0 && /* @__PURE__ */ import_react11.default.createElement(
+          ), approvals.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               style: {
@@ -3347,8 +3360,8 @@ window.__ModuleLoader__.load({
                 paddingTop: 8
               }
             },
-            /* @__PURE__ */ import_react11.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("批准记录", "Approvals")),
-            approvals.slice().reverse().map((approval) => /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("批准记录", "Approvals")),
+            approvals.slice().reverse().map((approval) => /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 key: approval.id,
@@ -3359,9 +3372,9 @@ window.__ModuleLoader__.load({
                   paddingTop: 5
                 }
               },
-              /* @__PURE__ */ import_react11.default.createElement(Pill, { s: approval.decision }),
-              /* @__PURE__ */ import_react11.default.createElement("span", { style: SMALL }, `${approval.actor_id ?? bi("维护者", "Maintainer")} · ${approval.actor_role ?? ""}`),
-              /* @__PURE__ */ import_react11.default.createElement("span", { style: { flex: "1 1 100%", fontSize: 11, color: T.fg2 } }, approval.reason || bi("未填写批准理由", "No approval reason"))
+              /* @__PURE__ */ import_react13.default.createElement(Pill, { s: approval.decision }),
+              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL2 }, `${approval.actor_id ?? bi("维护者", "Maintainer")} · ${approval.actor_role ?? ""}`),
+              /* @__PURE__ */ import_react13.default.createElement("span", { style: { flex: "1 1 100%", fontSize: 11, color: T.fg2 } }, approval.reason || bi("未填写批准理由", "No approval reason"))
             ))
           ));
         }
@@ -3369,14 +3382,14 @@ window.__ModuleLoader__.load({
           const { bi, t } = useLanguage();
           const summaryLabel = kind === "approve" ? bi("批准理由", "Approval reason") : kind === "test" ? bi("实际检查结果", "Check result") : bi("审查结论", "Review summary");
           const summaryPlaceholder = kind === "approve" ? bi("批准理由", "Approval reason") : kind === "test" ? bi("实际检查结果摘要", "Summary of the observed result") : kind === "changes" ? bi("要求修改的原因", "Reason for requesting changes") : bi("审查结论", "Review summary");
-          return /* @__PURE__ */ import_react11.default.createElement(
+          return /* @__PURE__ */ import_react13.default.createElement(
             "form",
             {
               onSubmit,
               onClick: (e) => e.stopPropagation(),
               style: { flex: "1 1 100%", display: "grid", gap: 8, marginTop: 8 }
             },
-            kind === "test" && /* @__PURE__ */ import_react11.default.createElement(import_react11.default.Fragment, null, /* @__PURE__ */ import_react11.default.createElement(
+            kind === "test" && /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(
               "select",
               {
                 style: inputStyle,
@@ -3384,9 +3397,9 @@ window.__ModuleLoader__.load({
                 value: draft.check_type,
                 onChange: (e) => setDraft((v) => ({ ...v, check_type: e.target.value }))
               },
-              /* @__PURE__ */ import_react11.default.createElement("option", { value: "verification" }, bi("通用验证 (verification)", "Generic verification")),
-              (verifiers ?? []).map((v) => /* @__PURE__ */ import_react11.default.createElement("option", { key: v.id, value: v.check_type ?? v.id }, `${v.name ?? v.id} (${v.id})`))
-            ), /* @__PURE__ */ import_react11.default.createElement(
+              /* @__PURE__ */ import_react13.default.createElement("option", { value: "verification" }, bi("通用验证 (verification)", "Generic verification")),
+              (verifiers ?? []).map((v) => /* @__PURE__ */ import_react13.default.createElement("option", { key: v.id, value: v.check_type ?? v.id }, `${v.name ?? v.id} (${v.id})`))
+            ), /* @__PURE__ */ import_react13.default.createElement(
               "input",
               {
                 style: inputStyle,
@@ -3399,7 +3412,7 @@ window.__ModuleLoader__.load({
                 onChange: (e) => setDraft((v) => ({ ...v, command: e.target.value }))
               }
             )),
-            /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react13.default.createElement(
               "textarea",
               {
                 style: inputStyle,
@@ -3410,7 +3423,7 @@ window.__ModuleLoader__.load({
                 onChange: (e) => setDraft((v) => ({ ...v, summary: e.target.value }))
               }
             ),
-            kind === "changes" && /* @__PURE__ */ import_react11.default.createElement(
+            kind === "changes" && /* @__PURE__ */ import_react13.default.createElement(
               "textarea",
               {
                 style: inputStyle,
@@ -3424,13 +3437,13 @@ window.__ModuleLoader__.load({
                 onChange: (e) => setDraft((v) => ({ ...v, findings: e.target.value }))
               }
             ),
-            /* @__PURE__ */ import_react11.default.createElement("div", { style: { display: "flex", gap: 6 } }, /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "primary", disabled: busy != null, type: "submit" }, bi("确认记录", "Save decision")), /* @__PURE__ */ import_react11.default.createElement(PrimButton, { disabled: busy != null, onClick: onCancel }, t("cancel")))
+            /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", gap: 6 } }, /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "primary", disabled: busy != null, type: "submit" }, bi("确认记录", "Save decision")), /* @__PURE__ */ import_react13.default.createElement(PrimButton, { disabled: busy != null, onClick: onCancel }, t("cancel")))
           );
         }
         function PatchFindingsList({ findings, busy, onResolve }) {
           const { bi } = useLanguage();
           if (!findings.length) return null;
-          return /* @__PURE__ */ import_react11.default.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ import_react11.default.createElement("div", { style: { fontSize: 12, fontWeight: 600, color: T.fg2, marginBottom: 4 } }, `Findings (${findings.length})`), findings.map((f) => /* @__PURE__ */ import_react11.default.createElement(
+          return /* @__PURE__ */ import_react13.default.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 12, fontWeight: 600, color: T.fg2, marginBottom: 4 } }, `Findings (${findings.length})`), findings.map((f) => /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               key: f.id,
@@ -3442,7 +3455,7 @@ window.__ModuleLoader__.load({
                 flexWrap: "wrap"
               }
             },
-            /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react13.default.createElement(
               "span",
               {
                 style: {
@@ -3453,11 +3466,11 @@ window.__ModuleLoader__.load({
               },
               f.severity
             ),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { fontSize: 12 } }, f.title),
-            f.file_path && /* @__PURE__ */ import_react11.default.createElement("span", { style: { ...mono, fontSize: 10, color: T.fg3 } }, f.file_path + (f.line_start ? ":" + f.line_start : "")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, `${f.kind}/${f.reviewer}`),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { flex: 1 } }),
-            f.resolution_status === "open" && ["critical", "high"].includes(f.severity) ? /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 12 } }, f.title),
+            f.file_path && /* @__PURE__ */ import_react13.default.createElement("span", { style: { ...mono, fontSize: 10, color: T.fg3 } }, f.file_path + (f.line_start ? ":" + f.line_start : "")),
+            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, `${f.kind}/${f.reviewer}`),
+            /* @__PURE__ */ import_react13.default.createElement("span", { style: { flex: 1 } }),
+            f.resolution_status === "open" && ["critical", "high"].includes(f.severity) ? /* @__PURE__ */ import_react13.default.createElement(
               PrimButton,
               {
                 busy: busy === "fnd:" + f.id,
@@ -3468,22 +3481,22 @@ window.__ModuleLoader__.load({
                 }
               },
               bi("标记已解决", "Mark resolved")
-            ) : /* @__PURE__ */ import_react11.default.createElement(Pill, { s: f.resolution_status })
+            ) : /* @__PURE__ */ import_react13.default.createElement(Pill, { s: f.resolution_status })
           )));
         }
-        function PatchCard({ patch: p, workspacePath: ws }) {
+        function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
           const openDiffViewer = useDiffViewer();
           const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say, verifiers } = useWorkspace();
           const { bi, t } = useLanguage();
           const { api, betterSidebarService } = useHost();
-          const [decisionForm, setDecisionForm] = (0, import_react11.useState)(null);
-          const [decisionDraft, setDecisionDraft] = (0, import_react11.useState)({
+          const [decisionForm, setDecisionForm] = (0, import_react13.useState)(null);
+          const [decisionDraft, setDecisionDraft] = (0, import_react13.useState)({
             summary: "",
             command: "",
             check_type: "verification",
             findings: ""
           });
-          const open = !!expanded[p.id];
+          const open = selected || !!expanded[p.id];
           const d = patchDetails[p.id];
           const gate = d?.gate;
           const reviews = d?.reviews ?? [];
@@ -3535,7 +3548,7 @@ window.__ModuleLoader__.load({
                     reason: summary
                   }
                 });
-                return true;
+                return { summary: bi("补丁已批准", "Patch approved") };
               }
               if (action === "test") {
                 await api(`patchsets/${p.id}/checks`, {
@@ -3547,7 +3560,7 @@ window.__ModuleLoader__.load({
                     evidence: [decisionDraft.command.trim()]
                   }
                 });
-                return true;
+                return { summary: bi("验证结果已记录", "Check recorded") };
               }
               await api(`patchsets/${p.id}/reviews`, {
                 body: {
@@ -3557,7 +3570,7 @@ window.__ModuleLoader__.load({
                   findings: findingsForReview
                 }
               });
-              return true;
+              return { summary: bi("审查结论已记录", "Review recorded") };
             });
             if (result) {
               setDecisionForm(null);
@@ -3573,165 +3586,141 @@ window.__ModuleLoader__.load({
               }
             });
             await reloadPatch(p.id);
+            return { summary: bi("已标记为解决", "Finding resolved") };
           });
           const sidebarSvc = betterSidebarService();
-          return /* @__PURE__ */ import_react11.default.createElement("div", { style: { borderTop: `1px solid ${T.hairline}`, padding: PAD.row } }, /* @__PURE__ */ import_react11.default.createElement(
-            "div",
+          const decisionButton = (action, label, variant = "outline") => /* @__PURE__ */ import_react13.default.createElement(
+            PrimButton,
             {
-              style: {
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                cursor: "pointer",
-                flexWrap: "wrap"
-              },
+              variant,
+              busy: busy === `patch:${action}:${p.id}`,
+              disabled: busy != null || !gate || action === "approve" && !gate.reviewed,
+              onClick: () => beginDecision(action)
+            },
+            label
+          );
+          const accept = bi("审查通过", "Accept review");
+          const approve = bi("批准补丁", "Approve patch");
+          const heading = /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement("span", { className: "laep-record-copy" }, /* @__PURE__ */ import_react13.default.createElement("strong", { className: "laep-record-title" }, `PatchSet #${p.sequence}`), /* @__PURE__ */ import_react13.default.createElement("span", { className: "laep-record-meta" }, p.branch ?? bi("无分支", "No branch"), " · ", changedFiles.length, " ", bi("个文件", "files"))), gate && /* @__PURE__ */ import_react13.default.createElement(Pill, { s: gate.ready ? "gate_ready" : "gate_blocked" }));
+          const changes = bi("变更文件", "Changed files");
+          const evidence = bi("验证、审查及审批记录", "Checks, reviews & approvals");
+          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-patch-detail" }, selected ? /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-record laep-patch-heading" }, heading) : /* @__PURE__ */ import_react13.default.createElement(
+            "button",
+            {
+              type: "button",
+              className: "laep-record",
+              "aria-expanded": open,
               onClick: () => togglePatch(p.id)
             },
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { color: T.fg3, fontSize: FS.hint } }, open ? "▾" : "▸"),
-            /* @__PURE__ */ import_react11.default.createElement("b", { style: { fontSize: FS.title } }, `PatchSet #${p.sequence}`),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3 } }, p.branch ?? bi("无分支", "No branch")),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: SMALL }, `${(p.changed_files ?? []).length} ${bi("文件", "files")} · ${p.insertions ?? 0}+ ${p.deletions ?? 0}-`),
-            /* @__PURE__ */ import_react11.default.createElement("span", { style: { flex: 1 } }),
-            /* @__PURE__ */ import_react11.default.createElement(Pill, { s: gate ? gate.ready ? "gate_ready" : "gate_blocked" : "pending" })
-          ), /* @__PURE__ */ import_react11.default.createElement("div", { style: { ...mono, fontSize: 10, color: T.fg3, marginTop: 3 } }, `${p.id} · diff ${(p.diff_sha256 ?? "").slice(0, 16)}…`), open && /* @__PURE__ */ import_react11.default.createElement(
-            "div",
+            heading,
+            /* @__PURE__ */ import_react13.default.createElement("span", { "aria-hidden": "true", className: "laep-record-trailing" }, open ? "⌄" : "›")
+          ), open && /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-patch-content" }, gate ? /* @__PURE__ */ import_react13.default.createElement(PatchGateSummary, { gate }) : /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-muted" }, bi("尚未取得补丁质量门证据。", "Patch gate evidence is unavailable.")), /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-list-toolbar" }, gate && !gate.reviewed && decisionButton("accepted", accept, "primary"), gate?.reviewed && !gate.approved && decisionButton("approve", approve, "primary"), !gate && /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "text", onClick: () => reloadPatch(p.id) }, bi("重新读取补丁", "Reload patch")), /* @__PURE__ */ import_react13.default.createElement(
+            PrimButton,
             {
-              style: {
-                marginTop: 8,
-                padding: "8px 10px",
-                border: `1px solid ${T.hairline}`,
-                borderRadius: 8
+              disabled: busy != null || !(d?.diff || p.diff),
+              onClick: (e) => {
+                e.stopPropagation();
+                openDiffViewer(
+                  d?.diff ?? p.diff ?? "",
+                  `PatchSet #${p.sequence} · ${p.branch ?? "unbranched"}`
+                );
               }
             },
-            /* @__PURE__ */ import_react11.default.createElement("div", { style: { ...SMALL, marginBottom: 8 } }, `Base ${p.base_commit_sha ?? "—"} → Head ${p.head_commit_sha ?? "—"}`),
-            /* @__PURE__ */ import_react11.default.createElement(PatchChangedFiles, { files: changedFiles }),
-            /* @__PURE__ */ import_react11.default.createElement(PatchGateSummary, { gate }),
-            /* @__PURE__ */ import_react11.default.createElement(PatchEvidenceLists, { reviews, checks, approvals }),
-            /* @__PURE__ */ import_react11.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ import_react11.default.createElement(
-              PrimButton,
-              {
-                variant: "primary",
-                busy: busy === `patch:accepted:${p.id}`,
-                disabled: busy != null || !gate,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  beginDecision("accepted");
-                }
-              },
-              bi("审查通过", "Accept review")
-            ), /* @__PURE__ */ import_react11.default.createElement(
-              PrimButton,
-              {
-                busy: busy === `patch:changes:${p.id}`,
-                disabled: busy != null || !gate,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  beginDecision("changes");
-                }
-              },
-              bi("要求修改", "Request changes")
-            ), /* @__PURE__ */ import_react11.default.createElement(
-              PrimButton,
-              {
-                busy: busy === `patch:test:${p.id}`,
-                disabled: busy != null || !gate,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  beginDecision("test");
-                }
-              },
-              bi("记录测试通过", "Record passing test")
-            ), /* @__PURE__ */ import_react11.default.createElement(
-              PrimButton,
-              {
-                variant: "primary",
-                busy: busy === `patch:approve:${p.id}`,
-                disabled: busy != null || !gate || !gate.reviewed,
-                title: gate && !gate.reviewed ? bi(
-                  "必须先有 accepted review",
-                  "An accepted review is required first"
-                ) : bi(
-                  "Maintainer 批准（绑定当前 diff SHA）",
-                  "Maintainer approval (bound to current diff SHA)"
-                ),
-                onClick: (e) => {
-                  e.stopPropagation();
-                  beginDecision("approve");
-                }
-              },
-              bi("Maintainer 批准", "Maintainer approval")
-            ), decisionForm && /* @__PURE__ */ import_react11.default.createElement(
-              PatchDecisionForm,
-              {
-                kind: decisionForm,
-                draft: decisionDraft,
-                setDraft: setDecisionDraft,
-                verifiers,
-                busy,
-                onSubmit: submitDecision,
-                onCancel: () => setDecisionForm(null)
+            bi("查看 Diff", "View diff")
+          ), ws && headSha && sidebarSvc && /* @__PURE__ */ import_react13.default.createElement(
+            PrimButton,
+            {
+              disabled: busy != null,
+              title: t("wtOpenHint"),
+              onClick: (e) => {
+                e.stopPropagation();
+                sidebarSvc.openTab({
+                  type: "diff",
+                  title: `PatchSet #${p.sequence}`,
+                  diff: {
+                    kind: "commit",
+                    hash: headSha.slice(0, 8),
+                    hashFull: headSha,
+                    subject: `PatchSet #${p.sequence}`,
+                    worktree: ws,
+                    repoRoot: ws
+                  }
+                });
               }
-            ), /* @__PURE__ */ import_react11.default.createElement(
-              PrimButton,
-              {
-                disabled: busy != null,
-                onClick: (e) => {
-                  e.stopPropagation();
-                  openDiffViewer(
-                    d?.diff ?? p.diff ?? "",
-                    `PatchSet #${p.sequence} · ${p.branch ?? "unbranched"}`
-                  );
-                }
-              },
-              bi("查看 Diff", "View diff")
-            ), ws && headSha && sidebarSvc && /* @__PURE__ */ import_react11.default.createElement(
-              PrimButton,
-              {
-                disabled: busy != null,
-                title: t("wtOpenHint"),
-                onClick: (e) => {
-                  e.stopPropagation();
-                  sidebarSvc.openTab({
-                    type: "diff",
-                    title: `PatchSet #${p.sequence}`,
-                    diff: {
-                      kind: "commit",
-                      hash: headSha.slice(0, 8),
-                      hashFull: headSha,
-                      subject: `PatchSet #${p.sequence}`,
-                      worktree: ws,
-                      repoRoot: ws
-                    }
-                  });
-                }
-              },
-              t("wtSidebarDiff")
-            )),
-            /* @__PURE__ */ import_react11.default.createElement(PatchFindingsList, { findings, busy, onResolve: resolveFinding })
-          ));
+            },
+            t("wtSidebarDiff")
+          ), gate && /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, bi("其他操作", "More actions")), /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-list-toolbar" }, decisionButton("changes", bi("要求修改", "Request changes")), decisionButton(
+            "test",
+            bi("记录测试通过", "Record passing test")
+          ), gate.reviewed && decisionButton("accepted", accept), gate.approved && decisionButton("approve", approve))), decisionForm && /* @__PURE__ */ import_react13.default.createElement(
+            PatchDecisionForm,
+            {
+              kind: decisionForm,
+              draft: decisionDraft,
+              setDraft: setDecisionDraft,
+              verifiers,
+              busy,
+              onSubmit: submitDecision,
+              onCancel: () => setDecisionForm(null)
+            }
+          )), findings.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
+            PatchFindingsList,
+            {
+              findings,
+              busy,
+              onResolve: resolveFinding
+            }
+          ), /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, changes, " (", changedFiles.length, ")"), /* @__PURE__ */ import_react13.default.createElement(PatchChangedFiles, { files: changedFiles })), /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, evidence), /* @__PURE__ */ import_react13.default.createElement(
+            PatchEvidenceLists,
+            {
+              reviews,
+              checks,
+              approvals
+            }
+          )), /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, bi("提交与补丁标识", "Commit & patch identifiers")), /* @__PURE__ */ import_react13.default.createElement("dl", { className: "laep-patch-identifiers" }, /* @__PURE__ */ import_react13.default.createElement("dt", null, bi("补丁 ID", "Patch ID")), /* @__PURE__ */ import_react13.default.createElement("dd", null, p.id), /* @__PURE__ */ import_react13.default.createElement("dt", null, "Diff SHA-256"), /* @__PURE__ */ import_react13.default.createElement("dd", null, p.diff_sha256), /* @__PURE__ */ import_react13.default.createElement("dt", null, bi("基线提交", "Base commit")), /* @__PURE__ */ import_react13.default.createElement("dd", null, p.base_commit_sha ?? "—"), /* @__PURE__ */ import_react13.default.createElement("dt", null, bi("补丁提交", "Head commit")), /* @__PURE__ */ import_react13.default.createElement("dd", null, p.head_commit_sha ?? "—"), /* @__PURE__ */ import_react13.default.createElement("dt", null, bi("改动行数", "Changed lines")), /* @__PURE__ */ import_react13.default.createElement("dd", null, "+", p.insertions ?? 0, " / −", p.deletions ?? 0)))));
         }
         function PatchReviewView() {
-          const { cc, workItems } = useWorkspace();
-          const { bi } = useLanguage();
-          const patches = cc?.patchsets ?? [];
-          const workspaceByItem = new Map(
-            workItems.filter((item) => item.workspace_path).map((item) => [item.id, item.workspace_path])
+          const { cc, workItems, loadPatch, itemTitle, activePack } = useWorkspace();
+          const { bi, relTime: relTime2 } = useLanguage();
+          const [focusId, setFocusId] = (0, import_react13.useState)(null);
+          const items = new Map(workItems.map((item) => [item.id, item]));
+          const patches = (cc?.patchsets ?? []).filter(
+            (patch) => activePack === "all" || items.has(patch.work_item_id)
           );
-          return /* @__PURE__ */ import_react11.default.createElement(Section, { title: bi("补丁审查工作台", "Patch Review Workbench"), count: patches.length }, patches.length ? patches.map((patch) => /* @__PURE__ */ import_react11.default.createElement(
+          const selected = patches.find((patch) => patch.id === focusId) ?? patches[0];
+          const selectedId = selected?.id;
+          (0, import_react13.useEffect)(() => {
+            if (selectedId) loadPatch(selectedId);
+          }, [selectedId, loadPatch]);
+          if (!patches.length)
+            return /* @__PURE__ */ import_react13.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi(
+              "暂无补丁。实施步骤完成后会在此登记。",
+              "No patches yet. Completed implementation steps will add them here."
+            )));
+          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-run-grid" }, /* @__PURE__ */ import_react13.default.createElement("section", { className: "laep-sheet laep-run-list", "aria-label": bi("补丁列表", "Patch list") }, /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-run-options" }, patches.map((patch) => /* @__PURE__ */ import_react13.default.createElement(
+            "button",
+            {
+              type: "button",
+              className: "laep-run-option",
+              key: patch.id,
+              "aria-current": selectedId === patch.id ? "true" : void 0,
+              onClick: () => setFocusId(patch.id)
+            },
+            /* @__PURE__ */ import_react13.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(itemTitle(patch.work_item_id))),
+            /* @__PURE__ */ import_react13.default.createElement("span", { className: "laep-record-meta" }, "#", patch.sequence, " · ", relTime2(patch.created_at))
+          )))), /* @__PURE__ */ import_react13.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react13.default.createElement(
             PatchCard,
             {
-              key: patch.id,
-              patch,
-              workspacePath: workspaceByItem.get(patch.work_item_id)
+              key: selectedId,
+              patch: selected,
+              workspacePath: items.get(selected.work_item_id)?.workspace_path,
+              selected: true
             }
-          )) : /* @__PURE__ */ import_react11.default.createElement(EmptyState, null, bi(
-            "暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。",
-            "No PatchSets. The issue-fix workflow registers one after implementation completes."
           )));
         }
 
         // client-src/sessions.jsx
-        var import_react12 = __toESM(require("react"), 1);
+        var import_react14 = __toESM(require("react"), 1);
         var META = { fontSize: FS.meta, color: T.fg3, overflowWrap: "anywhere" };
         function SessionRunTree({
           sessions,
@@ -3756,19 +3745,19 @@ window.__ModuleLoader__.load({
               (taskGroup) => taskGroup.rows.some((row) => row.id === selectedSessionId)
             );
             const issueTitle = first.issue_title ? `${isMockTitle(first.issue_title) ? "[MOCK] " : ""}${stripMockPrefix(first.issue_title)}` : bi("未关联工单", "Unlinked work item");
-            return /* @__PURE__ */ import_react12.default.createElement(
+            return /* @__PURE__ */ import_react14.default.createElement(
               "details",
               {
                 key: group.key,
                 open: active || index === 0,
                 style: { borderTop: `1px solid ${T.hairline}`, padding: "8px 0 4px" }
               },
-              /* @__PURE__ */ import_react12.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 650 } }, showIssueTitle ? issueTitle : workflowVersion ? `${wfTitle} · v${workflowVersion}` : wfTitle, /* @__PURE__ */ import_react12.default.createElement("span", { style: { ...META, marginLeft: 8, fontWeight: 400 } }, showIssueTitle ? first.run_id ? `${wfTitle}${workflowVersion ? " · v" + workflowVersion : ""}` : bi("未关联运行", "Unlinked run") : `${group.count} ${bi("个会话", "sessions")}${run ? " · " + fmtTime2(run.created_at) : ""}`), run && /* @__PURE__ */ import_react12.default.createElement("span", { style: { marginLeft: 8 } }, /* @__PURE__ */ import_react12.default.createElement(Pill, { s: run.status }))),
-              showIssueTitle && /* @__PURE__ */ import_react12.default.createElement("details", { style: { marginTop: 4 } }, /* @__PURE__ */ import_react12.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("运行标识与来源", "Run identifiers and source")), /* @__PURE__ */ import_react12.default.createElement("div", { style: { ...META, padding: "4px 0" } }, `${bi("运行", "Run")}: ${first.run_id ?? "—"}${first.work_item_id ? ` · ${bi("工作项", "Work item")}: ${first.work_item_id}` : ""}`)),
+              /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 650 } }, showIssueTitle ? issueTitle : workflowVersion ? `${wfTitle} · v${workflowVersion}` : wfTitle, /* @__PURE__ */ import_react14.default.createElement("span", { style: { ...META, marginLeft: 8, fontWeight: 400 } }, showIssueTitle ? first.run_id ? `${wfTitle}${workflowVersion ? " · v" + workflowVersion : ""}` : bi("未关联运行", "Unlinked run") : `${group.count} ${bi("个会话", "sessions")}${run ? " · " + fmtTime2(run.created_at) : ""}`), run && /* @__PURE__ */ import_react14.default.createElement("span", { style: { marginLeft: 8 } }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: run.status }))),
+              showIssueTitle && /* @__PURE__ */ import_react14.default.createElement("details", { style: { marginTop: 4 } }, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("运行标识与来源", "Run identifiers and source")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, padding: "4px 0" } }, `${bi("运行", "Run")}: ${first.run_id ?? "—"}${first.work_item_id ? ` · ${bi("工作项", "Work item")}: ${first.work_item_id}` : ""}`)),
               group.tasks.map(({ taskKey, rows }) => {
                 const task = taskById?.get(taskKey);
                 const heading = task?.title ?? rows[0].task_title ?? roleLabel(rows[0].role ?? rows[0].agent_role, roles, lang);
-                return /* @__PURE__ */ import_react12.default.createElement(
+                return /* @__PURE__ */ import_react14.default.createElement(
                   "section",
                   {
                     key: taskKey,
@@ -3778,12 +3767,12 @@ window.__ModuleLoader__.load({
                       margin: "8px 0 6px 4px"
                     }
                   },
-                  /* @__PURE__ */ import_react12.default.createElement("b", { style: { fontSize: FS.meta } }, heading),
+                  /* @__PURE__ */ import_react14.default.createElement("b", { style: { fontSize: FS.meta } }, heading),
                   rows.map((row, rowIndex) => {
                     const attemptNum = row.attempt_number ?? row.attempt_count ?? row.round;
                     const isSelected = row.id === selectedSessionId;
                     const buttonLabel = showTechDetails ? t("openSession") : attemptNum ? `${bi("尝试", "Attempt")} ${attemptNum}` : bi("查看会话", "Open session");
-                    return /* @__PURE__ */ import_react12.default.createElement(
+                    return /* @__PURE__ */ import_react14.default.createElement(
                       "div",
                       {
                         key: row.id,
@@ -3795,8 +3784,8 @@ window.__ModuleLoader__.load({
                           paddingTop: 6
                         }
                       },
-                      showTechDetails && /* @__PURE__ */ import_react12.default.createElement("span", { style: { fontSize: FS.meta, fontWeight: 600 } }, attemptNum || rows.length > 1 ? `${bi("尝试", "Attempt")} #${attemptNum ?? rowIndex + 1}` : bi("执行会话", "Execution session")),
-                      !showTechDetails && /* @__PURE__ */ import_react12.default.createElement(
+                      showTechDetails && /* @__PURE__ */ import_react14.default.createElement("span", { style: { fontSize: FS.meta, fontWeight: 600 } }, attemptNum || rows.length > 1 ? `${bi("尝试", "Attempt")} #${attemptNum ?? rowIndex + 1}` : bi("执行会话", "Execution session")),
+                      !showTechDetails && /* @__PURE__ */ import_react14.default.createElement(
                         PrimButton,
                         {
                           onClick: () => onSelect(row, task),
@@ -3804,8 +3793,8 @@ window.__ModuleLoader__.load({
                         },
                         buttonLabel
                       ),
-                      row.status && /* @__PURE__ */ import_react12.default.createElement(Pill, { s: row.status }),
-                      /* @__PURE__ */ import_react12.default.createElement(
+                      row.status && /* @__PURE__ */ import_react14.default.createElement(Pill, { s: row.status }),
+                      /* @__PURE__ */ import_react14.default.createElement(
                         "span",
                         {
                           style: {
@@ -3815,7 +3804,7 @@ window.__ModuleLoader__.load({
                         },
                         fmtTime2(row.started_at)
                       ),
-                      showTechDetails && /* @__PURE__ */ import_react12.default.createElement(import_react12.default.Fragment, null, /* @__PURE__ */ import_react12.default.createElement("details", null, /* @__PURE__ */ import_react12.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("技术信息", "Technical details")), /* @__PURE__ */ import_react12.default.createElement("div", { style: { ...META, padding: "4px 0" } }, `${bi("会话", "Session")}: ${row.id} · ${bi("步骤", "Step")}: ${row.task_id ?? "—"} · ${bi("运行", "Run")}: ${row.run_id ?? "—"}`)), /* @__PURE__ */ import_react12.default.createElement(PrimButton, { onClick: () => onSelect(row, task) }, buttonLabel))
+                      showTechDetails && /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("details", null, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("技术信息", "Technical details")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, padding: "4px 0" } }, `${bi("会话", "Session")}: ${row.id} · ${bi("步骤", "Step")}: ${row.task_id ?? "—"} · ${bi("运行", "Run")}: ${row.run_id ?? "—"}`)), /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: () => onSelect(row, task) }, buttonLabel))
                     );
                   })
                 );
@@ -3834,7 +3823,7 @@ window.__ModuleLoader__.load({
           const { bi, lang, duration, t } = useLanguage();
           const { say } = useWorkspace();
           if (!detail) {
-            return /* @__PURE__ */ import_react12.default.createElement(EmptyState, null, bi(
+            return /* @__PURE__ */ import_react14.default.createElement(EmptyState, null, bi(
               "选择一次执行查看提示词、工具调用和会话记录。",
               "Select an attempt to inspect the prompt, tools and transcript."
             ));
@@ -3845,14 +3834,14 @@ window.__ModuleLoader__.load({
           const attempt = detail.attempt;
           const task = detail.task;
           const unknown = bi("未采集", "Unavailable");
-          return /* @__PURE__ */ import_react12.default.createElement("div", { key: detail.meta.id }, /* @__PURE__ */ import_react12.default.createElement("div", { style: { fontSize: FS.title, fontWeight: 650, marginBottom: 6 } }, task?.title ?? roleLabel(detail.meta.role, roles, lang)), /* @__PURE__ */ import_react12.default.createElement("details", { style: { marginBottom: 8 } }, /* @__PURE__ */ import_react12.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("会话技术标识", "Session identifiers")), /* @__PURE__ */ import_react12.default.createElement("div", { style: { ...META, padding: "4px 0" } }, detail.meta.id)), /* @__PURE__ */ import_react12.default.createElement("div", { style: { ...META, margin: "8px 0", lineHeight: 1.7 } }, [
+          return /* @__PURE__ */ import_react14.default.createElement("div", { key: detail.meta.id }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.title, fontWeight: 650, marginBottom: 6 } }, task?.title ?? roleLabel(detail.meta.role, roles, lang)), /* @__PURE__ */ import_react14.default.createElement("details", { style: { marginBottom: 8 } }, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("会话技术标识", "Session identifiers")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, padding: "4px 0" } }, detail.meta.id)), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, margin: "8px 0", lineHeight: 1.7 } }, [
             roleLabel(detail.meta.role, roles, lang),
             duration(metrics?.duration_ms ?? attempt?.duration_ms),
             `${bi("输入 token", "Input tokens")} ${usage?.input_tokens ?? unknown}`,
             `${bi("输出 token", "Output tokens")} ${usage?.output_tokens ?? unknown}`,
             `${bi("成本", "Cost")} ${usage?.cost_usd == null ? unknown : "$" + usage.cost_usd}`,
             usage?.partial ? bi("部分 token 数据", "Partial token data") : null
-          ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react12.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, sessionReturn && /* @__PURE__ */ import_react12.default.createElement(PrimButton, { onClick: onReturn }, sessionReturn === "issues" ? bi("返回工单", "Back to issue") : bi("返回自动化配置", "Back to automation")), /* @__PURE__ */ import_react12.default.createElement(
+          ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, sessionReturn && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onReturn }, sessionReturn === "issues" ? bi("返回工单", "Back to issue") : bi("返回自动化配置", "Back to automation")), /* @__PURE__ */ import_react14.default.createElement(
             PrimButton,
             {
               onClick: () => {
@@ -3861,7 +3850,7 @@ window.__ModuleLoader__.load({
               }
             },
             bi("复制 Session ID", "Copy Session ID")
-          ), detail.target && /* @__PURE__ */ import_react12.default.createElement(
+          ), detail.target && /* @__PURE__ */ import_react14.default.createElement(
             PrimButton,
             {
               onClick: () => {
@@ -3870,7 +3859,7 @@ window.__ModuleLoader__.load({
               }
             },
             t("copyTarget")
-          )), detail.message && /* @__PURE__ */ import_react12.default.createElement("p", { style: { ...META, color: T.warn } }, t("conversationUnavailable")), evidence ? /* @__PURE__ */ import_react12.default.createElement(
+          )), detail.message && /* @__PURE__ */ import_react14.default.createElement("p", { style: { ...META, color: T.warn } }, t("conversationUnavailable")), evidence ? /* @__PURE__ */ import_react14.default.createElement(
             "section",
             {
               style: {
@@ -3880,8 +3869,8 @@ window.__ModuleLoader__.load({
                 marginBottom: 10
               }
             },
-            /* @__PURE__ */ import_react12.default.createElement("div", { style: META }, [evidence.path, evidence.mode, evidence.version?.slice(0, 12)].filter(Boolean).join(" · ")),
-            /* @__PURE__ */ import_react12.default.createElement(
+            /* @__PURE__ */ import_react14.default.createElement("div", { style: META }, [evidence.path, evidence.mode, evidence.version?.slice(0, 12)].filter(Boolean).join(" · ")),
+            /* @__PURE__ */ import_react14.default.createElement(
               Evidence,
               {
                 label: bi("实际发送的提示词（脱敏）", "Rendered prompt (redacted)"),
@@ -3889,22 +3878,22 @@ window.__ModuleLoader__.load({
                 open: sessionReturn === "workflows"
               }
             )
-          ) : /* @__PURE__ */ import_react12.default.createElement("p", { style: META }, bi(
+          ) : /* @__PURE__ */ import_react14.default.createElement("p", { style: META }, bi(
             "该会话没有归档实际提示词。",
             "No rendered prompt was archived for this session."
-          )), task && /* @__PURE__ */ import_react12.default.createElement(
+          )), task && /* @__PURE__ */ import_react14.default.createElement(
             Evidence,
             {
               label: bi("输入摘要", "Input summary"),
               value: attempt?.input_summary ?? task.input_artifacts
             }
-          ), task && /* @__PURE__ */ import_react12.default.createElement(
+          ), task && /* @__PURE__ */ import_react14.default.createElement(
             Evidence,
             {
               label: bi("执行结论", "Outcome"),
               value: attempt ? attempt.output ?? attempt.error : task.session_id === detail.meta.id ? task.output ?? task.error : null
             }
-          ), detail.tool_calls?.length > 0 && /* @__PURE__ */ import_react12.default.createElement("details", { style: { margin: "12px 0" } }, /* @__PURE__ */ import_react12.default.createElement("summary", { style: { fontSize: FS.title, fontWeight: 650, cursor: "pointer" } }, `${bi("工具调用", "Tool calls")} · ${detail.tool_calls.length}`), detail.tool_calls.map((call, index) => /* @__PURE__ */ import_react12.default.createElement(
+          ), detail.tool_calls?.length > 0 && /* @__PURE__ */ import_react14.default.createElement("details", { style: { margin: "12px 0" } }, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { fontSize: FS.title, fontWeight: 650, cursor: "pointer" } }, `${bi("工具调用", "Tool calls")} · ${detail.tool_calls.length}`), detail.tool_calls.map((call, index) => /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
               key: index,
@@ -3914,17 +3903,17 @@ window.__ModuleLoader__.load({
                 padding: PAD.rowSub
               }
             },
-            /* @__PURE__ */ import_react12.default.createElement("b", { style: { color: T.fg2, marginRight: 8 } }, call.name),
+            /* @__PURE__ */ import_react14.default.createElement("b", { style: { color: T.fg2, marginRight: 8 } }, call.name),
             duration(call.duration_ms),
-            call.status && /* @__PURE__ */ import_react12.default.createElement("span", { style: { marginLeft: 6 } }, /* @__PURE__ */ import_react12.default.createElement(Pill, { s: call.status }))
-          ))), /* @__PURE__ */ import_react12.default.createElement("div", null, (detail.timeline ?? []).map((event, index) => /* @__PURE__ */ import_react12.default.createElement(
+            call.status && /* @__PURE__ */ import_react14.default.createElement("span", { style: { marginLeft: 6 } }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: call.status }))
+          ))), /* @__PURE__ */ import_react14.default.createElement("div", null, (detail.timeline ?? []).map((event, index) => /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
               key: index,
               style: { borderTop: `1px solid ${T.hairline}`, padding: PAD.rowSub }
             },
-            /* @__PURE__ */ import_react12.default.createElement("div", { style: { display: "flex", gap: 8, justifyContent: "space-between" } }, /* @__PURE__ */ import_react12.default.createElement("b", { style: { fontSize: FS.meta } }, event.type), /* @__PURE__ */ import_react12.default.createElement("span", { style: META }, event.time ? new Date(event.time).toLocaleTimeString() : "")),
-            /* @__PURE__ */ import_react12.default.createElement(
+            /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 8, justifyContent: "space-between" } }, /* @__PURE__ */ import_react14.default.createElement("b", { style: { fontSize: FS.meta } }, event.type), /* @__PURE__ */ import_react14.default.createElement("span", { style: META }, event.time ? new Date(event.time).toLocaleTimeString() : "")),
+            /* @__PURE__ */ import_react14.default.createElement(
               "div",
               {
                 style: {
@@ -3937,7 +3926,7 @@ window.__ModuleLoader__.load({
               },
               event.summary
             )
-          )), detail.next_offset != null && selectedSession && /* @__PURE__ */ import_react12.default.createElement(PrimButton, { onClick: onLoadMore }, bi("加载更多事件", "Load more events"))));
+          )), detail.next_offset != null && selectedSession && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onLoadMore }, bi("加载更多事件", "Load more events"))));
         }
         function Sessions() {
           const { bi } = useLanguage();
@@ -3970,7 +3959,7 @@ window.__ModuleLoader__.load({
               say(String(error.message ?? error));
             }
           };
-          return /* @__PURE__ */ import_react12.default.createElement(
+          return /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
               style: {
@@ -3980,7 +3969,7 @@ window.__ModuleLoader__.load({
                 alignItems: "start"
               }
             },
-            /* @__PURE__ */ import_react12.default.createElement(Section, { title: bi("运行轨迹", "Run traces"), count: sessions.length }, sessions.length ? /* @__PURE__ */ import_react12.default.createElement(
+            /* @__PURE__ */ import_react14.default.createElement(Section, { title: bi("运行轨迹", "Run traces"), count: sessions.length }, sessions.length ? /* @__PURE__ */ import_react14.default.createElement(
               SessionRunTree,
               {
                 sessions,
@@ -3990,15 +3979,15 @@ window.__ModuleLoader__.load({
                 onSelect: (row) => openSession(row, sessionReturn),
                 showIssueTitle: true
               }
-            ) : /* @__PURE__ */ import_react12.default.createElement(EmptyState, null, bi(
+            ) : /* @__PURE__ */ import_react14.default.createElement(EmptyState, null, bi(
               "尚未捕获到 Agent Session。角色会话运行后，事件轨迹会自动归档到 Issue。",
               "No Agent sessions captured yet. Traces are archived after a role session runs."
             ))),
-            /* @__PURE__ */ import_react12.default.createElement(
+            /* @__PURE__ */ import_react14.default.createElement(
               Section,
               {
                 title: sessionDetail ? bi("会话详情", "Session details") : bi("执行轨迹", "Execution trace"),
-                extra: sessionDetail && /* @__PURE__ */ import_react12.default.createElement(
+                extra: sessionDetail && /* @__PURE__ */ import_react14.default.createElement(
                   PrimButton,
                   {
                     variant: "text",
@@ -4011,7 +4000,7 @@ window.__ModuleLoader__.load({
                   bi("关闭详情", "Close details")
                 )
               },
-              /* @__PURE__ */ import_react12.default.createElement(
+              /* @__PURE__ */ import_react14.default.createElement(
                 SessionTraceDetail,
                 {
                   detail: sessionDetail,
@@ -4027,36 +4016,33 @@ window.__ModuleLoader__.load({
         }
 
         // client-src/issue-detail.jsx
-        var SMALL2 = { fontSize: 11, color: T.fg3 };
         function IssueHeader({ w, onBack }) {
           const { bi, t, fmtTime: fmtTime2, relTime: relTime2, kindLabel } = useLanguage();
           const isMock = isMockTitle(w.title);
           const title = stripMockPrefix(w.title);
-          return /* @__PURE__ */ import_react13.default.createElement("div", { style: { padding: "2px 0 4px" } }, /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" } }, /* @__PURE__ */ import_react13.default.createElement("div", { style: { flex: "1 1 360px", minWidth: 0 } }, /* @__PURE__ */ import_react13.default.createElement("h2", { style: { ...TYPO.pageTitle, margin: "0 0 8px", color: T.fg } }, title), /* @__PURE__ */ import_react13.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-issue-header" }, /* @__PURE__ */ import_react15.default.createElement("button", { className: "laep-plain-button laep-issue-back", type: "button", onClick: onBack }, "‹ ", bi("工单列表", "Work items")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: "1 1 360px", minWidth: 0 } }, /* @__PURE__ */ import_react15.default.createElement("h1", { className: "laep-issue-title" }, title), /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
               style: { display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }
             },
-            /* @__PURE__ */ import_react13.default.createElement(Pill, { s: w.status }),
-            /* @__PURE__ */ import_react13.default.createElement(PriorityChip, { priority: w.priority, size: "md" }),
-            /* @__PURE__ */ import_react13.default.createElement(Pill, { s: kindLabel(w.kind), color: T.fg3 }),
-            isMock && /* @__PURE__ */ import_react13.default.createElement(Pill, { s: bi("模拟数据", "Mock data"), color: T.fg3 })
-          )), /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "text", onClick: onBack }, t("back"))), /* @__PURE__ */ import_react13.default.createElement(
+            /* @__PURE__ */ import_react15.default.createElement(Pill, { s: w.status }),
+            /* @__PURE__ */ import_react15.default.createElement(PriorityChip, { priority: w.priority, size: "md" }),
+            /* @__PURE__ */ import_react15.default.createElement(Pill, { s: kindLabel(w.kind), color: T.fg3 }),
+            isMock && /* @__PURE__ */ import_react15.default.createElement(Pill, { s: bi("模拟数据", "Mock data"), color: T.fg3 })
+          ))), w.description && /* @__PURE__ */ import_react15.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("问题描述", "Description")), /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
               style: {
                 marginTop: 8,
                 ...TYPO.body,
                 color: T.fg2,
-                display: "-webkit-box",
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
+                whiteSpace: "pre-wrap",
+                overflowWrap: "anywhere",
                 maxWidth: 760
               }
             },
-            w.description || bi("没有填写描述。", "No description was provided.")
-          ), /* @__PURE__ */ import_react13.default.createElement(
+            w.description
+          )), /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
               style: {
@@ -4069,9 +4055,9 @@ window.__ModuleLoader__.load({
                 color: T.fg3
               }
             },
-            /* @__PURE__ */ import_react13.default.createElement("span", null, `${t("updated")}: ${relTime2(w.updated_at)}`),
-            w.subsystem_tags?.length > 0 && /* @__PURE__ */ import_react13.default.createElement("span", { style: { display: "inline-flex", gap: 5, flexWrap: "wrap" } }, w.subsystem_tags.map((tag) => /* @__PURE__ */ import_react13.default.createElement(TagChip, { key: tag, tag })))
-          ), /* @__PURE__ */ import_react13.default.createElement(
+            /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("updated")}: ${relTime2(w.updated_at)}`),
+            w.subsystem_tags?.length > 0 && /* @__PURE__ */ import_react15.default.createElement("span", { style: { display: "inline-flex", gap: 5, flexWrap: "wrap" } }, w.subsystem_tags.map((tag) => /* @__PURE__ */ import_react15.default.createElement(TagChip, { key: tag, tag })))
+          ), /* @__PURE__ */ import_react15.default.createElement(
             "details",
             {
               style: {
@@ -4081,7 +4067,7 @@ window.__ModuleLoader__.load({
                 color: T.fg3
               }
             },
-            /* @__PURE__ */ import_react13.default.createElement(
+            /* @__PURE__ */ import_react15.default.createElement(
               "summary",
               {
                 style: {
@@ -4094,7 +4080,7 @@ window.__ModuleLoader__.load({
               },
               bi("创建、来源与技术信息", "Created, source and technical details")
             ),
-            /* @__PURE__ */ import_react13.default.createElement(
+            /* @__PURE__ */ import_react15.default.createElement(
               "div",
               {
                 style: {
@@ -4105,228 +4091,118 @@ window.__ModuleLoader__.load({
                   paddingBottom: 6
                 }
               },
-              /* @__PURE__ */ import_react13.default.createElement("span", null, `${bi("工单 ID", "Work item ID")}: ${w.id}`),
-              /* @__PURE__ */ import_react13.default.createElement("span", null, `v${w.version}`),
-              /* @__PURE__ */ import_react13.default.createElement("span", null, `${t("created")}: ${fmtTime2(w.created_at)}`),
-              /* @__PURE__ */ import_react13.default.createElement("span", null, `${t("owner")}: ${w.created_by ?? "system"}`),
-              w.source_ref && /* @__PURE__ */ import_react13.default.createElement("span", null, `${bi("来源", "Source")}: ${w.source_ref.system ?? "—"}${w.source_ref.id ? " · " + w.source_ref.id : ""}`)
+              /* @__PURE__ */ import_react15.default.createElement("span", null, `${bi("工单 ID", "Work item ID")}: ${w.id}`),
+              /* @__PURE__ */ import_react15.default.createElement("span", null, `v${w.version}`),
+              /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("created")}: ${fmtTime2(w.created_at)}`),
+              /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("owner")}: ${w.created_by ?? "system"}`),
+              w.source_ref && /* @__PURE__ */ import_react15.default.createElement("span", null, `${bi("来源", "Source")}: ${w.source_ref.system ?? "—"}${w.source_ref.id ? " · " + w.source_ref.id : ""}`)
             )
           ));
         }
-        function IssueOverviewTab({ w, newestRuns, tasks, patches, sessionsForIssue, refreshIssue }) {
-          const { narrow, selectedTask, openTaskSession, wfs, busy, act } = useWorkspace();
-          const { bi, t, fmtTime: fmtTime2 } = useLanguage();
+        function IssueOverviewTab({ w, newestRuns, refreshIssue, onPatch, activePatch, patchReady }) {
+          const { allWfs, busy, act, openRun, openTaskSession, selectedTask } = useWorkspace();
+          const { bi, fmtTime: fmtTime2 } = useLanguage();
           const { api } = useHost();
-          const [workflowChoice, setWorkflowChoice] = (0, import_react13.useState)("");
-          const latestRun = newestRuns[0] ?? null;
-          const runTasks = latestRun?.tasks ?? [];
-          const waitingTask = runTasks.find((task) => task.status === "waiting_human");
-          const focusedTask = waitingTask ?? runTasks.find((task) => task.status === "running") ?? runTasks.find((task) => task.status === "failed") ?? runTasks.find((task) => ["ready", "pending"].includes(task.status));
-          const finishedTasks = runTasks.filter(
-            (task) => ["succeeded", "skipped"].includes(task.status)
-          ).length;
-          const elapsed = formatElapsed(elapsedOf(latestRun));
-          const usage = sumTasksUsage(tasks);
-          const tokenTotal = usage ? usage.input_tokens + usage.output_tokens : null;
-          const actionHint = focusedTask?.status === "waiting_human" ? bi("需要人工检查后才能继续。", "Awaiting maintainer review before continuing.") : focusedTask?.status === "running" ? bi("Agent 正在处理这一步。", "An Agent is currently working on this step.") : focusedTask?.status === "failed" ? bi(
-            "最近一步执行失败，可查看会话轨迹或重试运行。",
-            "The latest step failed; inspect the trace or retry the run."
-          ) : focusedTask ? bi(
-            "此步骤已就绪，请在 DSH 会话中调用 laep_run_next_task。",
-            "This step is ready; invoke laep_run_next_task from a DSH session."
-          ) : latestRun?.status === "paused" ? bi("运行已暂停，可从此处恢复。", "Run is paused and can be resumed here.") : latestRun?.status === "succeeded" ? bi("工作流已完成。", "Workflow completed.") : latestRun?.status === "failed" ? bi(
-            "工作流运行失败，可查看失败步骤并重试。",
-            "Workflow failed; inspect the failing step and retry."
-          ) : latestRun ? bi("暂无需要人工处理的步骤。", "No steps currently require review.") : bi(
-            "该工单尚未启动工作流。",
-            "No workflow has been started for this issue."
+          const [choice, setChoice] = (0, import_react15.useState)("");
+          const latest = newestRuns[0];
+          const compatible = allWfs.filter(
+            (flow) => (!w.pack_id || flow.pack_id === w.pack_id) && (!flow.input_kinds?.length || flow.input_kinds.includes(w.kind))
           );
-          const activeChoice = workflowChoice || (wfs[0] ? `${wfs[0].id}@${wfs[0].version}` : "");
-          const chosenWorkflow = wfs.find((flow) => `${flow.id}@${flow.version}` === activeChoice);
-          return /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react13.default.createElement(KpiStrip, { columns: narrow ? 2 : 5 }, /* @__PURE__ */ import_react13.default.createElement(
-            Kpi,
+          const chosen = compatible.find((flow) => `${flow.id}@${flow.version}` === choice) ?? compatible[0];
+          return /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-sheet-header" }, /* @__PURE__ */ import_react15.default.createElement("h2", null, latest ? bi("当前进展", "Current progress") : bi("启动工作流", "Start a workflow")), latest && /* @__PURE__ */ import_react15.default.createElement(Pill, { s: latest.status })), latest ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("span", { className: "laep-record-meta" }, latest.workflow_id, "@", latest.workflow_version), /* @__PURE__ */ import_react15.default.createElement(
+            RunBrief,
             {
-              label: t("stepProgress"),
-              value: `${finishedTasks}/${runTasks.length}`,
-              hint: latestRun ? void 0 : t("notRecorded")
+              run: latest,
+              onDone: refreshIssue,
+              onPatch,
+              patchReady,
+              expandedControls: true
             }
-          ), /* @__PURE__ */ import_react13.default.createElement(
-            Kpi,
-            {
-              label: t("elapsed"),
-              value: elapsed ?? "—",
-              hint: elapsed ? void 0 : t("notRecorded")
-            }
-          ), /* @__PURE__ */ import_react13.default.createElement(
-            Kpi,
-            {
-              label: t("tokenUsage"),
-              value: tokenTotal != null ? tokenTotal.toLocaleString() : "—",
-              hint: tokenTotal != null ? void 0 : t("usageNotCaptured")
-            }
-          ), /* @__PURE__ */ import_react13.default.createElement(Kpi, { label: t("patchSets"), value: patches.length }), /* @__PURE__ */ import_react13.default.createElement(Kpi, { label: t("sessionCount"), value: sessionsForIssue.length })), latestRun ? /* @__PURE__ */ import_react13.default.createElement(
-            Section,
-            {
-              title: bi("当前进展", "Current progress"),
-              extra: /* @__PURE__ */ import_react13.default.createElement(Pill, { s: latestRun.status })
-            },
-            /* @__PURE__ */ import_react13.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: 8,
-                  marginBottom: 8
-                }
-              },
-              /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: FS.title } }, `${latestRun.workflow_id}@${latestRun.workflow_version}`),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL2 }, `${finishedTasks}/${runTasks.length} ${bi("步骤完成", "steps completed")}`),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: { ...SMALL2, marginLeft: "auto" } }, fmtTime2(latestRun.updated_at ?? latestRun.created_at))
-            ),
-            /* @__PURE__ */ import_react13.default.createElement(
-              "div",
-              {
-                style: {
-                  borderLeft: `3px solid ${waitingTask ? T.warn : focusedTask?.status === "failed" ? T.err : T.accent}`,
-                  background: T.layer1,
-                  borderRadius: R.inner,
-                  padding: "10px 12px"
-                }
-              },
-              /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 13, fontWeight: 650 } }, focusedTask?.title ?? actionHint),
-              /* @__PURE__ */ import_react13.default.createElement(
-                "div",
-                {
-                  style: {
-                    ...SMALL2,
-                    marginTop: 4,
-                    color: waitingTask ? T.warn : T.fg2
-                  }
-                },
-                actionHint
-              ),
-              focusedTask?.output?.summary && /* @__PURE__ */ import_react13.default.createElement(
-                "div",
-                {
-                  style: {
-                    fontSize: 12,
-                    color: T.fg2,
-                    marginTop: 6,
-                    whiteSpace: "pre-wrap"
-                  }
-                },
-                String(focusedTask.output.summary).slice(0, 360)
-              ),
-              focusedTask?.error && /* @__PURE__ */ import_react13.default.createElement(
-                "div",
-                {
-                  style: {
-                    fontSize: 12,
-                    color: T.err,
-                    marginTop: 6,
-                    whiteSpace: "pre-wrap"
-                  }
-                },
-                String(focusedTask.error).slice(0, 360)
-              )
-            ),
-            /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 } }, waitingTask && /* @__PURE__ */ import_react13.default.createElement(
-              CheckpointActions,
-              {
-                task: waitingTask,
-                layout: "stack",
-                onDone: refreshIssue
-              }
-            ), focusedTask?.session_id && /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "text", onClick: () => openTaskSession(focusedTask) }, t("openSession")), /* @__PURE__ */ import_react13.default.createElement(RunActionBar, { run: latestRun, onDone: refreshIssue, emphasizePrimary: true })),
-            /* @__PURE__ */ import_react13.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginTop: 9 } }, `${bi("运行 ID：", "Run ID: ")}${latestRun.id}`)
-          ) : /* @__PURE__ */ import_react13.default.createElement(Section, { title: bi("开始执行", "Start here") }, wfs.length ? /* @__PURE__ */ import_react13.default.createElement(
-            "div",
-            {
-              style: {
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                flexWrap: "wrap"
-              }
-            },
-            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 12, color: T.fg2 } }, bi("选择工作流", "Select workflow")),
-            /* @__PURE__ */ import_react13.default.createElement(
-              "select",
-              {
-                value: activeChoice,
-                onChange: (event) => setWorkflowChoice(event.target.value),
-                style: { ...inputStyle, flex: "1 1 220px" }
-              },
-              wfs.map((flow) => /* @__PURE__ */ import_react13.default.createElement(
-                "option",
-                {
-                  key: `${flow.id}@${flow.version}`,
-                  value: `${flow.id}@${flow.version}`
-                },
-                `${flow.name} · ${flow.id}@v${flow.version}`
-              ))
-            ),
-            /* @__PURE__ */ import_react13.default.createElement(
-              PrimButton,
-              {
-                variant: "primary",
-                disabled: busy != null || !chosenWorkflow,
-                onClick: () => act("run:start:" + w.id, async () => {
-                  await api("runs", {
-                    body: {
-                      work_item_id: w.id,
-                      workflow_id: chosenWorkflow.id,
-                      workflow_version: chosenWorkflow.version
-                    }
-                  });
-                  await refreshIssue();
-                  return { summary: bi("工作流已启动", "Workflow started") };
-                })
-              },
-              bi("启动工作流", "Start workflow")
-            )
-          ) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi(
-            "没有可用的工作流定义。请先在自动化配置中发布工作流。",
-            "No workflow definitions available. Publish one under Automation first."
-          ))), latestRun && /* @__PURE__ */ import_react13.default.createElement(Section, { title: t("flow") }, /* @__PURE__ */ import_react13.default.createElement(
-            TaskGraph,
-            {
-              key: latestRun.id,
-              run: latestRun,
-              openSession: openTaskSession,
-              inspectedTask: selectedTask
-            }
-          )), newestRuns.length > 1 && /* @__PURE__ */ import_react13.default.createElement(Section, { title: bi("运行历史", "Previous runs") }, newestRuns.slice(1).map((run) => /* @__PURE__ */ import_react13.default.createElement(
+          ), /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react15.default.createElement(PrimButton, { variant: "text", onClick: () => openRun(latest.id) }, bi("打开运行详情", "Open run details")), activePatch && /* @__PURE__ */ import_react15.default.createElement(PrimButton, { variant: "text", onClick: () => onPatch(activePatch.id) }, bi("查看补丁", "Open patch"))), /* @__PURE__ */ import_react15.default.createElement(
             "details",
             {
-              key: run.id,
-              open: selectedTask?.run_id === run.id,
-              style: { marginTop: 8 }
+              className: "laep-disclosure",
+              open: selectedTask?.run_id === latest.id || void 0
             },
-            /* @__PURE__ */ import_react13.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.meta, color: T.fg2 } }, `${run.workflow_id}@${run.workflow_version} · ${fmtTime2(run.created_at)} `, /* @__PURE__ */ import_react13.default.createElement(Pill, { s: run.status })),
-            /* @__PURE__ */ import_react13.default.createElement(
+            /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("任务依赖与证据", "Task dependencies & evidence")),
+            /* @__PURE__ */ import_react15.default.createElement(
               TaskGraph,
               {
-                run,
+                key: latest.id,
+                run: latest,
                 openSession: openTaskSession,
                 inspectedTask: selectedTask
               }
             )
-          ))));
-        }
-        function IssueChangesTab({ w, patches }) {
-          const { bi, t } = useLanguage();
-          return /* @__PURE__ */ import_react13.default.createElement(
-            Section,
+          )) : chosen ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react15.default.createElement(
+            "select",
             {
-              title: bi("代码变更与质量证据", "Code changes and quality evidence"),
-              count: patches.length
+              className: "laep-select",
+              "aria-label": bi("选择工作流", "Select workflow"),
+              value: `${chosen.id}@${chosen.version}`,
+              onChange: (event) => setChoice(event.target.value)
             },
-            w.workspace_path && /* @__PURE__ */ import_react13.default.createElement(WorkspacePath, { path: w.workspace_path, branch: patches.at(-1)?.branch }),
-            patches.length ? patches.slice().reverse().map((p) => /* @__PURE__ */ import_react13.default.createElement(PatchCard, { key: p.id, patch: p, workspacePath: w.workspace_path })) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, t("noChanges"))
-          );
+            compatible.map((flow) => /* @__PURE__ */ import_react15.default.createElement(
+              "option",
+              {
+                key: `${flow.id}@${flow.version}`,
+                value: `${flow.id}@${flow.version}`
+              },
+              flow.name,
+              " (v",
+              flow.version,
+              ")"
+            ))
+          ), /* @__PURE__ */ import_react15.default.createElement(
+            PrimButton,
+            {
+              variant: "primary",
+              disabled: busy != null,
+              onClick: () => act("run:start:" + w.id, async () => {
+                await api("runs", {
+                  body: {
+                    work_item_id: w.id,
+                    workflow_id: chosen.id,
+                    workflow_version: chosen.version
+                  }
+                });
+                await refreshIssue();
+                return { summary: bi("工作流已启动", "Workflow started") };
+              })
+            },
+            bi("启动工作流", "Start workflow")
+          )) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi(
+            "没有适用于此工单的工作流。",
+            "No workflow is available for this work item."
+          ))), newestRuns.length > 1 && /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("历史运行", "Previous runs"), " (", newestRuns.length - 1, ")"), newestRuns.slice(1).map((run) => /* @__PURE__ */ import_react15.default.createElement(
+            "button",
+            {
+              type: "button",
+              key: run.id,
+              className: "laep-record",
+              onClick: () => openRun(run.id)
+            },
+            /* @__PURE__ */ import_react15.default.createElement("span", { className: "laep-record-copy" }, /* @__PURE__ */ import_react15.default.createElement("span", null, run.workflow_id, "@", run.workflow_version), /* @__PURE__ */ import_react15.default.createElement("span", { className: "laep-record-meta" }, fmtTime2(run.created_at))),
+            /* @__PURE__ */ import_react15.default.createElement(Pill, { s: run.status })
+          )))));
+        }
+        function IssueChangesTab({ w, patches, selectedPatch, checkpoint, gate, onReturn, onDone }) {
+          const { bi, t } = useLanguage();
+          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, onReturn && /* @__PURE__ */ import_react15.default.createElement(PrimButton, { variant: "text", onClick: onReturn }, "‹ ", bi("返回运行", "Back to run")), w.workspace_path && /* @__PURE__ */ import_react15.default.createElement(WorkspacePath, { path: w.workspace_path, branch: selectedPatch?.branch }), selectedPatch && /* @__PURE__ */ import_react15.default.createElement(
+            PatchCard,
+            {
+              key: selectedPatch.id,
+              patch: selectedPatch,
+              workspacePath: w.workspace_path,
+              selected: true
+            }
+          ), checkpoint && /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-run-next", "data-status": "waiting_human" }, /* @__PURE__ */ import_react15.default.createElement("strong", null, bi("维护者检查点", "Maintainer checkpoint")), /* @__PURE__ */ import_react15.default.createElement("p", { className: "laep-checkpoint-hint laep-muted" }, gate?.ready ? bi(
+            "质量门已通过，可以完成此检查点。",
+            "The gate passed. You can complete this checkpoint."
+          ) : bi(
+            "补丁通过上方质量门后，即可在此完成检查点。",
+            "Complete this checkpoint here once the patch passes the gate above."
+          )), gate?.ready ? /* @__PURE__ */ import_react15.default.createElement(CheckpointActions, { task: checkpoint, onDone }) : /* @__PURE__ */ import_react15.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("否决检查点", "Reject checkpoint")), /* @__PURE__ */ import_react15.default.createElement(CheckpointActions, { task: checkpoint, canPass: false, onDone }))), patches.length > (selectedPatch ? 1 : 0) && /* @__PURE__ */ import_react15.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("其他补丁", "Other patches"), " (", patches.length - (selectedPatch ? 1 : 0), ")"), patches.filter((patch) => patch.id !== selectedPatch?.id).slice().reverse().map((p) => /* @__PURE__ */ import_react15.default.createElement(PatchCard, { key: p.id, patch: p, workspacePath: w.workspace_path }))), !patches.length && /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, t("noChanges")));
         }
         function IssueSessionsTab({ newestRuns, sessionsForIssue }) {
           const { wfs, roles, openTaskSession } = useWorkspace();
@@ -4335,7 +4211,7 @@ window.__ModuleLoader__.load({
           const taskById = new Map(
             newestRuns.flatMap((run) => (run.tasks ?? []).map((task) => [task.id, task]))
           );
-          return /* @__PURE__ */ import_react13.default.createElement(Section, { title: t("conversations"), count: sessionsForIssue.length }, /* @__PURE__ */ import_react13.default.createElement("p", { style: { ...SMALL2, margin: "0 0 6px" } }, bi("按工作流运行和任务步骤归档", "Grouped by workflow run and task step")), sessionsForIssue.length ? /* @__PURE__ */ import_react13.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement(Section, { title: t("conversations"), count: sessionsForIssue.length }, /* @__PURE__ */ import_react15.default.createElement("p", { style: { ...SMALL, margin: "0 0 6px" } }, bi("按工作流运行和任务步骤归档", "Grouped by workflow run and task step")), sessionsForIssue.length ? /* @__PURE__ */ import_react15.default.createElement(
             SessionRunTree,
             {
               sessions: sessionsForIssue,
@@ -4350,31 +4226,78 @@ window.__ModuleLoader__.load({
                 run_id: session.run_id
               })
             }
-          ) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi("暂无已关联的 Agent 会话。", "No Agent sessions are linked yet.")));
+          ) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无已关联的 Agent 会话。", "No Agent sessions are linked yet.")));
         }
         function IssueHistoryTab({ w, tasks }) {
           const { bi, t } = useLanguage();
           const events = w.events ?? [];
           const timelineEvents = groupTimelineEvents(events);
           const audits = (w.audit ?? []).slice().reverse();
-          return /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react13.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react15.default.createElement(
             Section,
             {
               title: bi("活动时间线", "Activity timeline"),
               count: timelineEvents.length,
-              extra: /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL2 }, `${events.length} ${bi("个事件", "events")}`)
+              extra: /* @__PURE__ */ import_react15.default.createElement("span", { style: SMALL }, `${events.length} ${bi("个事件", "events")}`)
             },
-            /* @__PURE__ */ import_react13.default.createElement(Timeline, { events: timelineEvents, tasks, empty: t("noHistory") })
-          ), /* @__PURE__ */ import_react13.default.createElement(Section, { title: bi("操作审计", "Audit trail"), count: audits.length }, audits.length ? audits.map((entry) => /* @__PURE__ */ import_react13.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi("暂无相关审计操作。", "No related audit actions."))));
+            /* @__PURE__ */ import_react15.default.createElement(Timeline, { events: timelineEvents, tasks, empty: t("noHistory") })
+          ), /* @__PURE__ */ import_react15.default.createElement(Section, { title: bi("操作审计", "Audit trail"), count: audits.length }, audits.length ? audits.map((entry) => /* @__PURE__ */ import_react15.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无相关审计操作。", "No related audit actions."))));
         }
         function IssueDetail() {
-          const { issueDetail, setIssueDetail, setExpanded, loadPatch, setSelectedWorkItem } = useWorkspace();
+          const {
+            issueDetail: w,
+            issueTarget,
+            issueLoading,
+            issueError,
+            selectedWorkItem,
+            setIssueDetail,
+            loadPatch,
+            patchDetails,
+            setSelectedWorkItem,
+            openWorkItem,
+            openRun,
+            reloadRun
+          } = useWorkspace();
           const { bi, t } = useLanguage();
           const { api } = useHost();
-          const [section, setSection] = (0, import_react13.useState)("overview");
-          const w = issueDetail;
-          if (!w) {
-            return /* @__PURE__ */ import_react13.default.createElement(Section, { title: t("detail") }, /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi("正在读取工单完整记录…", "Loading issue history…")));
+          const [section, setSection] = (0, import_react15.useState)(issueTarget?.section ?? "overview");
+          const [preferredPatch, setPreferredPatch] = (0, import_react15.useState)(issueTarget?.patchId ?? null);
+          (0, import_react15.useEffect)(() => {
+            setSection(issueTarget?.section ?? "overview");
+            setPreferredPatch(issueTarget?.patchId ?? null);
+          }, [issueTarget]);
+          const latestRun = w?.runs?.at(-1);
+          const patchesForItem = w?.patchsets ?? [];
+          const activePatch = patchForRun(patchesForItem, latestRun);
+          const targetRun = w?.runs?.find((run) => run.id === issueTarget?.runId);
+          const selectedPatch = section === "changes" ? patchesForItem.find((patch) => patch.id === preferredPatch) ?? (issueTarget?.runId ? patchForRun(patchesForItem, targetRun) : patchesForItem.at(-1)) : null;
+          const autoPatchId = selectedPatch?.id;
+          const patchRun = targetRun ?? latestRun;
+          const pinnedPatch = patchForRun(patchesForItem, patchRun);
+          const checkpoint = patchRun?.status === "waiting_human" && patchRun.tasks?.find(
+            (task) => task.task_type === "human_checkpoint" && task.status === "waiting_human" && pinnedPatch?.id === selectedPatch?.id && (!task.patchset_id || task.patchset_id === selectedPatch?.id)
+          );
+          const gatePatchId = latestRun?.status === "waiting_human" ? activePatch?.id : null;
+          (0, import_react15.useEffect)(() => {
+            if (!autoPatchId) return;
+            loadPatch(autoPatchId);
+          }, [autoPatchId, loadPatch]);
+          (0, import_react15.useEffect)(() => {
+            if (gatePatchId) loadPatch(gatePatchId);
+          }, [gatePatchId, loadPatch]);
+          if (!w || w.id !== selectedWorkItem) {
+            return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(PrimButton, { variant: "text", onClick: () => setSelectedWorkItem(null) }, "‹ ", bi("工单列表", "Work items")), /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, issueLoading || !issueError ? bi("正在读取工单…", "Loading work item…") : bi("工单加载失败。", "The work item could not be loaded.")), issueError && /* @__PURE__ */ import_react15.default.createElement(
+              PrimButton,
+              {
+                onClick: () => openWorkItem(
+                  selectedWorkItem,
+                  section,
+                  preferredPatch,
+                  issueTarget?.runId
+                )
+              },
+              bi("重试加载", "Try loading again")
+            ));
           }
           const newestRuns = (w.runs ?? []).slice().sort((a, b) => Date.parse(b.created_at ?? 0) - Date.parse(a.created_at ?? 0));
           const tasks = w.tasks ?? [];
@@ -4382,25 +4305,25 @@ window.__ModuleLoader__.load({
           const sessionsForIssue = w.sessions ?? [];
           const refreshIssue = async () => {
             const detail = await api(`work-items/${w.id}`);
-            setIssueDetail(detail);
+            setIssueDetail((current) => current?.id === detail.id ? detail : current);
             return detail;
           };
-          const selectSection = (id) => {
-            setSection(id);
-            if (id !== "changes") return;
-            const newestPatch = patches.at(-1);
-            if (newestPatch) {
-              setExpanded((previous) => ({ ...previous, [newestPatch.id]: true }));
-              loadPatch(newestPatch.id);
-            }
+          const completeCheckpoint = async () => {
+            await refreshIssue();
+            if (patchRun?.id) await reloadRun(patchRun.id);
+            setSection("overview");
+          };
+          const openPatch = (id) => {
+            setPreferredPatch(id || activePatch?.id || null);
+            setSection("changes");
           };
           const tabs = [
-            ["overview", t("overview")],
+            ["overview", bi("进展", "Progress")],
             ["changes", bi("代码与质量", "Code & quality")],
             ["sessions", bi("会话", "Sessions")],
             ["history", t("history")]
           ];
-          return /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react13.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react15.default.createElement(
             IssueHeader,
             {
               w,
@@ -4409,49 +4332,245 @@ window.__ModuleLoader__.load({
                 setIssueDetail(null);
               }
             }
-          ), /* @__PURE__ */ import_react13.default.createElement(
+          ), /* @__PURE__ */ import_react15.default.createElement(
             TabBar,
             {
               tabs,
               active: section,
-              onChange: selectSection,
+              onChange: setSection,
               label: bi("工单详情分区", "Work item detail sections")
             }
-          ), section === "overview" && /* @__PURE__ */ import_react13.default.createElement(
+          ), section === "overview" && /* @__PURE__ */ import_react15.default.createElement(
             IssueOverviewTab,
             {
               w,
               newestRuns,
-              tasks,
-              patches,
-              sessionsForIssue,
-              refreshIssue
+              refreshIssue,
+              onPatch: openPatch,
+              activePatch,
+              patchReady: activePatch && patchDetails[activePatch.id]?.gate?.ready
             }
-          ), section === "changes" && /* @__PURE__ */ import_react13.default.createElement(IssueChangesTab, { w, patches }), section === "sessions" && /* @__PURE__ */ import_react13.default.createElement(IssueSessionsTab, { newestRuns, sessionsForIssue }), section === "history" && /* @__PURE__ */ import_react13.default.createElement(IssueHistoryTab, { w, tasks }));
+          ), section === "changes" && /* @__PURE__ */ import_react15.default.createElement(
+            IssueChangesTab,
+            {
+              w,
+              patches,
+              selectedPatch,
+              checkpoint,
+              gate: selectedPatch && patchDetails[selectedPatch.id]?.gate,
+              onDone: completeCheckpoint,
+              onReturn: issueTarget?.runId ? () => openRun(issueTarget.runId) : null
+            }
+          ), section === "sessions" && /* @__PURE__ */ import_react15.default.createElement(IssueSessionsTab, { newestRuns, sessionsForIssue }), section === "history" && /* @__PURE__ */ import_react15.default.createElement(IssueHistoryTab, { w, tasks }));
+        }
+
+        // client-src/create-work-item.jsx
+        var import_react16 = __toESM(require("react"), 1);
+        function CreateWorkItem() {
+          const { creating } = useWorkspace();
+          return creating ? /* @__PURE__ */ import_react16.default.createElement(WorkItemForm, null) : null;
+        }
+        function WorkItemForm() {
+          const {
+            setCreating,
+            busy,
+            setBusy,
+            say,
+            allWfs,
+            packs,
+            activePack,
+            executors,
+            verifiers,
+            openWorkItem,
+            refresh
+          } = useWorkspace();
+          const { api, createPortal } = useHost();
+          const { bi, t, kindLabel } = useLanguage();
+          const title = bi("新建工单", "New work item");
+          const [packId, setPack] = (0, import_react16.useState)(
+            () => activePack !== "all" ? activePack : packs.find((pack2) => pack2.id === "generic")?.id ?? packs[0]?.id ?? "generic"
+          );
+          const [kind, setKind] = (0, import_react16.useState)("bug");
+          const [start, setStart] = (0, import_react16.useState)(true);
+          const [workflowId, setWorkflow] = (0, import_react16.useState)("");
+          const [verifierId, setVerifier] = (0, import_react16.useState)("");
+          const [error, setError] = (0, import_react16.useState)("");
+          const ref = (0, import_react16.useRef)(null);
+          const pack = packs.find((row) => row.id === packId);
+          const workflows = allWfs.filter(
+            (flow) => (!flow.pack_id || flow.pack_id === packId) && (!flow.input_kinds?.length || flow.input_kinds.includes(kind))
+          );
+          const chosen = workflows.find((flow) => flow.id === workflowId) ?? workflows[0];
+          const canStart = Boolean(chosen);
+          const verifier = verifierId || pack?.default_verifier_profile || verifiers[0]?.id || "node-npm";
+          const submitting = busy === "create";
+          (0, import_react16.useEffect)(() => {
+            const dialog2 = ref.current;
+            if (dialog2 && !dialog2.open) dialog2.showModal();
+          }, []);
+          const submit = async (event) => {
+            event.preventDefault();
+            if (busy != null) return;
+            const fields = new FormData(event.currentTarget);
+            const tokens = Number(fields.get("max_tokens") || 0);
+            const cost = Number(fields.get("max_cost_usd") || 0);
+            const repo = String(fields.get("repo_url") || "").trim();
+            const branch = String(fields.get("base_branch") || "").trim();
+            const body = {
+              title: fields.get("title"),
+              kind,
+              priority: fields.get("priority"),
+              pack_id: packId,
+              description: fields.get("description"),
+              workspace_path: fields.get("workspace_path") || null,
+              repo_config: {
+                ...repo ? { repo } : {},
+                ...branch ? { base_branch: branch } : {},
+                verifier_profile: verifier
+              },
+              executor: fields.get("executor") || "dsh",
+              verifier_profile: verifier,
+              budget: tokens > 0 || cost > 0 ? {
+                ...tokens > 0 ? { max_tokens: tokens } : {},
+                ...cost > 0 ? { max_cost_usd: cost } : {}
+              } : void 0,
+              created_by: "dsh-panel",
+              ...start && chosen ? { start_workflow: chosen.id, workflow_version: chosen.version } : {}
+            };
+            setBusy("create");
+            setError("");
+            try {
+              const out = await api("work-items", { body });
+              setCreating(false);
+              const id = out.work_item?.id ?? out.id;
+              if (id) await openWorkItem(id);
+              await refresh({ afterWrite: true });
+              say(bi("工单已创建", "Work item created"));
+            } catch (err) {
+              setError(String(err.message ?? err));
+            } finally {
+              setBusy(null);
+            }
+          };
+          const dialog = /* @__PURE__ */ import_react16.default.createElement(
+            "dialog",
+            {
+              ref,
+              className: "laep-create-dialog",
+              "aria-label": title,
+              onCancel: (event) => {
+                event.preventDefault();
+                if (!submitting) setCreating(false);
+              }
+            },
+            /* @__PURE__ */ import_react16.default.createElement("form", { className: "laep-create-form", onSubmit: submit }, /* @__PURE__ */ import_react16.default.createElement("h2", null, title), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("标题", "Title") }, /* @__PURE__ */ import_react16.default.createElement(
+              PrimInput,
+              {
+                name: "title",
+                autoFocus: true,
+                required: true,
+                placeholder: bi("简述要解决的问题", "Summarize the issue")
+              }
+            )), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("领域", "Domain") }, /* @__PURE__ */ import_react16.default.createElement(
+              "select",
+              {
+                className: "laep-select",
+                name: "pack_id",
+                value: packId,
+                onChange: (event) => {
+                  setPack(event.target.value);
+                  setVerifier("");
+                }
+              },
+              packs.map((row) => /* @__PURE__ */ import_react16.default.createElement("option", { key: row.id, value: row.id }, row.name))
+            )), /* @__PURE__ */ import_react16.default.createElement(Field, { label: t("kind") }, /* @__PURE__ */ import_react16.default.createElement(
+              "select",
+              {
+                className: "laep-select",
+                name: "kind",
+                value: kind,
+                onChange: (event) => setKind(event.target.value)
+              },
+              Object.keys(KIND_META).map((key) => /* @__PURE__ */ import_react16.default.createElement("option", { key, value: key }, kindLabel(key)))
+            )), /* @__PURE__ */ import_react16.default.createElement(Field, { label: t("priority") }, /* @__PURE__ */ import_react16.default.createElement("select", { className: "laep-select", name: "priority", defaultValue: "P2" }, ["P0", "P1", "P2", "P3"].map((id) => /* @__PURE__ */ import_react16.default.createElement("option", { key: id }, id))))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("问题描述与验收标准", "Description & acceptance criteria") }, /* @__PURE__ */ import_react16.default.createElement(
+              "textarea",
+              {
+                className: "laep-select",
+                name: "description",
+                rows: 3,
+                placeholder: bi(
+                  "补充背景、复现步骤或预期结果",
+                  "Add context, reproduction steps, or expected behavior"
+                )
+              }
+            )), /* @__PURE__ */ import_react16.default.createElement("label", { className: "laep-create-start" }, /* @__PURE__ */ import_react16.default.createElement(
+              "input",
+              {
+                type: "checkbox",
+                checked: start && canStart,
+                disabled: !canStart,
+                onChange: (event) => setStart(event.target.checked)
+              }
+            ), bi("创建后启动工作流", "Start a workflow after creating")), start && chosen && /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("工作流", "Workflow") }, /* @__PURE__ */ import_react16.default.createElement(
+              "select",
+              {
+                className: "laep-select",
+                name: "workflow_id",
+                value: chosen.id,
+                onChange: (event) => setWorkflow(event.target.value)
+              },
+              workflows.map((flow) => /* @__PURE__ */ import_react16.default.createElement("option", { key: flow.id, value: flow.id }, flow.name, " (v", flow.version, ")"))
+            )), !canStart && /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-muted" }, bi(
+              "此类型暂无可用工作流，可以先登记工单。",
+              "You can save this item now. No workflow is available for this type."
+            )), /* @__PURE__ */ import_react16.default.createElement("details", { className: "laep-disclosure laep-create-advanced" }, /* @__PURE__ */ import_react16.default.createElement("summary", null, bi("高级运行设置", "Advanced run settings")), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("Git 仓库或项目路径", "Git repository or project path") }, /* @__PURE__ */ import_react16.default.createElement(
+              PrimInput,
+              {
+                name: "repo_url",
+                placeholder: pack?.default_repo_config?.upstreamRepo || "org/service-repo"
+              }
+            )), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("基线分支", "Base branch") }, /* @__PURE__ */ import_react16.default.createElement(
+              PrimInput,
+              {
+                key: packId,
+                name: "base_branch",
+                defaultValue: pack?.default_repo_config?.defaultBranch || "main"
+              }
+            ))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("隔离工作区路径", "Isolated workspace path") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "workspace_path", placeholder: "/worktrees/repo/ai-fix-123" })), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("执行器", "Executor") }, /* @__PURE__ */ import_react16.default.createElement("select", { className: "laep-select", name: "executor", defaultValue: "dsh" }, (executors.length ? executors : [{ id: "dsh", name: "DeepSeek DSH" }]).map((row) => /* @__PURE__ */ import_react16.default.createElement("option", { key: row.id, value: row.id }, row.name ?? row.id, " ", row.status && `(${row.status})`)))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("验证配置", "Verification profile") }, /* @__PURE__ */ import_react16.default.createElement(
+              "select",
+              {
+                className: "laep-select",
+                name: "verifier_profile",
+                value: verifier,
+                onChange: (event) => setVerifier(event.target.value)
+              },
+              verifiers.map((row) => /* @__PURE__ */ import_react16.default.createElement("option", { key: row.id, value: row.id }, row.name ?? row.id))
+            ))), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("Token 预算上限", "Token limit") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "max_tokens", type: "number", min: 0 })), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("费用上限 USD", "Cost limit USD") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "max_cost_usd", type: "number", min: 0, step: "0.1" })))), error && /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-error", role: "alert" }, bi("创建失败", "Could not create the work item"), " · ", error), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-actions" }, /* @__PURE__ */ import_react16.default.createElement(PrimButton, { disabled: submitting, onClick: () => setCreating(false) }, t("cancel")), /* @__PURE__ */ import_react16.default.createElement(
+              PrimButton,
+              {
+                variant: "primary",
+                busy: submitting,
+                disabled: busy != null,
+                type: "submit"
+              },
+              start && chosen ? bi("创建并启动", "Create and start") : bi("创建工单", "Create work item")
+            )))
+          );
+          return createPortal ? createPortal(dialog, document.body) : dialog;
         }
 
         // client-src/settings.jsx
-        var import_react15 = __toESM(require("react"), 1);
+        var import_react18 = __toESM(require("react"), 1);
 
         // client-src/gitlab-settings.jsx
-        var import_react14 = __toESM(require("react"), 1);
-        function GitLabSettings() {
-          const {
-            gitlabConfig,
-            webhookRules,
-            webhookLogs,
-            packs,
-            allWfs,
-            act,
-            narrow,
-            busy,
-            say
-          } = useWorkspace();
+        var import_react17 = __toESM(require("react"), 1);
+        function GitLabSettings({ section }) {
+          const { gitlabConfig, webhookRules, webhookLogs, packs, allWfs, act, narrow, busy, say } = useWorkspace();
           const { api } = useHost();
           const { bi, fmtTime: fmtTime2 } = useLanguage();
-          const [gitlabTest, setGitlabTest] = (0, import_react14.useState)(null);
-          const [gitlabProjects, setGitlabProjects] = (0, import_react14.useState)([]);
-          const [mergeRequests, setMergeRequests] = (0, import_react14.useState)([]);
+          const [gitlabTest, setGitlabTest] = (0, import_react17.useState)(null);
+          const [gitlabProjects, setGitlabProjects] = (0, import_react17.useState)([]);
+          const [mergeRequests, setMergeRequests] = (0, import_react17.useState)([]);
           const entries = gitlabConfig?.entries ?? {};
           const value = (key) => entries[key]?.value ?? "";
           const save = async (event) => {
@@ -4483,23 +4602,30 @@ window.__ModuleLoader__.load({
               say(error.message);
             }
           };
-          return /* @__PURE__ */ import_react14.default.createElement(
+          return /* @__PURE__ */ import_react17.default.createElement(
             "div",
             {
               style: {
                 display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))",
+                gridTemplateColumns: narrow || section === "webhooks" ? "1fr" : "repeat(2, minmax(0, 1fr))",
                 gap: 16
               }
             },
-            /* @__PURE__ */ import_react14.default.createElement(Card, { title: bi("GitLab 项目连接", "GitLab project connection") }, /* @__PURE__ */ import_react14.default.createElement("form", { onSubmit: save }, /* @__PURE__ */ import_react14.default.createElement(
+            section === "gitlab" && /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement(Card, { title: bi("GitLab 项目连接", "GitLab project connection") }, /* @__PURE__ */ import_react17.default.createElement("form", { onSubmit: save }, /* @__PURE__ */ import_react17.default.createElement(
               Field,
               {
                 label: "GitLab URL",
                 hint: bi("内部 GitLab 站点地址", "Internal GitLab instance URL")
               },
-              /* @__PURE__ */ import_react14.default.createElement(PrimInput, { name: "gitlabUrl", defaultValue: value("gitlabUrl"), required: true })
-            ), /* @__PURE__ */ import_react14.default.createElement(
+              /* @__PURE__ */ import_react17.default.createElement(
+                PrimInput,
+                {
+                  name: "gitlabUrl",
+                  defaultValue: value("gitlabUrl"),
+                  required: true
+                }
+              )
+            ), /* @__PURE__ */ import_react17.default.createElement(
               Field,
               {
                 label: "Project Path",
@@ -4508,7 +4634,7 @@ window.__ModuleLoader__.load({
                   "Used to read projects and Merge Requests"
                 )
               },
-              /* @__PURE__ */ import_react14.default.createElement(
+              /* @__PURE__ */ import_react17.default.createElement(
                 PrimInput,
                 {
                   name: "gitlabProject",
@@ -4516,13 +4642,13 @@ window.__ModuleLoader__.load({
                   required: true
                 }
               )
-            ), /* @__PURE__ */ import_react14.default.createElement(Field, { label: "Target Branch" }, /* @__PURE__ */ import_react14.default.createElement(
+            ), /* @__PURE__ */ import_react17.default.createElement(Field, { label: "Target Branch" }, /* @__PURE__ */ import_react17.default.createElement(
               PrimInput,
               {
                 name: "gitlabTargetBranch",
                 defaultValue: value("gitlabTargetBranch")
               }
-            )), gitlabProjects.length > 0 && /* @__PURE__ */ import_react14.default.createElement(Field, { label: bi("可访问项目", "Accessible projects") }, /* @__PURE__ */ import_react14.default.createElement(
+            )), gitlabProjects.length > 0 && /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("可访问项目", "Accessible projects") }, /* @__PURE__ */ import_react17.default.createElement(
               "select",
               {
                 style: inputStyle,
@@ -4531,13 +4657,22 @@ window.__ModuleLoader__.load({
                   "gitlab:project",
                   () => api("integrations/gitlab/config", {
                     body: {
-                      values: { gitlabProject: event.target.value }
+                      values: {
+                        gitlabProject: event.target.value
+                      }
                     }
                   })
                 )
               },
-              gitlabProjects.map((project) => /* @__PURE__ */ import_react14.default.createElement("option", { key: project.id, value: project.path_with_namespace }, project.path_with_namespace))
-            )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8 } }, /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存连接配置", "Save connection settings")), /* @__PURE__ */ import_react14.default.createElement(
+              gitlabProjects.map((project) => /* @__PURE__ */ import_react17.default.createElement(
+                "option",
+                {
+                  key: project.id,
+                  value: project.path_with_namespace
+                },
+                project.path_with_namespace
+              ))
+            )), /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8 } }, /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存连接配置", "Save connection settings")), /* @__PURE__ */ import_react17.default.createElement(
               PrimButton,
               {
                 disabled: busy != null,
@@ -4547,13 +4682,15 @@ window.__ModuleLoader__.load({
                   });
                   setGitlabTest(result);
                   return {
-                    summary: bi("连接测试完成", "Connection test completed")
+                    summary: bi(
+                      "连接测试完成",
+                      "Connection test completed"
+                    )
                   };
                 })
               },
               bi("测试连接", "Test connection")
-            )))),
-            /* @__PURE__ */ import_react14.default.createElement(Card, { title: "GitLab Personal Access Token" }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 8 } }, bi("当前 Token：", "Current token: ") + (gitlabConfig?.token?.masked ?? bi("未配置", "Not configured"))), /* @__PURE__ */ import_react14.default.createElement(
+            )))), /* @__PURE__ */ import_react17.default.createElement(Card, { title: "GitLab Personal Access Token" }, /* @__PURE__ */ import_react17.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 8 } }, bi("当前 Token：", "Current token: ") + (gitlabConfig?.token?.masked ?? bi("未配置", "Not configured"))), /* @__PURE__ */ import_react17.default.createElement(
               "form",
               {
                 onSubmit: async (event) => {
@@ -4569,28 +4706,46 @@ window.__ModuleLoader__.load({
                   formElement.reset();
                 }
               },
-              /* @__PURE__ */ import_react14.default.createElement(
+              /* @__PURE__ */ import_react17.default.createElement(
                 Field,
                 {
-                  label: bi("更新 Personal Access Token", "Update Personal Access Token"),
+                  label: bi(
+                    "更新 Personal Access Token",
+                    "Update Personal Access Token"
+                  ),
                   hint: bi(
                     "需要读取项目与 Merge Request 的权限；Token 写入 ~/.laep-gitlab-token（0600），界面只显示掩码。",
                     "Token needs project and Merge Request read access. It is saved to ~/.laep-gitlab-token (0600) and only shown masked."
                   )
                 },
-                /* @__PURE__ */ import_react14.default.createElement(PrimInput, { name: "token", type: "password", required: true, placeholder: "glpat-…" })
+                /* @__PURE__ */ import_react17.default.createElement(
+                  PrimInput,
+                  {
+                    name: "token",
+                    type: "password",
+                    required: true,
+                    placeholder: "glpat-…"
+                  }
+                )
               ),
-              /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("安全保存 Token", "Save token securely"))
-            ), gitlabTest && /* @__PURE__ */ import_react14.default.createElement("div", { style: { marginTop: 10, fontSize: FS.meta } }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", gitlabTest.project ?? bi("GitLab 连接测试", "GitLab connection test"))),
-            /* @__PURE__ */ import_react14.default.createElement(
+              /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("安全保存 Token", "Save token securely"))
+            ), gitlabTest && /* @__PURE__ */ import_react17.default.createElement("div", { style: { marginTop: 10, fontSize: FS.meta } }, /* @__PURE__ */ import_react17.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", gitlabTest.project ?? bi("GitLab 连接测试", "GitLab connection test"))), /* @__PURE__ */ import_react17.default.createElement(
               Section,
               {
                 title: "Merge Requests",
                 count: mergeRequests.length,
                 style: { gridColumn: "1 / -1" },
-                extra: /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "text", disabled: busy != null, onClick: refreshGitLab }, bi("刷新 GitLab 数据", "Refresh GitLab data"))
+                extra: /* @__PURE__ */ import_react17.default.createElement(
+                  PrimButton,
+                  {
+                    variant: "text",
+                    disabled: busy != null,
+                    onClick: refreshGitLab
+                  },
+                  bi("刷新 GitLab 数据", "Refresh GitLab data")
+                )
               },
-              mergeRequests.length ? mergeRequests.slice(0, 30).map((request) => /* @__PURE__ */ import_react14.default.createElement(
+              mergeRequests.length ? mergeRequests.slice(0, 30).map((request) => /* @__PURE__ */ import_react17.default.createElement(
                 "div",
                 {
                   key: request.id,
@@ -4603,7 +4758,7 @@ window.__ModuleLoader__.load({
                     gap: 10
                   }
                 },
-                /* @__PURE__ */ import_react14.default.createElement(
+                /* @__PURE__ */ import_react17.default.createElement(
                   "a",
                   {
                     href: request.web_url,
@@ -4613,20 +4768,23 @@ window.__ModuleLoader__.load({
                   },
                   `!${request.iid} ${request.title}`
                 ),
-                /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: T.fg3 } }, request.state)
-              )) : /* @__PURE__ */ import_react14.default.createElement(EmptyState, null, bi("没有已加载的 Merge Request。", "No Merge Requests loaded."))
-            ),
-            /* @__PURE__ */ import_react14.default.createElement(
+                /* @__PURE__ */ import_react17.default.createElement("span", { style: { color: T.fg3 } }, request.state)
+              )) : /* @__PURE__ */ import_react17.default.createElement(EmptyState, null, bi("没有已加载的 Merge Request。", "No Merge Requests loaded."))
+            )),
+            section === "webhooks" && /* @__PURE__ */ import_react17.default.createElement(
               Card,
               {
-                title: bi("Webhook 事件触发规则 (GitLab / GitHub)", "Webhook Trigger Rules (GitLab / GitHub)"),
+                title: bi(
+                  "Webhook 事件触发规则 (GitLab / GitHub)",
+                  "Webhook Trigger Rules (GitLab / GitHub)"
+                ),
                 style: { gridColumn: "1 / -1" }
               },
-              /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 10 } }, bi(
+              /* @__PURE__ */ import_react17.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 10 } }, bi(
                 "入口：POST /laep/api/webhooks/gitlab 与 POST /laep/api/webhooks/github（支持签名校验、delivery_id 幂等去重；GitHub 保持只读）。",
                 "Endpoints: POST /laep/api/webhooks/gitlab and POST /laep/api/webhooks/github (signature verified, delivery_id deduplicated; GitHub stays read-only)."
               )),
-              /* @__PURE__ */ import_react14.default.createElement(
+              /* @__PURE__ */ import_react17.default.createElement(
                 "form",
                 {
                   onSubmit: async (event) => {
@@ -4640,7 +4798,9 @@ window.__ModuleLoader__.load({
                           default_pack_id: f.get("default_pack_id") || "generic",
                           default_workflow_id: f.get("default_workflow_id") || "repo.issue-fix",
                           auto_start_workflow: f.get("auto_start_workflow") === "on",
-                          issue_trigger_labels: String(f.get("issue_trigger_labels") ?? "").split(",").map((x) => x.trim()).filter(Boolean)
+                          issue_trigger_labels: String(
+                            f.get("issue_trigger_labels") ?? ""
+                          ).split(",").map((x) => x.trim()).filter(Boolean)
                         }
                       })
                     );
@@ -4651,32 +4811,32 @@ window.__ModuleLoader__.load({
                     gap: 10
                   }
                 },
-                /* @__PURE__ */ import_react14.default.createElement(Field, { label: bi("默认领域包", "Default Domain Pack") }, /* @__PURE__ */ import_react14.default.createElement(
+                /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("默认领域包", "Default Domain Pack") }, /* @__PURE__ */ import_react17.default.createElement(
                   "select",
                   {
                     name: "default_pack_id",
                     defaultValue: webhookRules?.default_pack_id ?? "generic",
                     style: inputStyle
                   },
-                  packs.map((p) => /* @__PURE__ */ import_react14.default.createElement("option", { key: p.id, value: p.id }, `${p.name} (${p.id})`))
+                  packs.map((p) => /* @__PURE__ */ import_react17.default.createElement("option", { key: p.id, value: p.id }, `${p.name} (${p.id})`))
                 )),
-                /* @__PURE__ */ import_react14.default.createElement(Field, { label: bi("默认触发工作流", "Default Workflow") }, /* @__PURE__ */ import_react14.default.createElement(
+                /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("默认触发工作流", "Default Workflow") }, /* @__PURE__ */ import_react17.default.createElement(
                   "select",
                   {
                     name: "default_workflow_id",
                     defaultValue: webhookRules?.default_workflow_id ?? "repo.issue-fix",
                     style: inputStyle
                   },
-                  allWfs.map((w) => /* @__PURE__ */ import_react14.default.createElement("option", { key: `${w.id}@${w.version}`, value: w.id }, `${w.name} (${w.id})`))
+                  allWfs.map((w) => /* @__PURE__ */ import_react17.default.createElement("option", { key: `${w.id}@${w.version}`, value: w.id }, `${w.name} (${w.id})`))
                 )),
-                /* @__PURE__ */ import_react14.default.createElement(Field, { label: bi("Issue 触发标签（逗号分隔）", "Issue trigger labels") }, /* @__PURE__ */ import_react14.default.createElement(
+                /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("Issue 触发标签（逗号分隔）", "Issue trigger labels") }, /* @__PURE__ */ import_react17.default.createElement(
                   PrimInput,
                   {
                     name: "issue_trigger_labels",
                     defaultValue: (webhookRules?.issue_trigger_labels ?? ["ai-fix", "laep"]).join(", ")
                   }
                 )),
-                /* @__PURE__ */ import_react14.default.createElement(
+                /* @__PURE__ */ import_react17.default.createElement(
                   "div",
                   {
                     style: {
@@ -4687,44 +4847,90 @@ window.__ModuleLoader__.load({
                       flexWrap: "wrap"
                     }
                   },
-                  /* @__PURE__ */ import_react14.default.createElement("label", { style: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12 } }, /* @__PURE__ */ import_react14.default.createElement(
-                    "input",
+                  /* @__PURE__ */ import_react17.default.createElement(
+                    "label",
                     {
-                      type: "checkbox",
-                      name: "enabled",
-                      defaultChecked: webhookRules?.enabled ?? true
-                    }
-                  ), bi("启用 Webhook 自动触发", "Enable Webhook triggers")),
-                  /* @__PURE__ */ import_react14.default.createElement("label", { style: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12 } }, /* @__PURE__ */ import_react14.default.createElement(
-                    "input",
+                      style: {
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        fontSize: 12
+                      }
+                    },
+                    /* @__PURE__ */ import_react17.default.createElement(
+                      "input",
+                      {
+                        type: "checkbox",
+                        name: "enabled",
+                        defaultChecked: webhookRules?.enabled ?? true
+                      }
+                    ),
+                    bi("启用 Webhook 自动触发", "Enable Webhook triggers")
+                  ),
+                  /* @__PURE__ */ import_react17.default.createElement(
+                    "label",
                     {
-                      type: "checkbox",
-                      name: "auto_start_workflow",
-                      defaultChecked: webhookRules?.auto_start_workflow ?? true
-                    }
-                  ), bi("创建工单后自动启动 Run", "Auto-start Run on WorkItem creation")),
-                  /* @__PURE__ */ import_react14.default.createElement("span", { style: { flex: 1 } }),
-                  /* @__PURE__ */ import_react14.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存 Webhook 规则", "Save Webhook rules"))
+                      style: {
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        fontSize: 12
+                      }
+                    },
+                    /* @__PURE__ */ import_react17.default.createElement(
+                      "input",
+                      {
+                        type: "checkbox",
+                        name: "auto_start_workflow",
+                        defaultChecked: webhookRules?.auto_start_workflow ?? true
+                      }
+                    ),
+                    bi(
+                      "创建工单后自动启动 Run",
+                      "Auto-start Run on WorkItem creation"
+                    )
+                  ),
+                  /* @__PURE__ */ import_react17.default.createElement("span", { style: { flex: 1 } }),
+                  /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存 Webhook 规则", "Save Webhook rules"))
                 )
               ),
-              webhookLogs.length > 0 && /* @__PURE__ */ import_react14.default.createElement("div", { style: { marginTop: 12, borderTop: `1px solid ${T.hairline}`, paddingTop: 8 } }, /* @__PURE__ */ import_react14.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi(`最近 Webhook 投递 (${webhookLogs.length})`, `Recent deliveries (${webhookLogs.length})`)), webhookLogs.slice(0, 8).map((entry, idx) => /* @__PURE__ */ import_react14.default.createElement(
+              webhookLogs.length > 0 && /* @__PURE__ */ import_react17.default.createElement(
                 "div",
                 {
-                  key: entry.id ?? entry.delivery_id ?? idx,
                   style: {
-                    display: "flex",
-                    gap: 8,
-                    fontSize: 11,
-                    padding: "4px 0",
-                    color: T.fg2
+                    marginTop: 12,
+                    borderTop: `1px solid ${T.hairline}`,
+                    paddingTop: 8
                   }
                 },
-                /* @__PURE__ */ import_react14.default.createElement("span", null, entry.provider),
-                /* @__PURE__ */ import_react14.default.createElement("span", null, entry.event),
-                /* @__PURE__ */ import_react14.default.createElement(Pill, { s: entry.status === "processed" ? "succeeded" : "skipped" }),
-                /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: T.fg3 } }, entry.action),
-                /* @__PURE__ */ import_react14.default.createElement("span", { style: { marginLeft: "auto", color: T.fg3 } }, fmtTime2(entry.received_at))
-              )))
+                /* @__PURE__ */ import_react17.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi(
+                  `最近 Webhook 投递 (${webhookLogs.length})`,
+                  `Recent deliveries (${webhookLogs.length})`
+                )),
+                webhookLogs.slice(0, 20).map((entry, idx) => /* @__PURE__ */ import_react17.default.createElement(
+                  "div",
+                  {
+                    key: entry.id ?? entry.delivery_id ?? idx,
+                    style: {
+                      display: "flex",
+                      gap: 8,
+                      fontSize: 11,
+                      padding: "4px 0",
+                      color: T.fg2
+                    }
+                  },
+                  /* @__PURE__ */ import_react17.default.createElement("span", null, entry.provider),
+                  /* @__PURE__ */ import_react17.default.createElement("span", null, entry.event),
+                  /* @__PURE__ */ import_react17.default.createElement(
+                    Pill,
+                    {
+                      s: entry.status === "processed" ? "succeeded" : "skipped"
+                    }
+                  ),
+                  /* @__PURE__ */ import_react17.default.createElement("span", { style: { color: T.fg3 } }, entry.summary || entry.action),
+                  /* @__PURE__ */ import_react17.default.createElement("span", { style: { marginLeft: "auto", color: T.fg3 } }, fmtTime2(entry.received_at))
+                ))
+              )
             )
           );
         }
@@ -4734,12 +4940,13 @@ window.__ModuleLoader__.load({
           const { narrow, automation, act, setAutomation } = useWorkspace();
           const { bi } = useLanguage();
           const { api } = useHost();
-          const [section, setSection] = (0, import_react15.useState)("general");
+          const [section, setSection] = (0, import_react18.useState)("general");
           const tabs = [
             ["general", bi("平台设置", "Platform")],
-            ["gitlab", bi("GitLab 与 Webhooks", "GitLab & Webhooks")]
+            ["gitlab", "GitLab"],
+            ["webhooks", "Webhooks"]
           ];
-          return /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react18.default.createElement(
             TabBar,
             {
               tabs,
@@ -4747,7 +4954,7 @@ window.__ModuleLoader__.load({
               onChange: setSection,
               label: bi("设置分区", "Settings sections")
             }
-          ), section === "gitlab" ? /* @__PURE__ */ import_react15.default.createElement(GitLabSettings, null) : /* @__PURE__ */ import_react15.default.createElement(
+          ), section !== "general" ? /* @__PURE__ */ import_react18.default.createElement(GitLabSettings, { section }) : /* @__PURE__ */ import_react18.default.createElement(
             "div",
             {
               style: {
@@ -4756,10 +4963,10 @@ window.__ModuleLoader__.load({
                 gap: 12
               }
             },
-            /* @__PURE__ */ import_react15.default.createElement(Card, { title: bi("自动化控制", "Automation Control") }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react15.default.createElement("b", { style: { fontSize: FS.title } }, "Automatic AI Fix"), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+            /* @__PURE__ */ import_react18.default.createElement(Card, { title: bi("自动化控制", "Automation Control") }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react18.default.createElement("b", { style: { fontSize: FS.title } }, "Automatic AI Fix"), /* @__PURE__ */ import_react18.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
               "允许定时任务创建并启动 AI 修复 Workflow",
               "Allow schedules to create and start AI-fix workflows"
-            ))), /* @__PURE__ */ import_react15.default.createElement(Pill, { s: automation.auto_fix_enabled ? "enabled" : "disabled" }), /* @__PURE__ */ import_react15.default.createElement(
+            ))), /* @__PURE__ */ import_react18.default.createElement(Pill, { s: automation.auto_fix_enabled ? "enabled" : "disabled" }), /* @__PURE__ */ import_react18.default.createElement(
               PrimButton,
               {
                 variant: automation.auto_fix_enabled ? "outline" : "primary",
@@ -4774,664 +4981,26 @@ window.__ModuleLoader__.load({
                 })
               },
               automation.auto_fix_enabled ? bi("关闭", "Disable") : bi("开启", "Enable")
-            )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+            )), /* @__PURE__ */ import_react18.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
               "此开关只控制自动调度；人工启动的 Workflow 不受影响。",
               "This switch only controls automatic schedules; manually started Workflows are unaffected."
             )))),
-            /* @__PURE__ */ import_react15.default.createElement(Card, { title: bi("运行时与安全边界", "Runtime & Safety") }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontSize: 11, color: T.fg3, lineHeight: 1.6 } }, bi(
+            /* @__PURE__ */ import_react18.default.createElement(Card, { title: bi("运行时与安全边界", "Runtime & Safety") }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { fontSize: 11, color: T.fg3, lineHeight: 1.6 } }, bi(
               "Agent 通过 DSH Harness Tool Context 执行；HTTP API 默认不执行 Agent。GitHub 上游自动化只读；异步投递与发件箱操作统一在「可观测性」页管理。",
               "Agents run through the DSH Harness tool context; HTTP APIs do not execute Agents by default. GitHub upstream is read-only for automation; background Outbox queue controls live under Observability."
             )))
           ));
         }
 
-        // client-src/issue-list.jsx
-        var import_react16 = __toESM(require("react"), 1);
-        var ISSUE_STATUSES = ["new", "accepted", "active", "blocked", "done", "cancelled", "archived"];
-        var PRIORITIES = ["P0", "P1", "P2", "P3"];
-        var PAGE_SIZE = 10;
-        function IssueList() {
-          const { workItems: allItems, narrow } = useWorkspace();
-          const { bi, t, statusLabel: statusLabel2, kindLabel, priorityLabel, priorityDesc } = useLanguage();
-          const [queryText, setQueryText] = (0, import_react16.useState)("");
-          const [statusFilter, setStatusFilter] = (0, import_react16.useState)("");
-          const [priorityFilter, setPriorityFilter] = (0, import_react16.useState)("");
-          const [kindFilter, setKindFilter] = (0, import_react16.useState)("");
-          const [tagFilter, setTagFilter] = (0, import_react16.useState)("");
-          const [page, setPage] = (0, import_react16.useState)(1);
-          const query = queryText.trim().toLowerCase();
-          const matchingItems = allItems.filter(
-            (item) => (!statusFilter || item.status === statusFilter) && (!priorityFilter || item.priority === priorityFilter) && (!kindFilter || item.kind === kindFilter) && (!tagFilter || (item.subsystem_tags ?? []).includes(tagFilter)) && (!query || `${item.title} ${item.description} ${item.source_ref?.id ?? ""} ${(item.subsystem_tags ?? []).join(" ")}`.toLowerCase().includes(query))
-          );
-          const pageCount = Math.max(1, Math.ceil(matchingItems.length / PAGE_SIZE));
-          const currentPage = Math.min(page, pageCount);
-          const visibleItems = matchingItems.slice(
-            (currentPage - 1) * PAGE_SIZE,
-            currentPage * PAGE_SIZE
-          );
-          const kinds = [...new Set(allItems.map((item) => item.kind).filter(Boolean))].sort();
-          const tags = [...new Set(allItems.flatMap((item) => item.subsystem_tags ?? []))].sort();
-          const hasFilters = !!(query || statusFilter || priorityFilter || kindFilter || tagFilter);
-          const filterSelect = (label, value, onChange, options) => /* @__PURE__ */ import_react16.default.createElement(
-            "label",
-            {
-              style: {
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-                minWidth: 130,
-                flex: "0 1 170px"
-              }
-            },
-            /* @__PURE__ */ import_react16.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, label),
-            /* @__PURE__ */ import_react16.default.createElement(
-              "select",
-              {
-                value,
-                onChange: (event) => {
-                  onChange(event.target.value);
-                  setPage(1);
-                },
-                style: inputStyle
-              },
-              /* @__PURE__ */ import_react16.default.createElement("option", { value: "" }, bi("全部", "All")),
-              options.map(([key, optionLabel]) => /* @__PURE__ */ import_react16.default.createElement("option", { key, value: key }, optionLabel))
-            )
-          );
-          return /* @__PURE__ */ import_react16.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react16.default.createElement(
-            Section,
-            {
-              title: bi("LAEP 工程工单", "LAEP work items"),
-              count: matchingItems.length,
-              extra: /* @__PURE__ */ import_react16.default.createElement(
-                PrimInput,
-                {
-                  value: queryText,
-                  onChange: (event) => {
-                    setQueryText(event.target.value);
-                    setPage(1);
-                  },
-                  placeholder: bi(
-                    "搜索标题、描述或 Issue 编号",
-                    "Search title, description or issue ID"
-                  ),
-                  style: { width: 260, maxWidth: "100%", boxSizing: "border-box" }
-                }
-              )
-            },
-            /* @__PURE__ */ import_react16.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ import_react16.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  gap: 8,
-                  flexWrap: "wrap",
-                  alignItems: "end",
-                  paddingBottom: 8,
-                  borderBottom: `1px solid ${T.hairline}`
-                }
-              },
-              filterSelect(
-                t("status"),
-                statusFilter,
-                setStatusFilter,
-                ISSUE_STATUSES.map((x) => [x, statusLabel2(x)])
-              ),
-              filterSelect(
-                t("priority"),
-                priorityFilter,
-                setPriorityFilter,
-                PRIORITIES.map((x) => [x, `${x} · ${priorityLabel(x)}`])
-              ),
-              filterSelect(
-                t("kind"),
-                kindFilter,
-                setKindFilter,
-                kinds.map((x) => [x, kindLabel(x)])
-              ),
-              /* @__PURE__ */ import_react16.default.createElement(
-                "span",
-                {
-                  role: "status",
-                  style: {
-                    marginLeft: "auto",
-                    color: T.fg3,
-                    fontSize: 11,
-                    padding: "8px 4px"
-                  }
-                },
-                matchingItems.length ? `${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, matchingItems.length)} / ${matchingItems.length} ${bi("条工单", "issues")}` : `0 / ${allItems.length}`
-              )
-            ), /* @__PURE__ */ import_react16.default.createElement(
-              "div",
-              {
-                role: "group",
-                "aria-label": bi("按标签筛选", "Filter by label"),
-                style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }
-              },
-              /* @__PURE__ */ import_react16.default.createElement("span", { style: { color: T.fg3, fontSize: 11, marginRight: 3 } }, bi("标签", "Labels")),
-              /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  "aria-pressed": !tagFilter,
-                  variant: !tagFilter ? "primary" : "outline",
-                  onClick: () => {
-                    setTagFilter("");
-                    setPage(1);
-                  }
-                },
-                bi("全部", "All")
-              ),
-              tags.map((tag) => /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  key: tag,
-                  "aria-pressed": tagFilter === tag,
-                  variant: tagFilter === tag ? "primary" : "outline",
-                  onClick: () => {
-                    setTagFilter(tagFilter === tag ? "" : tag);
-                    setPage(1);
-                  }
-                },
-                tag
-              ))
-            ), /* @__PURE__ */ import_react16.default.createElement(
-              "details",
-              {
-                style: {
-                  borderBottom: `1px solid ${T.hairline}`,
-                  padding: "0 0 8px",
-                  color: T.fg2
-                }
-              },
-              /* @__PURE__ */ import_react16.default.createElement(
-                "summary",
-                {
-                  style: {
-                    cursor: "pointer",
-                    minHeight: 40,
-                    display: "flex",
-                    alignItems: "center",
-                    fontSize: 12,
-                    color: T.link
-                  }
-                },
-                bi(
-                  "优先级说明：P0–P3 怎么判断？",
-                  "Priority guide: how to read P0–P3"
-                )
-              ),
-              /* @__PURE__ */ import_react16.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "grid",
-                    gridTemplateColumns: narrow ? "1fr" : "repeat(2,minmax(0,1fr))",
-                    gap: 8,
-                    padding: 8
-                  }
-                },
-                PRIORITIES.map((priority) => /* @__PURE__ */ import_react16.default.createElement(
-                  "div",
-                  {
-                    key: priority,
-                    style: {
-                      display: "flex",
-                      gap: 8,
-                      fontSize: 11,
-                      lineHeight: 1.5
-                    }
-                  },
-                  /* @__PURE__ */ import_react16.default.createElement(
-                    "b",
-                    {
-                      style: {
-                        color: PRIORITY_META[priority].color,
-                        whiteSpace: "nowrap"
-                      }
-                    },
-                    `${priority} · ${priorityLabel(priority)}`
-                  ),
-                  /* @__PURE__ */ import_react16.default.createElement("span", { style: { color: T.fg2 } }, priorityDesc(priority))
-                ))
-              )
-            ), visibleItems.length ? visibleItems.map((item) => /* @__PURE__ */ import_react16.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react16.default.createElement(EmptyState, null, hasFilters ? bi(
-              "没有匹配的 LAEP 工单。请调整筛选条件。",
-              "No matching LAEP work items. Adjust the filters."
-            ) : bi("尚无 LAEP 工程工单。", "No LAEP work items yet.")), matchingItems.length > PAGE_SIZE && /* @__PURE__ */ import_react16.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 12,
-                  paddingTop: 8
-                }
-              },
-              /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  disabled: currentPage <= 1,
-                  onClick: () => setPage(Math.max(1, currentPage - 1))
-                },
-                bi("上一页", "Previous")
-              ),
-              /* @__PURE__ */ import_react16.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${bi("第", "Page")} ${currentPage} / ${pageCount}`),
-              /* @__PURE__ */ import_react16.default.createElement(
-                PrimButton,
-                {
-                  disabled: currentPage >= pageCount,
-                  onClick: () => setPage(Math.min(pageCount, currentPage + 1))
-                },
-                bi("下一页", "Next")
-              )
-            ))
-          ));
-        }
-
-        // client-src/create-work-item.jsx
-        var import_react17 = __toESM(require("react"), 1);
-        function CreateWorkItem() {
-          const {
-            creating,
-            setBusy,
-            setCreating,
-            refresh,
-            say,
-            allWfs,
-            packs,
-            activePack,
-            executors,
-            verifiers,
-            busy
-          } = useWorkspace();
-          const { api, createPortal } = useHost();
-          const { bi, t, kindLabel } = useLanguage();
-          const defaultPack = activePack !== "all" ? activePack : packs.find((p) => p.id === "generic")?.id ?? packs[0]?.id ?? "generic";
-          const [selectedPack, setSelectedPack] = (0, import_react17.useState)(defaultPack);
-          const [selectedWorkflow, setSelectedWorkflow] = (0, import_react17.useState)("");
-          const [selectedVerifier, setSelectedVerifier] = (0, import_react17.useState)("");
-          (0, import_react17.useEffect)(() => {
-            if (creating) {
-              setSelectedPack(defaultPack);
-            }
-          }, [creating, defaultPack]);
-          const packWorkflows = allWfs.filter((w) => (w.pack_id ?? "generic") === selectedPack);
-          const visibleWorkflows = packWorkflows.length ? packWorkflows : allWfs;
-          const activeWorkflowId = visibleWorkflows.some((w) => w.id === selectedWorkflow) ? selectedWorkflow : visibleWorkflows[0]?.id ?? "";
-          const currentPackObj = packs.find((p) => p.id === selectedPack);
-          const defaultVerifierForPack = currentPackObj?.default_verifier_profile ?? verifiers[0]?.id ?? "node-npm";
-          (0, import_react17.useEffect)(() => {
-            setSelectedVerifier(defaultVerifierForPack);
-          }, [selectedPack, defaultVerifierForPack]);
-          if (!creating) return null;
-          const submit = async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.target);
-            const maxTokens = Number(f.get("max_tokens") || 0);
-            const maxCostUsd = Number(f.get("max_cost_usd") || 0);
-            const repoUrl = String(f.get("repo_url") ?? "").trim();
-            const baseBranch = String(f.get("base_branch") ?? "").trim();
-            const body = {
-              title: f.get("title"),
-              kind: f.get("kind"),
-              priority: f.get("priority"),
-              pack_id: selectedPack,
-              description: f.get("description"),
-              workspace_path: f.get("workspace_path") || null,
-              repo_config: {
-                ...repoUrl ? { repo: repoUrl } : {},
-                ...baseBranch ? { base_branch: baseBranch } : {},
-                verifier_profile: selectedVerifier || defaultVerifierForPack
-              },
-              executor: f.get("executor") || "dsh",
-              verifier_profile: selectedVerifier || defaultVerifierForPack,
-              budget: maxTokens > 0 || maxCostUsd > 0 ? {
-                ...maxTokens > 0 ? { max_tokens: maxTokens } : {},
-                ...maxCostUsd > 0 ? { max_cost_usd: maxCostUsd } : {}
-              } : void 0,
-              created_by: "dsh-panel"
-            };
-            if (f.get("start") && activeWorkflowId) {
-              body.start_workflow = activeWorkflowId;
-            }
-            setBusy("create");
-            try {
-              await api("work-items", { body });
-              setCreating(false);
-              await refresh({ afterWrite: true });
-              say(bi("工单已创建", "Work item created"));
-            } catch (err) {
-              say(bi("创建失败：", "Creation failed: ") + String(err.message ?? err));
-            } finally {
-              setBusy(null);
-            }
-          };
-          const dialog = /* @__PURE__ */ import_react17.default.createElement(
-            "div",
-            {
-              style: {
-                position: "fixed",
-                inset: 0,
-                background: "rgba(0,0,0,.45)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                zIndex: 50
-              },
-              onClick: (e) => {
-                if (e.target === e.currentTarget) setCreating(false);
-              }
-            },
-            /* @__PURE__ */ import_react17.default.createElement(
-              "form",
-              {
-                onSubmit: submit,
-                style: {
-                  background: "var(--dsw-alias-bg-layer-2, #1a2029)",
-                  border: `1px solid ${T.border}`,
-                  borderRadius: R.modal,
-                  padding: 20,
-                  width: "min(560px, 94vw)",
-                  maxHeight: "90vh",
-                  overflowY: "auto",
-                  color: T.fg
-                }
-              },
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { fontSize: 15, fontWeight: 700, marginBottom: 12 } }, bi("新建工程工单", "New engineering work item")),
-              /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("标题", "Title") }, /* @__PURE__ */ import_react17.default.createElement(
-                PrimInput,
-                {
-                  name: "title",
-                  required: true,
-                  placeholder: bi(
-                    "例如：修复缓存失效导致的并发竞态问题",
-                    "Example: Fix race condition on cache invalidation"
-                  )
-                }
-              )),
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 } }, /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("领域包", "Domain Pack") }, /* @__PURE__ */ import_react17.default.createElement(
-                "select",
-                {
-                  name: "pack_id",
-                  value: selectedPack,
-                  onChange: (e) => setSelectedPack(e.target.value),
-                  style: inputStyle
-                },
-                packs.map((pack) => /* @__PURE__ */ import_react17.default.createElement("option", { key: pack.id, value: pack.id }, `${pack.name} (${pack.id})`))
-              )), /* @__PURE__ */ import_react17.default.createElement(Field, { label: t("kind") }, /* @__PURE__ */ import_react17.default.createElement("select", { name: "kind", style: inputStyle }, Object.keys(KIND_META).map((key) => /* @__PURE__ */ import_react17.default.createElement("option", { key, value: key }, kindLabel(key))))), /* @__PURE__ */ import_react17.default.createElement(Field, { label: t("priority") }, /* @__PURE__ */ import_react17.default.createElement("select", { name: "priority", style: inputStyle, defaultValue: "P2" }, ["P0", "P1", "P2", "P3"].map((p) => /* @__PURE__ */ import_react17.default.createElement("option", { key: p, value: p }, p))))),
-              /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("描述 / 验收标准", "Description / acceptance criteria") }, /* @__PURE__ */ import_react17.default.createElement(
-                "textarea",
-                {
-                  name: "description",
-                  rows: 3,
-                  style: inputStyle,
-                  placeholder: bi(
-                    "问题背景、复现步骤、预期行为与验证要求",
-                    "Context, reproduction steps, expected behavior and verification criteria"
-                  )
-                }
-              )),
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 8 } }, /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("Git 仓库 / 项目路径（可选）", "Git repository / project (optional)") }, /* @__PURE__ */ import_react17.default.createElement(
-                PrimInput,
-                {
-                  name: "repo_url",
-                  placeholder: currentPackObj?.default_repo_config?.upstreamRepo || "org/service-repo"
-                }
-              )), /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("基线分支", "Base branch") }, /* @__PURE__ */ import_react17.default.createElement(
-                PrimInput,
-                {
-                  name: "base_branch",
-                  defaultValue: currentPackObj?.default_repo_config?.defaultBranch || "main",
-                  placeholder: "main"
-                }
-              ))),
-              /* @__PURE__ */ import_react17.default.createElement(
-                Field,
-                {
-                  label: bi(
-                    "隔离 workspace 路径（实施任务必填，不能是主 checkout；留空则按需分配或转人工）",
-                    "Isolated workspace path (required for implementation; never use primary checkout)"
-                  )
-                },
-                /* @__PURE__ */ import_react17.default.createElement(PrimInput, { name: "workspace_path", placeholder: "/worktrees/repo/ai-fix-123" })
-              ),
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("执行器 (Executor)", "Executor") }, /* @__PURE__ */ import_react17.default.createElement("select", { name: "executor", style: inputStyle, defaultValue: "dsh" }, (executors.length ? executors : [{ id: "dsh", name: "DeepSeek DSH", status: "active" }]).map((ex) => /* @__PURE__ */ import_react17.default.createElement("option", { key: ex.id, value: ex.id }, `${ex.name ?? ex.id} (${ex.status ?? "active"})`)))), /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("验证配置 (VerifierProfile)", "VerifierProfile") }, /* @__PURE__ */ import_react17.default.createElement(
-                "select",
-                {
-                  name: "verifier_profile",
-                  value: selectedVerifier,
-                  onChange: (e) => setSelectedVerifier(e.target.value),
-                  style: inputStyle
-                },
-                verifiers.map((v) => /* @__PURE__ */ import_react17.default.createElement("option", { key: v.id, value: v.id }, `${v.name ?? v.id} (${v.id})`))
-              ))),
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("Token 预算上限（可选）", "Max tokens budget (optional)") }, /* @__PURE__ */ import_react17.default.createElement(
-                PrimInput,
-                {
-                  name: "max_tokens",
-                  type: "number",
-                  min: 0,
-                  placeholder: "200000"
-                }
-              )), /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("费用上限 USD（可选）", "Max cost USD (optional)") }, /* @__PURE__ */ import_react17.default.createElement(
-                PrimInput,
-                {
-                  name: "max_cost_usd",
-                  type: "number",
-                  step: "0.1",
-                  min: 0,
-                  placeholder: "5.0"
-                }
-              ))),
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" } }, /* @__PURE__ */ import_react17.default.createElement("div", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("工作流", "Workflow") }, /* @__PURE__ */ import_react17.default.createElement(
-                "select",
-                {
-                  name: "workflow_id",
-                  value: activeWorkflowId,
-                  onChange: (e) => setSelectedWorkflow(e.target.value),
-                  style: inputStyle
-                },
-                visibleWorkflows.map((w) => /* @__PURE__ */ import_react17.default.createElement("option", { key: `${w.id}@${w.version}`, value: w.id }, `${w.name} · ${w.id}@v${w.version}`))
-              ))), /* @__PURE__ */ import_react17.default.createElement(
-                "label",
-                {
-                  style: {
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                    fontSize: 12,
-                    color: T.fg2,
-                    padding: "0 0 8px"
-                  }
-                },
-                /* @__PURE__ */ import_react17.default.createElement("input", { type: "checkbox", name: "start", defaultChecked: true }),
-                bi("创建后立即启动", "Start immediately after creation")
-              )),
-              /* @__PURE__ */ import_react17.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: 8,
-                    marginTop: 14
-                  }
-                },
-                /* @__PURE__ */ import_react17.default.createElement(PrimButton, { onClick: () => setCreating(false), type: "button" }, t("cancel")),
-                /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", busy: busy === "create", type: "submit" }, bi("创建工单", "Create work item"))
-              )
-            )
-          );
-          return createPortal ? createPortal(dialog, document.body) : dialog;
-        }
-
-        // client-src/runs.jsx
-        var import_react18 = __toESM(require("react"), 1);
-        function Runs() {
-          const { runs, runTasks, itemTitle, toggleRun, expanded, openTaskSession, focusRun } = useWorkspace();
-          const { bi, relTime: relTime2, t } = useLanguage();
-          const listRef = (0, import_react18.useRef)(null);
-          (0, import_react18.useEffect)(() => {
-            if (!focusRun) return;
-            const row = listRef.current?.querySelector(`[data-run-id="${focusRun}"]`);
-            if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
-          }, [focusRun]);
-          const rows = runs.map((r) => {
-            const detail = runTasks[r.id];
-            const tasks = detail?.tasks ?? r.tasks ?? [];
-            const done = tasks.filter((task) => ["succeeded", "skipped"].includes(task.status)).length;
-            const elapsed = formatElapsed(elapsedOf(r));
-            return /* @__PURE__ */ import_react18.default.createElement(
-              "div",
-              {
-                key: r.id,
-                "data-run-id": r.id,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: "9px 0",
-                  scrollMarginTop: 12
-                }
-              },
-              /* @__PURE__ */ import_react18.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 10,
-                    alignItems: "baseline",
-                    flexWrap: "wrap"
-                  }
-                },
-                /* @__PURE__ */ import_react18.default.createElement(
-                  "button",
-                  {
-                    type: "button",
-                    onClick: () => toggleRun(r.id),
-                    "aria-expanded": !!expanded[r.id],
-                    className: "laep-focus",
-                    style: {
-                      background: "transparent",
-                      border: "none",
-                      padding: 0,
-                      cursor: "pointer",
-                      color: T.fg,
-                      font: "inherit",
-                      textAlign: "left",
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "baseline",
-                      flexWrap: "wrap"
-                    }
-                  },
-                  /* @__PURE__ */ import_react18.default.createElement("span", { "aria-hidden": true, style: { color: T.fg3, fontSize: 11, width: 10 } }, expanded[r.id] ? "▾" : "▸"),
-                  /* @__PURE__ */ import_react18.default.createElement("span", { style: { ...TYPO.body, fontWeight: 600, overflowWrap: "anywhere" } }, itemTitle(r.work_item_id))
-                ),
-                /* @__PURE__ */ import_react18.default.createElement(Pill, { s: r.status }),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { ...mono, color: T.fg3, fontSize: 11 } }, `${r.workflow_id}@${r.workflow_version}`),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { flex: 1 } }),
-                /* @__PURE__ */ import_react18.default.createElement(
-                  "span",
-                  {
-                    style: {
-                      ...TYPO.meta,
-                      color: T.fg3,
-                      fontVariantNumeric: "tabular-nums",
-                      whiteSpace: "nowrap"
-                    },
-                    title: t("stepProgress")
-                  },
-                  `${done}/${tasks.length}`
-                ),
-                elapsed && /* @__PURE__ */ import_react18.default.createElement(
-                  "span",
-                  {
-                    style: { ...TYPO.meta, color: T.fg3, whiteSpace: "nowrap" },
-                    title: t("elapsed")
-                  },
-                  elapsed
-                ),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, whiteSpace: "nowrap" } }, relTime2(r.created_at))
-              ),
-              /* @__PURE__ */ import_react18.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 6,
-                    flexWrap: "wrap",
-                    marginTop: 6,
-                    alignItems: "center"
-                  }
-                },
-                /* @__PURE__ */ import_react18.default.createElement(PrimButton, { variant: "text", onClick: () => toggleRun(r.id) }, expanded[r.id] ? t("collapse") : bi("查看 DAG / Tasks", "View DAG / tasks")),
-                /* @__PURE__ */ import_react18.default.createElement(RunActionBar, { run: r })
-              ),
-              expanded[r.id] && detail && /* @__PURE__ */ import_react18.default.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ import_react18.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 12,
-                    flexWrap: "wrap",
-                    fontSize: FS.meta,
-                    color: T.fg3,
-                    marginBottom: 8
-                  }
-                },
-                /* @__PURE__ */ import_react18.default.createElement("span", null, `${detail.definition?.name ?? detail.workflow_id}@v${detail.workflow_version}`),
-                /* @__PURE__ */ import_react18.default.createElement("span", null, `${detail.tasks?.length ?? 0} ${t("task")}`),
-                /* @__PURE__ */ import_react18.default.createElement("span", null, `${detail.sessions?.length ?? 0} ${t("sessionCount")}`),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { flex: 1 } }),
-                /* @__PURE__ */ import_react18.default.createElement("span", { style: { minWidth: 200 } }, /* @__PURE__ */ import_react18.default.createElement(UsageMeter, { usage: sumTasksUsage(detail.tasks) }))
-              ), /* @__PURE__ */ import_react18.default.createElement(TaskGraph, { run: detail, openSession: openTaskSession }), detail.events?.length > 0 && /* @__PURE__ */ import_react18.default.createElement("div", { style: { marginTop: 14 } }, /* @__PURE__ */ import_react18.default.createElement(
-                "div",
-                {
-                  style: {
-                    ...TYPO.sectionTitle,
-                    marginBottom: 8,
-                    paddingBottom: 6,
-                    borderBottom: `1px solid ${T.border}`
-                  }
-                },
-                t("timeline")
-              ), /* @__PURE__ */ import_react18.default.createElement(
-                Timeline,
-                {
-                  events: detail.events,
-                  tasks: detail.tasks ?? [],
-                  limit: 12,
-                  empty: t("noHistory")
-                }
-              )), /* @__PURE__ */ import_react18.default.createElement(
-                Evidence,
-                {
-                  label: bi("固定版本执行契约", "Pinned execution contract"),
-                  value: detail.execution_contract ?? detail.definition
-                }
-              ))
-            );
-          });
-          return /* @__PURE__ */ import_react18.default.createElement("div", { ref: listRef, style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react18.default.createElement(Section, { title: bi("运行列表", "Runs"), count: runs.length }, rows.length ? rows : /* @__PURE__ */ import_react18.default.createElement(EmptyState, null, bi("暂无 Workflow Run。", "No Workflow Runs."))));
-        }
-
         // client-src/schedules.jsx
         var import_react19 = __toESM(require("react"), 1);
         function Schedules() {
-          const {
-            act,
-            narrow,
-            schedules,
-            scheduleRuns,
-            webhookLogs,
-            busy,
-            wfs,
-            dshSchedules
-          } = useWorkspace();
+          const { act, narrow, schedules, scheduleRuns, busy, wfs, dshSchedules } = useWorkspace();
           const { api } = useHost();
           const { bi, t, fmtTime: fmtTime2 } = useLanguage();
           const [editingSchedule, setEditingSchedule] = (0, import_react19.useState)(null);
+          const [showEditor, setShowEditor] = (0, import_react19.useState)(false);
+          const [tab, setTab] = (0, import_react19.useState)("schedules");
           const submit = async (e) => {
             e.preventDefault();
             const form = e.target;
@@ -5465,15 +5034,53 @@ window.__ModuleLoader__.load({
               );
               form.reset();
               setEditingSchedule(null);
+              setShowEditor(false);
               return out;
             });
           };
-          return /* @__PURE__ */ import_react19.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react19.default.createElement(
+          return /* @__PURE__ */ import_react19.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "laep-list-toolbar" }, /* @__PURE__ */ import_react19.default.createElement(
+            "div",
+            {
+              className: "laep-segments",
+              role: "group",
+              "aria-label": bi("调度页面", "Schedule view"),
+              style: { marginBottom: 0 }
+            },
+            /* @__PURE__ */ import_react19.default.createElement(
+              "button",
+              {
+                type: "button",
+                "aria-pressed": tab === "schedules",
+                onClick: () => setTab("schedules")
+              },
+              bi("调度任务", "Schedules")
+            ),
+            /* @__PURE__ */ import_react19.default.createElement(
+              "button",
+              {
+                type: "button",
+                "aria-pressed": tab === "history",
+                onClick: () => setTab("history")
+              },
+              bi("执行历史", "Execution history")
+            )
+          ), tab === "schedules" && /* @__PURE__ */ import_react19.default.createElement(
+            PrimButton,
+            {
+              variant: "primary",
+              style: { marginInlineStart: "auto" },
+              onClick: () => {
+                setEditingSchedule(null);
+                setShowEditor(true);
+              }
+            },
+            bi("新建调度", "New schedule")
+          )), tab === "schedules" && /* @__PURE__ */ import_react19.default.createElement(
             "div",
             {
               style: {
                 display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "minmax(0, 1.5fr) minmax(280px, .85fr)",
+                gridTemplateColumns: narrow || !showEditor ? "1fr" : "minmax(0, 1.4fr) minmax(280px, .85fr)",
                 gap: 20,
                 alignItems: "start"
               }
@@ -5482,11 +5089,7 @@ window.__ModuleLoader__.load({
               Section,
               {
                 title: bi("持久化调度", "Persisted schedules"),
-                count: schedules.length,
-                extra: /* @__PURE__ */ import_react19.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, bi(
-                  "服务端执行 · 浏览器关闭不影响调度",
-                  "Server-side execution · schedules continue when the browser closes"
-                ))
+                count: schedules.length
               },
               schedules.length ? schedules.map((x) => /* @__PURE__ */ import_react19.default.createElement(
                 "div",
@@ -5517,7 +5120,10 @@ window.__ModuleLoader__.load({
                     PrimButton,
                     {
                       disabled: busy != null,
-                      onClick: () => setEditingSchedule(x)
+                      onClick: () => {
+                        setEditingSchedule(x);
+                        setShowEditor(true);
+                      }
                     },
                     bi("编辑", "Edit")
                   ),
@@ -5558,7 +5164,9 @@ window.__ModuleLoader__.load({
                         )) {
                           act(
                             "schedule:delete:" + x.id,
-                            () => api(`schedules/${x.id}`, { method: "DELETE" })
+                            () => api(`schedules/${x.id}`, {
+                              method: "DELETE"
+                            })
                           );
                         }
                       }
@@ -5590,7 +5198,7 @@ window.__ModuleLoader__.load({
                 "No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools."
               ))
             ),
-            /* @__PURE__ */ import_react19.default.createElement(
+            showEditor && /* @__PURE__ */ import_react19.default.createElement(
               Section,
               {
                 title: editingSchedule ? bi("编辑调度", "Edit schedule") : bi("新建调度", "Create schedule")
@@ -5601,7 +5209,10 @@ window.__ModuleLoader__.load({
                   name: "name",
                   required: true,
                   defaultValue: editingSchedule?.name ?? "",
-                  placeholder: bi("定时研发工作流", "Scheduled engineering workflow")
+                  placeholder: bi(
+                    "定时研发工作流",
+                    "Scheduled engineering workflow"
+                  )
                 }
               )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: bi("调度目标", "Schedule target") }, /* @__PURE__ */ import_react19.default.createElement(
                 "select",
@@ -5610,7 +5221,10 @@ window.__ModuleLoader__.load({
                   defaultValue: editingSchedule?.target_type ?? "workflow",
                   style: inputStyle
                 },
-                /* @__PURE__ */ import_react19.default.createElement("option", { value: "workflow" }, bi("LAEP Workflow（推荐）", "LAEP Workflow (recommended)")),
+                /* @__PURE__ */ import_react19.default.createElement("option", { value: "workflow" }, bi(
+                  "LAEP Workflow（推荐）",
+                  "LAEP Workflow (recommended)"
+                )),
                 /* @__PURE__ */ import_react19.default.createElement("option", { value: "dsh_task" }, "DSH Schedule Task")
               )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: "LAEP Workflow" }, /* @__PURE__ */ import_react19.default.createElement(
                 "select",
@@ -5657,7 +5271,10 @@ window.__ModuleLoader__.load({
                 {
                   name: "item_title",
                   defaultValue: editingSchedule?.work_item_template?.title ?? "",
-                  placeholder: bi("默认使用调度名称", "Defaults to schedule name")
+                  placeholder: bi(
+                    "默认使用调度名称",
+                    "Defaults to schedule name"
+                  )
                 }
               )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: bi("调度类型", "Schedule type") }, /* @__PURE__ */ import_react19.default.createElement(
                 "select",
@@ -5735,9 +5352,18 @@ window.__ModuleLoader__.load({
                   busy: busy === "schedule:create" || busy === "schedule:update"
                 },
                 editingSchedule ? bi("保存调度修改", "Save schedule changes") : bi("创建调度", "Create schedule")
-              ), editingSchedule && /* @__PURE__ */ import_react19.default.createElement(PrimButton, { onClick: () => setEditingSchedule(null) }, bi("取消编辑", "Cancel editing"))))
+              ), showEditor && /* @__PURE__ */ import_react19.default.createElement(
+                PrimButton,
+                {
+                  onClick: () => {
+                    setEditingSchedule(null);
+                    setShowEditor(false);
+                  }
+                },
+                bi("取消编辑", "Cancel editing")
+              )))
             )
-          ), /* @__PURE__ */ import_react19.default.createElement(
+          ), tab === "history" && /* @__PURE__ */ import_react19.default.createElement(
             Section,
             {
               title: bi("调度执行历史", "Schedule execution history"),
@@ -5762,35 +5388,6 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react19.default.createElement("span", { style: { flex: 1 } }),
               /* @__PURE__ */ import_react19.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, x.error ?? x.result?.summary ?? "")
             )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi("暂无调度执行记录。", "No schedule execution records."))
-          ), /* @__PURE__ */ import_react19.default.createElement(
-            Section,
-            {
-              title: bi("Webhook 最近触发日志", "Recent Webhook Delivery Logs"),
-              count: webhookLogs.length
-            },
-            webhookLogs.length ? webhookLogs.slice(0, 20).map((log, i) => /* @__PURE__ */ import_react19.default.createElement(
-              "div",
-              {
-                key: log.id ?? log.delivery_id ?? i,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: PAD.rowSub,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  fontSize: FS.meta
-                }
-              },
-              /* @__PURE__ */ import_react19.default.createElement("b", null, `${log.provider ?? "webhook"} · ${log.event ?? "event"}`),
-              /* @__PURE__ */ import_react19.default.createElement(Pill, { s: log.status === "processed" ? "succeeded" : "skipped" }),
-              /* @__PURE__ */ import_react19.default.createElement("span", { style: { color: T.fg3 } }, log.delivery_id ?? log.id),
-              /* @__PURE__ */ import_react19.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react19.default.createElement("span", { style: { color: T.fg3 } }, log.summary || log.action || fmtTime2(log.received_at))
-            )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi(
-              "暂无 Webhook 触发记录。可在「设置 → GitLab / Webhooks」配置触发规则。",
-              "No webhook deliveries recorded yet. Configure rules under Settings."
-            ))
           ));
         }
 
@@ -6017,7 +5614,7 @@ window.__ModuleLoader__.load({
               )),
               filtered.length === 0 && /* @__PURE__ */ import_react21.default.createElement(EmptyState, null, bi("暂无匹配知识条目。", "No matching knowledge entries."))
             ),
-            /* @__PURE__ */ import_react21.default.createElement(Section, { title: bi("提交知识条目", "Submit knowledge entry") }, /* @__PURE__ */ import_react21.default.createElement(
+            /* @__PURE__ */ import_react21.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react21.default.createElement("summary", null, bi("提交知识条目", "New knowledge entry")), /* @__PURE__ */ import_react21.default.createElement(
               "form",
               {
                 onSubmit: async (e) => {
@@ -6308,7 +5905,7 @@ window.__ModuleLoader__.load({
           );
         }
         function Observability() {
-          const { eventRows, auditRows, cc, subagents, act, busy, narrow } = useWorkspace();
+          const { eventRows, auditRows, cc, subagents, act, busy } = useWorkspace();
           const { bi, t } = useLanguage();
           const { api } = useHost();
           const [steeringId, setSteeringId] = (0, import_react23.useState)(null);
@@ -6318,31 +5915,30 @@ window.__ModuleLoader__.load({
           const subagentSessions = subagents?.sessions ?? [];
           const stuckAlerts = subagents?.alerts ?? [];
           const budgetSnapshots = subagents?.budgets ?? [];
-          const explainers = [
-            [
-              bi("Subagents · 父子会话树", "Subagents · Session hierarchy"),
-              bi(
-                "按 Run → Task → Attempt → Parent/Child 追踪子代理，支持暂停、恢复与运行中引导。",
-                "Tracks Run → Task → Attempt → Parent/Child subagents with pause, resume, and mid-run steering."
-              )
-            ],
-            [bi("Domain Events · 状态事实", "Domain events · State facts"), t("eventsExplain")],
-            [bi("Audit & Outbox · 责任与投递", "Audit & Outbox · Governance"), t("outboxExplain")]
+          const [section, setSection] = (0, import_react23.useState)("outbox");
+          const sections = [
+            ["outbox", bi("投递队列", "Delivery queue")],
+            ["events", bi("事件", "Events")],
+            ["audit", bi("审计", "Audit")],
+            ["subagents", bi("子代理", "Subagents")],
+            ["worktrees", bi("工作区", "Workspaces")]
           ];
-          return /* @__PURE__ */ import_react23.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react23.default.createElement(
-            "div",
+          return /* @__PURE__ */ import_react23.default.createElement("div", { className: "laep-sheet" }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "laep-segments", role: "group", "aria-label": bi("记录类型", "Record type") }, sections.map(([id, label]) => /* @__PURE__ */ import_react23.default.createElement(
+            "button",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))",
-                gap: 16
-              }
+              type: "button",
+              key: id,
+              "aria-pressed": section === id,
+              onClick: () => setSection(id)
             },
-            explainers.map(([heading, desc]) => /* @__PURE__ */ import_react23.default.createElement("div", { key: heading }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.label, color: T.fg3 } }, heading), /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg2, marginTop: 4 } }, desc)))
-          ), /* @__PURE__ */ import_react23.default.createElement(
+            label
+          ))), section === "subagents" && /* @__PURE__ */ import_react23.default.createElement(
             Section,
             {
-              title: bi("Subagent 父子会话树与运行控制", "Subagent Session Tree & Mid-Run Controls"),
+              title: bi(
+                "Subagent 父子会话树与运行控制",
+                "Subagent Session Tree & Mid-Run Controls"
+              ),
               count: subagentSessions.length
             },
             subagentTrees.length ? subagentTrees.map((root) => /* @__PURE__ */ import_react23.default.createElement(
@@ -6355,10 +5951,7 @@ window.__ModuleLoader__.load({
                 steerText,
                 setSteerText
               }
-            )) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi(
-              "当前没有活跃或历史 Subagent 会话树。启动支持并行子代理的工作流（如 repo.issue-fix）后将在此呈现。",
-              "No active or recorded Subagent session trees. Run a workflow with subagent delegation (such as repo.issue-fix) to inspect hierarchy and steering."
-            )),
+            )) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("暂无子代理会话。", "No subagent sessions recorded.")),
             (stuckAlerts.length > 0 || budgetSnapshots.length > 0) && /* @__PURE__ */ import_react23.default.createElement(
               "div",
               {
@@ -6382,16 +5975,13 @@ window.__ModuleLoader__.load({
                 `BudgetGuard active scopes: ${budgetSnapshots.length}`
               ))
             )
-          ), /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("领域事件", "Domain Events"), count: eventRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 10 } }, t("logsExplain") + bi(
-            " 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。",
-            " This is not process stdout/stderr; host-level logs remain in DSH/Node runtime logging."
-          )), /* @__PURE__ */ import_react23.default.createElement(
+          ), section === "events" && /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("领域事件", "Domain Events"), count: eventRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 10 } }, t("logsExplain")), /* @__PURE__ */ import_react23.default.createElement(
             Timeline,
             {
               events: eventRows,
               empty: bi("暂无领域事件。", "No domain events yet.")
             }
-          )), /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("审计日志", "Audit Log"), count: auditRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 10 } }, t("auditExplain")), auditRows.length ? auditRows.map((entry) => /* @__PURE__ */ import_react23.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("暂无审计记录。", "No audit records yet."))), /* @__PURE__ */ import_react23.default.createElement(
+          )), section === "audit" && /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("审计日志", "Audit Log"), count: auditRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 10 } }, t("auditExplain")), auditRows.length ? auditRows.map((entry) => /* @__PURE__ */ import_react23.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("暂无审计记录。", "No audit records yet."))), section === "outbox" && /* @__PURE__ */ import_react23.default.createElement(
             Section,
             {
               title: bi("发件箱", "Outbox"),
@@ -6402,14 +5992,17 @@ window.__ModuleLoader__.load({
                   variant: "text",
                   busy: busy === "outbox:drain",
                   disabled: busy != null,
-                  onClick: () => act("outbox:drain", () => api("outbox/drain", { body: { limit: 100 } }))
+                  onClick: () => act(
+                    "outbox:drain",
+                    () => api("outbox/drain", { body: { limit: 100 } })
+                  )
                 },
                 bi("立即处理事件队列", "Process event queue now")
               )
             },
             /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 8 } }, bi(
-              `待处理：${cc?.counts?.pending_outbox ?? 0} · Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。`,
-              `Pending: ${cc?.counts?.pending_outbox ?? 0} · Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.`
+              `待处理 ${cc?.counts?.pending_outbox ?? 0} 条`,
+              `${cc?.counts?.pending_outbox ?? 0} pending`
             )),
             outboxRows.length ? outboxRows.map((x) => /* @__PURE__ */ import_react23.default.createElement(
               "div",
@@ -6449,7 +6042,7 @@ window.__ModuleLoader__.load({
                 t("retry")
               )
             )) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("Outbox 队列为空。", "Outbox queue is empty."))
-          ), /* @__PURE__ */ import_react23.default.createElement(WorktreeAudit, null));
+          ), section === "worktrees" && /* @__PURE__ */ import_react23.default.createElement(WorktreeAudit, null));
         }
 
         // client-src/workflows.jsx
@@ -6811,7 +6404,13 @@ window.__ModuleLoader__.load({
                 /* @__PURE__ */ import_react25.default.createElement("b", { style: { fontSize: FS.title } }, w.name),
                 /* @__PURE__ */ import_react25.default.createElement("span", { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, `${w.id}@v${w.version}`),
                 w.pack_id && /* @__PURE__ */ import_react25.default.createElement(TagChip, { tag: `pack:${w.pack_id}`, compact: true }),
-                w.verifier_profile && /* @__PURE__ */ import_react25.default.createElement(TagChip, { tag: `verifier:${w.verifier_profile}`, compact: true }),
+                w.verifier_profile && /* @__PURE__ */ import_react25.default.createElement(
+                  TagChip,
+                  {
+                    tag: `verifier:${w.verifier_profile}`,
+                    compact: true
+                  }
+                ),
                 /* @__PURE__ */ import_react25.default.createElement("span", { style: { flex: 1 } }),
                 !w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
                   PrimButton,
@@ -6831,13 +6430,12 @@ window.__ModuleLoader__.load({
                 )
               ),
               /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 4 } }, w.description),
-              /* @__PURE__ */ import_react25.default.createElement(WorkflowGraph, { workflow: w }),
-              /* @__PURE__ */ import_react25.default.createElement(
+              /* @__PURE__ */ import_react25.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react25.default.createElement("summary", null, bi("步骤与配置", "Steps & configuration"), " (", w.tasks?.length ?? 0, ")"), /* @__PURE__ */ import_react25.default.createElement(WorkflowGraph, { workflow: w }), /* @__PURE__ */ import_react25.default.createElement(
                 "div",
                 {
                   style: {
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
+                    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 220px),1fr))",
                     gap: 7,
                     marginTop: 8
                   }
@@ -6909,7 +6507,9 @@ window.__ModuleLoader__.load({
                         margin: "6px 0"
                       }
                     },
-                    task.acceptance.map((criterion, index) => /* @__PURE__ */ import_react25.default.createElement("li", { key: index }, criterion))
+                    task.acceptance.map(
+                      (criterion, index) => /* @__PURE__ */ import_react25.default.createElement("li", { key: index }, criterion)
+                    )
                   ) : /* @__PURE__ */ import_react25.default.createElement(
                     "div",
                     {
@@ -6925,8 +6525,7 @@ window.__ModuleLoader__.load({
                     )
                   )
                 ))
-              ),
-              w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
+              ), w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
                 Evidence,
                 {
                   label: bi(
@@ -6935,7 +6534,7 @@ window.__ModuleLoader__.load({
                   ),
                   value: w.published_contract
                 }
-              )
+              ))
             )) : /* @__PURE__ */ import_react25.default.createElement(EmptyState, null, bi("还没有工作流定义。", "No workflow definitions yet."))
           ), /* @__PURE__ */ import_react25.default.createElement(
             "details",
@@ -6992,106 +6591,284 @@ window.__ModuleLoader__.load({
 
         // client-src/navigation.jsx
         var import_react26 = __toESM(require("react"), 1);
-        var NAV_GROUPS = [
-          { id: "workspace", label: ["工作台", "Workspace"], pages: ["dash", "analytics"] },
-          { id: "delivery", label: ["研发交付", "Delivery"], pages: ["issues", "runs", "review"] },
-          { id: "operations", label: ["会话与记录", "Sessions & logs"], pages: ["sessions", "logs"] },
-          { id: "automation", label: ["自动化配置", "Automation"], pages: ["schedules", "workflows"] },
-          { id: "knowledge", label: ["知识库", "Knowledge"], pages: ["knowledge"] },
-          { id: "settings", label: ["设置", "Settings"], pages: ["settings"] }
+        var GROUPS = [
+          { id: "dash", label: ["待办", "Inbox"], views: ["dash"] },
+          { id: "issues", label: ["研发交付", "Delivery"], views: ["issues", "runs", "review"] },
+          {
+            id: "schedules",
+            label: ["平台管理", "Manage"],
+            views: ["schedules", "workflows", "operations", "knowledge", "settings"]
+          }
         ];
+        var OPERATIONS = ["sessions", "logs", "analytics"];
+        var VIEW_NAMES = {
+          dash: ["待办工作台", "Work inbox"],
+          issues: ["工单", "Work items"],
+          runs: ["运行", "Runs"],
+          review: ["补丁审查", "Patch review"],
+          schedules: ["调度", "Schedules"],
+          workflows: ["工作流", "Workflows"],
+          operations: ["运行记录", "Activity"],
+          knowledge: ["知识库", "Knowledge"],
+          settings: ["设置", "Settings"],
+          sessions: ["会话", "Sessions"],
+          logs: ["事件与审计", "Events & audit"],
+          analytics: ["统计", "Analytics"]
+        };
+        function useWorkspaceNavigation() {
+          const { view, setView, setSelectedWorkItem } = useWorkspace();
+          const { bi } = useLanguage();
+          const current = OPERATIONS.includes(view) ? "operations" : view;
+          const group = GROUPS.find(({ views }) => views.includes(current)) ?? GROUPS[0];
+          return {
+            current,
+            group,
+            name: (id) => bi(...VIEW_NAMES[id]),
+            navigate(id) {
+              if (id === "issues") setSelectedWorkItem(null);
+              setView(id === "operations" ? "sessions" : id);
+            }
+          };
+        }
         function WorkspaceNav() {
-          const { view, setView, narrow } = useWorkspace();
-          const { bi, lang, t } = useLanguage();
-          const activeGroup = NAV_GROUPS.find((group) => group.pages.includes(view)) ?? NAV_GROUPS[0];
-          const groupLabel = (group) => group.label[lang === "en" ? 1 : 0];
-          return /* @__PURE__ */ import_react26.default.createElement(
-            "nav",
+          const { group, navigate } = useWorkspaceNavigation();
+          const { bi } = useLanguage();
+          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-primary-nav", "aria-label": bi("工作台主导航", "Workbench navigation") }, GROUPS.map(({ id, label }) => /* @__PURE__ */ import_react26.default.createElement(
+            "button",
             {
-              "aria-label": bi("主导航", "Main navigation"),
-              style: narrow ? { borderBottom: `1px solid ${T.hairline}`, padding: "8px 14px" } : {
-                borderRight: `1px solid ${T.hairline}`,
-                padding: "18px 10px",
-                overflowY: "auto"
-              }
+              key: id,
+              type: "button",
+              "aria-current": group.id === id ? "page" : void 0,
+              onClick: () => navigate(id)
             },
-            /* @__PURE__ */ import_react26.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  flexDirection: narrow ? "row" : "column",
-                  flexWrap: "wrap",
-                  gap: narrow ? 3 : 5
-                }
-              },
-              NAV_GROUPS.map((group) => /* @__PURE__ */ import_react26.default.createElement(
-                "button",
-                {
-                  key: group.id,
-                  type: "button",
-                  onClick: () => setView(group.pages[0]),
-                  "aria-current": group.id === activeGroup.id ? "page" : void 0,
-                  style: {
-                    textAlign: "left",
-                    cursor: "pointer",
-                    fontSize: 13,
-                    padding: narrow ? "5px 8px" : "8px 9px",
-                    border: "none",
-                    borderLeft: `3px solid ${group.id === activeGroup.id ? T.accent : "transparent"}`,
-                    borderRadius: 4,
-                    whiteSpace: "nowrap",
-                    fontWeight: group.id === activeGroup.id ? 650 : 400,
-                    background: group.id === activeGroup.id ? T.active : "transparent",
-                    color: group.id === activeGroup.id ? T.fg : T.fg2
-                  }
-                },
-                groupLabel(group)
-              ))
-            ),
-            activeGroup.pages.length > 1 && /* @__PURE__ */ import_react26.default.createElement(
-              "div",
-              {
-                role: "group",
-                "aria-label": groupLabel(activeGroup),
-                style: {
-                  display: "flex",
-                  flexDirection: narrow ? "row" : "column",
-                  flexWrap: "wrap",
-                  gap: 3,
-                  marginTop: narrow ? 7 : 12,
-                  paddingTop: narrow ? 7 : 10,
-                  borderTop: `1px solid ${T.hairline}`
-                }
-              },
-              activeGroup.pages.map((page) => /* @__PURE__ */ import_react26.default.createElement(
-                "button",
-                {
-                  key: page,
-                  type: "button",
-                  onClick: () => setView(page),
-                  "aria-current": page === view ? "page" : void 0,
-                  style: {
-                    textAlign: "left",
-                    cursor: "pointer",
-                    fontSize: 12,
-                    padding: narrow ? "5px 8px" : "6px 9px 6px 14px",
-                    border: "none",
-                    borderRadius: 4,
-                    whiteSpace: "nowrap",
-                    fontWeight: page === view ? 600 : 400,
-                    background: page === view ? T.active : "transparent",
-                    color: page === view ? T.fg : T.fg3
-                  }
-                },
-                t(page)
-              ))
-            )
-          );
+            bi(...label)
+          )));
+        }
+        function WorkspaceSections() {
+          const { current, group, navigate, name } = useWorkspaceNavigation();
+          if (group.views.length < 2) return null;
+          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-section-nav", "aria-label": name(group.id) }, group.views.map((id) => /* @__PURE__ */ import_react26.default.createElement(
+            "button",
+            {
+              key: id,
+              type: "button",
+              "aria-current": current === id ? "page" : void 0,
+              onClick: () => navigate(id)
+            },
+            name(id)
+          )));
+        }
+        function OperationsNav() {
+          const { view, setView } = useWorkspace();
+          const { name } = useWorkspaceNavigation();
+          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-segments", "aria-label": name("operations") }, OPERATIONS.map((id) => /* @__PURE__ */ import_react26.default.createElement(
+            "button",
+            {
+              key: id,
+              type: "button",
+              "aria-pressed": view === id,
+              onClick: () => setView(id)
+            },
+            name(id)
+          )));
+        }
+
+        // client-src/workbench-styles.jsx
+        var import_react27 = __toESM(require("react"), 1);
+        var CSS = `
+        .laep-workbench {
+            --wb-bg: #f6f7fa;
+            --wb-paper: #fff;
+            --wb-ink: var(--dsw-alias-label-primary, #192437);
+            --wb-muted: var(--dsw-alias-label-secondary, #576479);
+            --wb-line: color-mix(in srgb, var(--wb-ink) 12%, transparent);
+            --wb-hover: color-mix(in srgb, var(--wb-ink) 5%, transparent);
+            --wb-accent: var(--dsw-alias-state-business-primary, #315cc9);
+            --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 12%, var(--wb-paper));
+            --wb-attention: #9a580d;
+            --wb-error: #ad3734;
+            --wb-ok: #167651;
+            --wb-space: clamp(16px, 2.7vw, 38px);
+            display: flex;
+            flex-direction: column;
+            container-type: inline-size;
+            position: relative;
+            height: 100%;
+            min-width: 0;
+            color: var(--wb-ink);
+            background: var(--wb-bg);
+            font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+        }
+        body[data-ds-dark-theme] .laep-workbench {
+            --wb-bg: #181a20;
+            --wb-paper: #20232a;
+            --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
+            --wb-muted: var(--dsw-alias-label-secondary, #a9b2c1);
+            --wb-attention: #f2bc6e;
+            --wb-error: #f38c8a;
+            --wb-ok: #67c99b;
+        }
+        .laep-workbench *, .laep-workbench *::before, .laep-workbench *::after { box-sizing: border-box; }
+        .laep-workbench button, .laep-workbench summary, .laep-workbench select { touch-action: manipulation; }
+        .laep-workbench :is(button, summary, a, input, textarea, select):focus-visible {
+            outline: 2px solid var(--wb-accent);
+            outline-offset: 2px;
+        }
+        .laep-toolbar {
+            padding: 0 var(--wb-space);
+            min-height: 58px;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex: 0 0 auto;
+            background: var(--wb-paper);
+            border-bottom: 1px solid var(--wb-line);
+            z-index: 2;
+        }
+        .laep-toolbar button, .laep-section-nav button, .laep-segments button { white-space: nowrap; }
+        .laep-brand, .laep-primary-nav button, .laep-section-nav button, .laep-segments button,
+        .laep-record, .laep-run-option, .laep-plain-button {
+            color: inherit;
+            border: 0;
+            background: transparent;
+            font: inherit;
+            cursor: pointer;
+        }
+        .laep-brand { padding: 4px 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 730; }
+        .laep-brand-glyph { display: grid; gap: 3px; width: 18px; }
+        .laep-brand-glyph i { display: block; height: 3px; border-radius: 1px; background: var(--wb-accent); }
+        .laep-brand-glyph i:nth-child(2) { width: 73%; }
+        .laep-brand-glyph i:nth-child(3) { width: 46%; }
+        .laep-primary-nav { display: flex; align-items: center; min-width: 0; gap: 3px; }
+        .laep-primary-nav button, .laep-section-nav button { padding: 7px 11px; border-radius: 6px; color: var(--wb-muted); }
+        .laep-primary-nav button:hover, .laep-section-nav button:hover { background: var(--wb-hover); color: var(--wb-ink); }
+        .laep-primary-nav button[aria-current], .laep-section-nav button[aria-current] {
+            color: var(--wb-ink); background: var(--wb-accent-bg); font-weight: 650;
+        }
+        .laep-toolbar-actions, .laep-heading-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
+        .laep-utilities { position: relative; }
+        .laep-utilities summary { list-style: none; cursor: pointer; padding: 0 8px; border: 1px solid var(--wb-line); border-radius: 6px; font-size: 20px; line-height: 1.45; }
+        .laep-utilities summary::-webkit-details-marker { display: none; }
+        .laep-utilities-menu { position: absolute; inset: calc(100% + 6px) 0 auto auto; display: grid; gap: 5px; min-width: 105px; padding: 6px; background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 8px; box-shadow: 0 6px 20px #0002; }
+        .laep-workbench-main { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+        .laep-page { width: 100%; max-width: 1380px; margin: auto; padding: 24px var(--wb-space) 56px; }
+        .laep-page-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+        .laep-page-heading h1, .laep-issue-title { font-size: clamp(22px, 3vw, 30px); line-height: 1.24; margin: 0; font-weight: 690; overflow-wrap: anywhere; letter-spacing: -.025em; }
+        .laep-section-nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; }
+        .laep-section-nav button { padding: 5px 10px; }
+        .laep-select { max-width: 100%; font: inherit; color: var(--wb-ink); background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 6px; padding: 5px 7px; }
+        .laep-health { color: var(--wb-muted); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+        .laep-health i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--wb-ok); }
+        .laep-fetch-error { border-left: 3px solid var(--wb-error); padding: 8px 12px; margin-bottom: 16px; background: var(--wb-paper); overflow-wrap: anywhere; }
+        .laep-fetch-error summary { color: var(--wb-error); cursor: pointer; }
+        .laep-toast { position: absolute; z-index: 3; bottom: 14px; right: var(--wb-space); max-width: min(480px, calc(100% - 32px)); padding: 10px 14px; background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 8px; box-shadow: 0 5px 24px #0002; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .laep-sheet { min-width: 0; padding: 18px 20px; background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 10px; }
+        .laep-sheet h2 { font-size: 15px; line-height: 1.4; margin: 0; font-weight: 680; }
+        .laep-sheet-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+        .laep-muted { color: var(--wb-muted); }
+        .laep-inbox-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 18px; align-items: start; }
+        .laep-inbox-side { display: grid; gap: 16px; }
+        .laep-segments { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-bottom: 14px; }
+        .laep-segments button { padding: 5px 10px; color: var(--wb-muted); border-radius: 6px; }
+        .laep-segments button:hover { background: var(--wb-hover); }
+        .laep-segments button[aria-pressed=true] { background: var(--wb-hover); color: var(--wb-ink); font-weight: 650; }
+        .laep-queue-tab strong { font-size: 11px; margin-inline-start: 5px; font-variant-numeric: tabular-nums; color: var(--wb-muted); }
+        .laep-record { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 1px; text-align: start; border-top: 1px solid var(--wb-line); }
+        button.laep-record:hover { background: var(--wb-hover); }
+        .laep-record-icon { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--wb-attention); background: color-mix(in srgb, currentColor 12%, transparent); font-size: 14px; font-weight: 660; }
+        .laep-record-icon[data-tone=failed] { color: var(--wb-error); }
+        .laep-record-icon[data-tone=active] { color: var(--wb-accent); }
+        .laep-record-copy { display: grid; gap: 3px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+        .laep-record-title { color: var(--wb-ink); font-weight: 640; line-height: 1.4; }
+        .laep-record-meta { color: var(--wb-muted); font-size: 12px; line-height: 1.45; }
+        .laep-record-action { flex: 0 1 auto; text-align: end; color: var(--wb-accent); font-size: 12px; font-weight: 650; }
+        .laep-side-footer { border-top: 1px solid var(--wb-line); padding-top: 6px; }
+        .laep-record-trailing { color: var(--wb-muted); font-size: 16px; flex-shrink: 0; }
+        .laep-inbox-empty { min-height: 155px; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 20px 8px; text-align: center; color: var(--wb-muted); border-top: 1px solid var(--wb-line); }
+        .laep-inbox-empty strong { color: var(--wb-ink); }
+        .laep-metric-row { border-top: 1px solid var(--wb-line); padding-block: 8px; }
+        .laep-metric-row strong { font-variant-numeric: tabular-nums; font-size: 17px; }
+        .laep-delivery-row { flex-wrap: wrap; cursor: default; }
+        .laep-delivery-row a { color: var(--wb-accent); }
+        .laep-run-grid { display: grid; grid-template-columns: minmax(190px, .8fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+        .laep-run-list { min-width: 0; padding: 12px; }
+        .laep-run-list .laep-select { width: 100%; margin-bottom: 10px; }
+        .laep-run-options { max-height: 550px; overflow-y: auto; }
+        .laep-run-option { display: grid; gap: 4px; border-radius: 6px; padding: 8px; width: 100%; text-align: start; }
+        .laep-run-option:hover { background: var(--wb-hover); }
+        .laep-run-option[aria-current] { background: var(--wb-accent-bg); }
+        .laep-run-option .laep-record-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
+        .laep-run-detail .laep-run-title { font-size: 20px; line-height: 1.35; margin: 7px 0 4px; overflow-wrap: anywhere; }
+        .laep-run-next { border-inline-start: 3px solid var(--wb-accent); padding: 9px 12px; background: var(--wb-hover); overflow-wrap: anywhere; }
+        .laep-run-next[data-status=waiting_human], .laep-run-next[data-status=paused] { border-color: var(--wb-attention); }
+        .laep-run-next[data-status=failed] { border-color: var(--wb-error); }
+        .laep-run-next[data-status=succeeded] { border-color: var(--wb-ok); }
+        .laep-run-next .laep-run-actions:empty { display: none; }
+        .laep-run-next .laep-run-actions { margin-bottom: 0; }
+        .laep-run-output { white-space: pre-wrap; margin-block-start: 5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+        .laep-run-menu { justify-content: flex-start; }
+        .laep-run-menu .laep-disclosure, .laep-inline-actions { margin-block: 0; }
+        .laep-inline-actions[open] { flex-basis: 100%; }
+        .laep-inline-actions > div { margin-top: 8px; }
+        .laep-run-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-block: 12px; }
+        .laep-progress { display: grid; gap: 5px; color: var(--wb-muted); font-size: 12px; margin-block: 12px; }
+        .laep-progress progress { width: 100%; height: 5px; accent-color: var(--wb-accent); }
+        .laep-disclosure { margin-block: 12px; }
+        .laep-disclosure summary { cursor: pointer; color: var(--wb-muted); }
+        .laep-detail-stack { display: grid; gap: 14px; }
+        .laep-patch-heading { border-top: 0; padding-top: 0; }
+        .laep-patch-gate { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--wb-attention); }
+        .laep-patch-gate li[data-complete=true] { color: var(--wb-ok); }
+        .laep-checkpoint-hint { margin: 4px 0 8px; }
+        .laep-patch-content { padding-block: 8px; }
+        .laep-patch-identifiers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; }
+        .laep-patch-identifiers dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+        .laep-item-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+        .laep-list-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .laep-sheet > .laep-list-toolbar { margin-bottom: 14px; }
+        .laep-list-toolbar input { flex: 1 1 210px; min-width: 140px; }
+        .laep-list-filters { margin-block: 0; }
+        .laep-list-filters[open] { flex-basis: 100%; }
+        .laep-list-filters .laep-list-toolbar { margin-top: 8px; }
+        .laep-list-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--wb-line); padding-top: 10px; color: var(--wb-muted); font-variant-numeric: tabular-nums; }
+        .laep-issue-back { margin-bottom: 8px; padding: 0; color: var(--wb-accent); }
+        .laep-issue-header { margin-bottom: 16px; }
+        .laep-issue-header .laep-issue-title { margin-bottom: 10px; }
+        .laep-create-dialog { --wb-ink: var(--dsw-alias-label-primary, #192437); --wb-paper: var(--dsw-alias-bg-layer-2, #fff); --wb-muted: var(--dsw-alias-label-secondary, #576479); --wb-line: color-mix(in srgb, var(--wb-ink) 16%, transparent); font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--wb-ink); background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 12px; box-sizing: border-box; width: min(540px, calc(100vw - 24px)); max-height: 90dvh; padding: 0; }
+        .laep-create-dialog::backdrop { background: #0a101c66; }
+        .laep-create-form { padding: 18px 22px; }
+        .laep-create-form h2 { margin: 0 0 16px; font-size: 19px; }
+        .laep-create-form label > .laep-select { display: block; width: 100%; box-sizing: border-box; }
+        .laep-create-form textarea { resize: vertical; }
+        .laep-create-form :is(input, textarea)::placeholder { color: var(--wb-muted); opacity: 1; }
+        .laep-create-fields { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+        .laep-create-fields > * { flex: 1 1 108px; min-width: 0; }
+        .laep-create-start { display: flex; align-items: center; gap: 6px; margin: 10px 0; }
+        .laep-create-advanced { border-top: 1px solid var(--wb-line); padding-top: 9px; }
+        .laep-create-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; background: var(--wb-paper); border-top: 1px solid var(--wb-line); padding-block: 10px; }
+        .laep-create-error { color: var(--dsw-alias-state-error-primary, #b4272b); margin-block: 8px; overflow-wrap: anywhere; }
+        @container (max-width: 830px) {
+            .laep-inbox-grid { grid-template-columns: 1fr; }
+        }
+        @container (max-width: 660px) {
+            .laep-run-grid { grid-template-columns: 1fr; }
+            .laep-run-options { max-height: 195px; }
+            .laep-toolbar { gap: 9px; }
+            .laep-primary-nav button { padding-inline: 7px; }
+        }
+        @container (max-width: 440px) {
+            .laep-toolbar { flex-wrap: wrap; min-height: 0; padding-block: 7px; }
+            .laep-toolbar-actions { order: 0; }
+            .laep-primary-nav { order: 1; flex-basis: 100%; }
+            .laep-sheet { padding: 13px; }
+        }
+        `;
+        function WorkbenchStyles() {
+          return /* @__PURE__ */ import_react27.default.createElement("style", null, CSS);
         }
 
         // client-src/app.jsx
-        var STATIC_VIEWS = {
+        var VIEWS = {
           dash: Overview,
           runs: Runs,
           analytics: Analytics,
@@ -7104,11 +6881,10 @@ window.__ModuleLoader__.load({
           sessions: Sessions
         };
         function App({ ctx }) {
-          return /* @__PURE__ */ import_react27.default.createElement(HostProvider, { ctx }, /* @__PURE__ */ import_react27.default.createElement(LanguageProvider, null, /* @__PURE__ */ import_react27.default.createElement(DiffViewerProvider, null, /* @__PURE__ */ import_react27.default.createElement(WorkspaceProvider, null, /* @__PURE__ */ import_react27.default.createElement(WorkspaceShell, null)))));
+          return /* @__PURE__ */ import_react28.default.createElement(HostProvider, { ctx }, /* @__PURE__ */ import_react28.default.createElement(LanguageProvider, null, /* @__PURE__ */ import_react28.default.createElement(DiffViewerProvider, null, /* @__PURE__ */ import_react28.default.createElement(WorkspaceProvider, null, /* @__PURE__ */ import_react28.default.createElement(WorkspaceShell, null)))));
         }
         function WorkspaceShell() {
           const {
-            cc,
             packs,
             activePack,
             setActivePack,
@@ -7117,131 +6893,80 @@ window.__ModuleLoader__.load({
             data,
             view,
             selectedWorkItem,
+            issueDetail,
             panelRef,
             refresh,
             busy,
             setCreating,
-            narrow,
-            toast
+            toast,
+            health,
+            setView
           } = useWorkspace();
           const { bi, lang, t, setLanguage } = useLanguage();
-          const loadingInitial = !cc && refreshing && !failures.length && !Object.keys(data).length;
-          const ViewComponent = STATIC_VIEWS[view];
-          const viewEl = loadingInitial ? /* @__PURE__ */ import_react27.default.createElement("div", { style: { padding: "4px 0" } }, /* @__PURE__ */ import_react27.default.createElement(Skeleton, { rows: 5, height: 16 })) : view === "issues" ? selectedWorkItem ? /* @__PURE__ */ import_react27.default.createElement(IssueDetail, { key: selectedWorkItem }) : /* @__PURE__ */ import_react27.default.createElement(IssueList, null) : ViewComponent ? /* @__PURE__ */ import_react27.default.createElement(ViewComponent, null) : null;
-          return /* @__PURE__ */ import_react27.default.createElement(
-            "div",
+          const { current, group, name } = useWorkspaceNavigation();
+          const main = (0, import_react28.useRef)(null);
+          const utilities = (0, import_react28.useRef)(null);
+          const loading = refreshing && !failures.length && !Object.keys(data).length;
+          const isIssue = view === "issues" && Boolean(selectedWorkItem);
+          const Screen = VIEWS[view];
+          (0, import_react28.useEffect)(() => {
+            if (main.current) main.current.scrollTop = 0;
+          }, [view, selectedWorkItem]);
+          return /* @__PURE__ */ import_react28.default.createElement("div", { ref: panelRef, className: "laep-panel laep-workbench" }, /* @__PURE__ */ import_react28.default.createElement(LaepStyles, null), /* @__PURE__ */ import_react28.default.createElement(WorkbenchStyles, null), /* @__PURE__ */ import_react28.default.createElement("header", { className: "laep-toolbar" }, /* @__PURE__ */ import_react28.default.createElement(
+            "button",
             {
-              ref: panelRef,
-              className: "laep-panel",
-              style: {
-                display: "flex",
-                flexDirection: "column",
-                height: "100%",
-                color: T.fg
+              type: "button",
+              className: "laep-brand",
+              onClick: () => setView("dash"),
+              "aria-label": name("dash")
+            },
+            /* @__PURE__ */ import_react28.default.createElement("span", { "aria-hidden": "true", className: "laep-brand-glyph" }, /* @__PURE__ */ import_react28.default.createElement("i", null), /* @__PURE__ */ import_react28.default.createElement("i", null), /* @__PURE__ */ import_react28.default.createElement("i", null)),
+            "LAEP"
+          ), /* @__PURE__ */ import_react28.default.createElement(WorkspaceNav, null), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-toolbar-actions" }, /* @__PURE__ */ import_react28.default.createElement("details", { ref: utilities, className: "laep-utilities" }, /* @__PURE__ */ import_react28.default.createElement(
+            "summary",
+            {
+              title: bi("工作台选项", "Workbench options"),
+              "aria-label": bi("工作台选项", "Workbench options")
+            },
+            "⋯"
+          ), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-utilities-menu" }, /* @__PURE__ */ import_react28.default.createElement(
+            PrimButton,
+            {
+              onClick: () => {
+                utilities.current.open = false;
+                refresh();
+              },
+              disabled: busy != null || refreshing
+            },
+            t("refresh")
+          ), /* @__PURE__ */ import_react28.default.createElement(
+            PrimButton,
+            {
+              onClick: () => {
+                utilities.current.open = false;
+                setLanguage(lang === "zh" ? "en" : "zh");
               }
             },
-            /* @__PURE__ */ import_react27.default.createElement(LaepStyles, null),
-            /* @__PURE__ */ import_react27.default.createElement(
-              "header",
-              {
-                style: {
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "11px 16px",
-                  borderBottom: `1px solid ${T.hairline}`,
-                  flexWrap: "wrap"
-                }
-              },
-              /* @__PURE__ */ import_react27.default.createElement("strong", { style: { fontSize: 13 } }, "LAEP · AI Engineering Platform"),
-              packs.length > 0 && /* @__PURE__ */ import_react27.default.createElement(
-                "label",
-                {
-                  style: {
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: 11,
-                    color: T.fg3
-                  }
-                },
-                /* @__PURE__ */ import_react27.default.createElement("span", null, bi("领域包", "Domain Pack")),
-                /* @__PURE__ */ import_react27.default.createElement(
-                  "select",
-                  {
-                    "aria-label": bi("切换领域包", "Select Domain Pack"),
-                    value: activePack,
-                    onChange: (e) => setActivePack(e.target.value),
-                    style: {
-                      ...inputStyle,
-                      width: "auto",
-                      padding: "3px 8px",
-                      fontSize: 11
-                    }
-                  },
-                  /* @__PURE__ */ import_react27.default.createElement("option", { value: "all" }, bi("全部领域包", "All Packs")),
-                  packs.map((pack) => /* @__PURE__ */ import_react27.default.createElement("option", { key: pack.id, value: pack.id }, `${pack.name} (${pack.id})`))
-                )
-              ),
-              /* @__PURE__ */ import_react27.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react27.default.createElement(
-                PrimButton,
-                {
-                  onClick: () => setLanguage(lang === "zh" ? "en" : "zh"),
-                  title: "Language / 语言"
-                },
-                lang === "zh" ? "EN" : "中文"
-              ),
-              /* @__PURE__ */ import_react27.default.createElement(PrimButton, { onClick: () => refresh(), busy: refreshing, disabled: busy != null }, t("refresh")),
-              /* @__PURE__ */ import_react27.default.createElement(PrimButton, { variant: "primary", onClick: () => setCreating(true) }, t("newWorkItem"))
-            ),
-            /* @__PURE__ */ import_react27.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "grid",
-                  flex: "1 1 auto",
-                  minHeight: 0,
-                  gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "158px minmax(0, 1fr)",
-                  gridTemplateRows: narrow ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)"
-                }
-              },
-              /* @__PURE__ */ import_react27.default.createElement(WorkspaceNav, null),
-              /* @__PURE__ */ import_react27.default.createElement(
-                "main",
-                {
-                  style: {
-                    minWidth: 0,
-                    overflow: "auto",
-                    padding: narrow ? "12px" : "20px 24px",
-                    boxSizing: "border-box"
-                  }
-                },
-                /* @__PURE__ */ import_react27.default.createElement("div", { style: { maxWidth: 1260, marginInline: "auto" } }, /* @__PURE__ */ import_react27.default.createElement("h1", { style: { fontSize: 23, lineHeight: 1.25, margin: "0 0 14px" } }, t(view === "issues" && selectedWorkItem ? "detail" : view)), failures.length > 0 && /* @__PURE__ */ import_react27.default.createElement("details", { style: { color: T.err, marginBottom: 12, fontSize: 12 } }, /* @__PURE__ */ import_react27.default.createElement("summary", { style: { cursor: "pointer" } }, bi(
-                  `${failures.length} 项数据加载失败`,
-                  `${failures.length} data requests failed`
-                )), /* @__PURE__ */ import_react27.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react27.default.createElement("li", { key: failure }, failure)))), viewEl, toast && /* @__PURE__ */ import_react27.default.createElement(
-                  "div",
-                  {
-                    role: "status",
-                    style: {
-                      position: "sticky",
-                      bottom: 8,
-                      background: T.layer2,
-                      color: T.fg,
-                      fontSize: 12,
-                      borderRadius: R.inner,
-                      padding: "8px 16px",
-                      whiteSpace: "pre-wrap",
-                      border: `1px solid ${T.border}`
-                    }
-                  },
-                  toast
-                ))
-              )
-            ),
-            /* @__PURE__ */ import_react27.default.createElement(CreateWorkItem, null)
-          );
+            lang === "zh" ? "English" : "简体中文"
+          ))), /* @__PURE__ */ import_react28.default.createElement(
+            PrimButton,
+            {
+              variant: view === "dash" && data.cc?.counts?.work_items > 0 ? "outline" : "primary",
+              onClick: () => setCreating(true)
+            },
+            /* @__PURE__ */ import_react28.default.createElement("span", { "aria-hidden": "true" }, "＋"),
+            t("newWorkItem")
+          ))), /* @__PURE__ */ import_react28.default.createElement("main", { ref: main, className: "laep-workbench-main" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page" }, /* @__PURE__ */ import_react28.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page-heading" }, /* @__PURE__ */ import_react28.default.createElement("h1", null, isIssue ? t("detail") : name(current)), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-heading-tools" }, view === "dash" && health?.ok && /* @__PURE__ */ import_react28.default.createElement("span", { className: "laep-health", title: t("apiLiveness") }, /* @__PURE__ */ import_react28.default.createElement("i", { "aria-hidden": "true" }), bi("API 已连接", "API connected")), packs.length > 1 && (group.id === "issues" || view === "workflows") && /* @__PURE__ */ import_react28.default.createElement(
+            "select",
+            {
+              className: "laep-select",
+              "aria-label": bi("按领域筛选", "Filter by domain"),
+              value: activePack,
+              onChange: (event) => setActivePack(event.target.value)
+            },
+            /* @__PURE__ */ import_react28.default.createElement("option", { value: "all" }, bi("全部领域", "All domains")),
+            packs.map((pack) => /* @__PURE__ */ import_react28.default.createElement("option", { key: pack.id, value: pack.id }, pack.name))
+          ))), failures.length > 0 && /* @__PURE__ */ import_react28.default.createElement("details", { className: "laep-fetch-error" }, /* @__PURE__ */ import_react28.default.createElement("summary", null, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react28.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react28.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react28.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react28.default.createElement(OperationsNav, null), loading ? /* @__PURE__ */ import_react28.default.createElement(Skeleton, { rows: 5, height: 18 }) : view === "issues" ? /* @__PURE__ */ import_react28.default.createElement(import_react28.default.Fragment, null, /* @__PURE__ */ import_react28.default.createElement("div", { hidden: isIssue }, /* @__PURE__ */ import_react28.default.createElement(IssueList, null)), isIssue && /* @__PURE__ */ import_react28.default.createElement(IssueDetail, { key: selectedWorkItem })) : Screen && /* @__PURE__ */ import_react28.default.createElement(Screen, { key: view }))), toast && /* @__PURE__ */ import_react28.default.createElement("div", { role: "status", className: "laep-toast" }, toast), /* @__PURE__ */ import_react28.default.createElement(CreateWorkItem, null));
         }
 
         // client-src/entry.jsx
@@ -7249,7 +6974,7 @@ window.__ModuleLoader__.load({
         var inject = ["slots"];
         function LaepRailIcon(props) {
           const size = props?.size ?? 18;
-          return /* @__PURE__ */ import_react28.default.createElement(
+          return /* @__PURE__ */ import_react29.default.createElement(
             "svg",
             {
               viewBox: "0 0 20 20",
@@ -7263,9 +6988,9 @@ window.__ModuleLoader__.load({
               strokeLinejoin: "round"
             },
             [
-              /* @__PURE__ */ import_react28.default.createElement("rect", { key: 1, x: 2.5, y: 2.5, width: 15, height: 5, rx: 1.2 }),
-              /* @__PURE__ */ import_react28.default.createElement("rect", { key: 2, x: 2.5, y: 11.5, width: 9.5, height: 5, rx: 1.2 }),
-              /* @__PURE__ */ import_react28.default.createElement("path", { key: 3, d: "M14.8 12.6v3.2M13.2 14.2h3.2" })
+              /* @__PURE__ */ import_react29.default.createElement("rect", { key: 1, x: 2.5, y: 2.5, width: 15, height: 5, rx: 1.2 }),
+              /* @__PURE__ */ import_react29.default.createElement("rect", { key: 2, x: 2.5, y: 11.5, width: 9.5, height: 5, rx: 1.2 }),
+              /* @__PURE__ */ import_react29.default.createElement("path", { key: 3, d: "M14.8 12.6v3.2M13.2 14.2h3.2" })
             ]
           );
         }
@@ -7292,7 +7017,7 @@ window.__ModuleLoader__.load({
                     name: "main",
                     key: PANEL_ID
                   },
-                  () => /* @__PURE__ */ import_react28.default.createElement(App, { ctx })
+                  () => /* @__PURE__ */ import_react29.default.createElement(App, { ctx })
                 )
               );
             } catch (err) {

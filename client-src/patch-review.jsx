@@ -1,16 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { splitFilePath, stripMockPrefix } from './format.js';
 import { useDiffViewer } from './diff-viewer.jsx';
-import { T, PAD, FS, mono, R, SEV_COLOR, inputStyle } from './styles.js';
+import { T, FS, mono, R, SEV_COLOR, inputStyle } from './styles.js';
 import { useWorkspace } from './workspace-state.js';
 import { useLanguage } from './language.jsx';
-import { Section, Pill, PrimButton, Skeleton, EmptyState } from './components.jsx';
+import { Pill, PrimButton, Skeleton, EmptyState } from './components.jsx';
 import { useHost } from './host.jsx';
-import { splitFilePath } from './format.js';
 
 const SMALL = { fontSize: 11, color: T.fg3 };
 
 function PatchChangedFiles({ files }) {
-    const { bi } = useLanguage();
     if (!files.length) return null;
     return (
         <div
@@ -21,7 +20,6 @@ function PatchChangedFiles({ files }) {
                 marginBottom: 8,
             }}
         >
-            <b style={{ fontSize: FS.meta }}>{bi('变更文件', 'Changed files')}</b>
             {files.map((file, i) => {
                 const fp =
                     typeof file === 'string'
@@ -57,54 +55,35 @@ function PatchChangedFiles({ files }) {
 function PatchGateSummary({ gate }) {
     const { bi } = useLanguage();
     if (!gate) return <Skeleton rows={2} height={12} />;
+    const fields = [
+        [gate.reviewed, bi('审查通过', 'Review accepted'), bi('待审查', 'Review pending')],
+        [
+            gate.checks_passed,
+            bi('验证通过', 'Checks passed'),
+            bi('缺少通过的验证', 'Passing checks missing'),
+        ],
+        [
+            gate.blocking_findings === 0,
+            bi('无阻塞问题', 'No blocking findings'),
+            bi(
+                `${gate.blocking_findings} 个阻塞问题`,
+                `${gate.blocking_findings} blocking findings`,
+            ),
+        ],
+        [
+            gate.approved,
+            bi('维护者已批准', 'Maintainer approved'),
+            bi('待维护者批准', 'Approval pending'),
+        ],
+    ];
     return (
-        <>
-            <div
-                style={{
-                    display: 'flex',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                    fontSize: 11,
-                    marginBottom: 8,
-                }}
-            >
-                <span>{bi('质量门：', 'Quality gate:')}</span>
-                <span style={{ color: gate.reviewed ? T.ok : T.fg3 }}>
-                    {gate.reviewed
-                        ? bi('✓ 已评审', '✓ Reviewed')
-                        : bi('— 未评审', '— Not reviewed')}
-                </span>
-                <span style={{ color: gate.checks_passed ? T.ok : T.fg3 }}>
-                    {gate.checks_passed
-                        ? bi('✓ 测试通过', '✓ Tests passed')
-                        : bi('— 无通过的检查', '— No passing checks')}
-                </span>
-                <span style={{ color: gate.approved ? T.ok : T.fg3 }}>
-                    {gate.approved
-                        ? bi('✓ 已批准', '✓ Approved')
-                        : bi('— 未批准', '— Not approved')}
-                </span>
-                <span style={{ color: gate.blocking_findings ? T.err : T.fg3 }}>
-                    {gate.blocking_findings
-                        ? bi(
-                              `✗ ${gate.blocking_findings} 个阻塞 finding`,
-                              `✗ ${gate.blocking_findings} blocking finding(s)`,
-                          )
-                        : bi('✓ 无阻塞 finding', '✓ No blocking findings')}
-                </span>
-                <span style={{ fontWeight: 700, color: gate.ready ? T.ok : T.warn }}>
-                    {gate.ready ? 'READY' : 'BLOCKED'}
-                </span>
-            </div>
-            {!gate.reviewed && (
-                <p style={{ color: T.warn, fontSize: FS.meta, margin: '0 0 8px' }}>
-                    {bi(
-                        '批准前需要先记录已接受的人工审查。',
-                        'Record an accepted maintainer review before approval.',
-                    )}
-                </p>
-            )}
-        </>
+        <ul className="laep-patch-gate" aria-label={bi('补丁质量门', 'Patch quality gate')}>
+            {fields.map(([ok, passed, pending]) => (
+                <li key={passed} data-complete={ok}>
+                    <span aria-hidden="true">{ok ? '✓' : '○'}</span> {ok ? passed : pending}
+                </li>
+            ))}
+        </ul>
     );
 }
 
@@ -413,7 +392,7 @@ function PatchFindingsList({ findings, busy, onResolve }) {
     );
 }
 
-function PatchCard({ patch: p, workspacePath: ws }) {
+function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
     const openDiffViewer = useDiffViewer();
     const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say, verifiers } =
         useWorkspace();
@@ -427,7 +406,7 @@ function PatchCard({ patch: p, workspacePath: ws }) {
         findings: '',
     });
 
-    const open = !!expanded[p.id];
+    const open = selected || !!expanded[p.id];
     const d = patchDetails[p.id];
     const gate = d?.gate;
     const reviews = d?.reviews ?? [];
@@ -488,7 +467,7 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                         reason: summary,
                     },
                 });
-                return true;
+                return { summary: bi('补丁已批准', 'Patch approved') };
             }
             if (action === 'test') {
                 await api(`patchsets/${p.id}/checks`, {
@@ -500,7 +479,7 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                         evidence: [decisionDraft.command.trim()],
                     },
                 });
-                return true;
+                return { summary: bi('验证结果已记录', 'Check recorded') };
             }
             await api(`patchsets/${p.id}/reviews`, {
                 body: {
@@ -510,7 +489,7 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                     findings: findingsForReview,
                 },
             });
-            return true;
+            return { summary: bi('审查结论已记录', 'Review recorded') };
         });
         if (result) {
             setDecisionForm(null);
@@ -528,118 +507,78 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                 },
             });
             await reloadPatch(p.id);
+            return { summary: bi('已标记为解决', 'Finding resolved') };
         });
 
     const sidebarSvc = betterSidebarService();
 
-    return (
-        <div style={{ borderTop: `1px solid ${T.hairline}`, padding: PAD.row }}>
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    cursor: 'pointer',
-                    flexWrap: 'wrap',
-                }}
-                onClick={() => togglePatch(p.id)}
-            >
-                <span style={{ color: T.fg3, fontSize: FS.hint }}>{open ? '▾' : '▸'}</span>
-                <b style={{ fontSize: FS.title }}>{`PatchSet #${p.sequence}`}</b>
-                <span style={{ ...mono, fontSize: 11, color: T.fg3 }}>
+    const decisionButton = (action, label, variant = 'outline') => (
+        <PrimButton
+            variant={variant}
+            busy={busy === `patch:${action}:${p.id}`}
+            disabled={busy != null || !gate || (action === 'approve' && !gate.reviewed)}
+            onClick={() => beginDecision(action)}
+        >
+            {label}
+        </PrimButton>
+    );
+    const accept = bi('审查通过', 'Accept review');
+    const approve = bi('批准补丁', 'Approve patch');
+
+    const heading = (
+        <>
+            <span className="laep-record-copy">
+                <strong className="laep-record-title">{`PatchSet #${p.sequence}`}</strong>
+                <span className="laep-record-meta">
                     {p.branch ?? bi('无分支', 'No branch')}
+                    {' · '}
+                    {changedFiles.length} {bi('个文件', 'files')}
                 </span>
-                <span style={SMALL}>
-                    {`${(p.changed_files ?? []).length} ${bi('文件', 'files')} · ${p.insertions ?? 0}+ ${p.deletions ?? 0}-`}
-                </span>
-                <span style={{ flex: 1 }} />
-                <Pill s={gate ? (gate.ready ? 'gate_ready' : 'gate_blocked') : 'pending'} />
-            </div>
-            <div style={{ ...mono, fontSize: 10, color: T.fg3, marginTop: 3 }}>
-                {`${p.id} · diff ${(p.diff_sha256 ?? '').slice(0, 16)}…`}
-            </div>
-            {open && (
-                <div
-                    style={{
-                        marginTop: 8,
-                        padding: '8px 10px',
-                        border: `1px solid ${T.hairline}`,
-                        borderRadius: 8,
-                    }}
+            </span>
+            {gate && <Pill s={gate.ready ? 'gate_ready' : 'gate_blocked'} />}
+        </>
+    );
+    const changes = bi('变更文件', 'Changed files');
+    const evidence = bi('验证、审查及审批记录', 'Checks, reviews & approvals');
+
+    return (
+        <div className="laep-patch-detail">
+            {selected ? (
+                <div className="laep-record laep-patch-heading">{heading}</div>
+            ) : (
+                <button
+                    type="button"
+                    className="laep-record"
+                    aria-expanded={open}
+                    onClick={() => togglePatch(p.id)}
                 >
-                    <div style={{ ...SMALL, marginBottom: 8 }}>
-                        {`Base ${p.base_commit_sha ?? '—'} → Head ${p.head_commit_sha ?? '—'}`}
-                    </div>
-                    <PatchChangedFiles files={changedFiles} />
-                    <PatchGateSummary gate={gate} />
-                    <PatchEvidenceLists reviews={reviews} checks={checks} approvals={approvals} />
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <PrimButton
-                            variant="primary"
-                            busy={busy === `patch:accepted:${p.id}`}
-                            disabled={busy != null || !gate}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                beginDecision('accepted');
-                            }}
-                        >
-                            {bi('审查通过', 'Accept review')}
-                        </PrimButton>
-                        <PrimButton
-                            busy={busy === `patch:changes:${p.id}`}
-                            disabled={busy != null || !gate}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                beginDecision('changes');
-                            }}
-                        >
-                            {bi('要求修改', 'Request changes')}
-                        </PrimButton>
-                        <PrimButton
-                            busy={busy === `patch:test:${p.id}`}
-                            disabled={busy != null || !gate}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                beginDecision('test');
-                            }}
-                        >
-                            {bi('记录测试通过', 'Record passing test')}
-                        </PrimButton>
-                        <PrimButton
-                            variant="primary"
-                            busy={busy === `patch:approve:${p.id}`}
-                            disabled={busy != null || !gate || !gate.reviewed}
-                            title={
-                                gate && !gate.reviewed
-                                    ? bi(
-                                          '必须先有 accepted review',
-                                          'An accepted review is required first',
-                                      )
-                                    : bi(
-                                          'Maintainer 批准（绑定当前 diff SHA）',
-                                          'Maintainer approval (bound to current diff SHA)',
-                                      )
-                            }
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                beginDecision('approve');
-                            }}
-                        >
-                            {bi('Maintainer 批准', 'Maintainer approval')}
-                        </PrimButton>
-                        {decisionForm && (
-                            <PatchDecisionForm
-                                kind={decisionForm}
-                                draft={decisionDraft}
-                                setDraft={setDecisionDraft}
-                                verifiers={verifiers}
-                                busy={busy}
-                                onSubmit={submitDecision}
-                                onCancel={() => setDecisionForm(null)}
-                            />
+                    {heading}
+                    <span aria-hidden="true" className="laep-record-trailing">
+                        {open ? '⌄' : '›'}
+                    </span>
+                </button>
+            )}
+            {open && (
+                <div className="laep-patch-content">
+                    {gate ? (
+                        <PatchGateSummary gate={gate} />
+                    ) : (
+                        <div className="laep-muted">
+                            {bi('尚未取得补丁质量门证据。', 'Patch gate evidence is unavailable.')}
+                        </div>
+                    )}
+                    <div className="laep-list-toolbar">
+                        {gate && !gate.reviewed && decisionButton('accepted', accept, 'primary')}
+                        {gate?.reviewed &&
+                            !gate.approved &&
+                            decisionButton('approve', approve, 'primary')}
+                        {!gate && (
+                            <PrimButton variant="text" onClick={() => reloadPatch(p.id)}>
+                                {bi('重新读取补丁', 'Reload patch')}
+                            </PrimButton>
                         )}
                         <PrimButton
-                            disabled={busy != null}
+                            disabled={busy != null || !(d?.diff || p.diff)}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 openDiffViewer(
@@ -673,43 +612,134 @@ function PatchCard({ patch: p, workspacePath: ws }) {
                                 {t('wtSidebarDiff')}
                             </PrimButton>
                         )}
+                        {gate && (
+                            <details className="laep-disclosure laep-inline-actions">
+                                <summary>{bi('其他操作', 'More actions')}</summary>
+                                <div className="laep-list-toolbar">
+                                    {decisionButton('changes', bi('要求修改', 'Request changes'))}
+                                    {decisionButton(
+                                        'test',
+                                        bi('记录测试通过', 'Record passing test'),
+                                    )}
+                                    {gate.reviewed && decisionButton('accepted', accept)}
+                                    {gate.approved && decisionButton('approve', approve)}
+                                </div>
+                            </details>
+                        )}
+                        {decisionForm && (
+                            <PatchDecisionForm
+                                kind={decisionForm}
+                                draft={decisionDraft}
+                                setDraft={setDecisionDraft}
+                                verifiers={verifiers}
+                                busy={busy}
+                                onSubmit={submitDecision}
+                                onCancel={() => setDecisionForm(null)}
+                            />
+                        )}
                     </div>
-                    <PatchFindingsList findings={findings} busy={busy} onResolve={resolveFinding} />
+                    {findings.length > 0 && (
+                        <PatchFindingsList
+                            findings={findings}
+                            busy={busy}
+                            onResolve={resolveFinding}
+                        />
+                    )}
+                    <details className="laep-disclosure">
+                        <summary>
+                            {changes} ({changedFiles.length})
+                        </summary>
+                        <PatchChangedFiles files={changedFiles} />
+                    </details>
+                    <details className="laep-disclosure">
+                        <summary>{evidence}</summary>
+                        <PatchEvidenceLists
+                            reviews={reviews}
+                            checks={checks}
+                            approvals={approvals}
+                        />
+                    </details>
+                    <details className="laep-disclosure">
+                        <summary>{bi('提交与补丁标识', 'Commit & patch identifiers')}</summary>
+                        <dl className="laep-patch-identifiers">
+                            <dt>{bi('补丁 ID', 'Patch ID')}</dt>
+                            <dd>{p.id}</dd>
+                            <dt>Diff SHA-256</dt>
+                            <dd>{p.diff_sha256}</dd>
+                            <dt>{bi('基线提交', 'Base commit')}</dt>
+                            <dd>{p.base_commit_sha ?? '—'}</dd>
+                            <dt>{bi('补丁提交', 'Head commit')}</dt>
+                            <dd>{p.head_commit_sha ?? '—'}</dd>
+                            <dt>{bi('改动行数', 'Changed lines')}</dt>
+                            <dd>
+                                +{p.insertions ?? 0} / −{p.deletions ?? 0}
+                            </dd>
+                        </dl>
+                    </details>
                 </div>
             )}
         </div>
     );
 }
 
-// 独立的 Patch Review 工作台页面（从 app.jsx 抽离，并按工单补传 workspacePath）。
 function PatchReviewView() {
-    const { cc, workItems } = useWorkspace();
-    const { bi } = useLanguage();
-    const patches = cc?.patchsets ?? [];
-    const workspaceByItem = new Map(
-        workItems
-            .filter((item) => item.workspace_path)
-            .map((item) => [item.id, item.workspace_path]),
+    const { cc, workItems, loadPatch, itemTitle, activePack } = useWorkspace();
+    const { bi, relTime } = useLanguage();
+    const [focusId, setFocusId] = useState(null);
+    const items = new Map(workItems.map((item) => [item.id, item]));
+    const patches = (cc?.patchsets ?? []).filter(
+        (patch) => activePack === 'all' || items.has(patch.work_item_id),
     );
-    return (
-        <Section title={bi('补丁审查工作台', 'Patch Review Workbench')} count={patches.length}>
-            {patches.length ? (
-                patches.map((patch) => (
-                    <PatchCard
-                        key={patch.id}
-                        patch={patch}
-                        workspacePath={workspaceByItem.get(patch.work_item_id)}
-                    />
-                ))
-            ) : (
+    const selected = patches.find((patch) => patch.id === focusId) ?? patches[0];
+    const selectedId = selected?.id;
+
+    useEffect(() => {
+        if (selectedId) loadPatch(selectedId);
+    }, [selectedId, loadPatch]);
+
+    if (!patches.length)
+        return (
+            <section className="laep-sheet">
                 <EmptyState>
                     {bi(
-                        '暂无 PatchSet。issue-fix 工作流的实施任务完成后会自动登记。',
-                        'No PatchSets. The issue-fix workflow registers one after implementation completes.',
+                        '暂无补丁。实施步骤完成后会在此登记。',
+                        'No patches yet. Completed implementation steps will add them here.',
                     )}
                 </EmptyState>
-            )}
-        </Section>
+            </section>
+        );
+
+    return (
+        <div className="laep-run-grid">
+            <section className="laep-sheet laep-run-list" aria-label={bi('补丁列表', 'Patch list')}>
+                <div className="laep-run-options">
+                    {patches.map((patch) => (
+                        <button
+                            type="button"
+                            className="laep-run-option"
+                            key={patch.id}
+                            aria-current={selectedId === patch.id ? 'true' : undefined}
+                            onClick={() => setFocusId(patch.id)}
+                        >
+                            <span className="laep-record-title">
+                                {stripMockPrefix(itemTitle(patch.work_item_id))}
+                            </span>
+                            <span className="laep-record-meta">
+                                #{patch.sequence} · {relTime(patch.created_at)}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            </section>
+            <section className="laep-sheet">
+                <PatchCard
+                    key={selectedId}
+                    patch={selected}
+                    workspacePath={items.get(selected.work_item_id)?.workspace_path}
+                    selected
+                />
+            </section>
+        </div>
     );
 }
 

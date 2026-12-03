@@ -1,161 +1,155 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { Field, PrimInput, PrimButton } from './components.jsx';
-import { inputStyle, T, R, KIND_META } from './styles.js';
+import { KIND_META } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useHost } from './host.jsx';
 
 function CreateWorkItem() {
+    const { creating } = useWorkspace();
+    return creating ? <WorkItemForm /> : null;
+}
+
+function WorkItemForm() {
     const {
-        creating,
-        setBusy,
         setCreating,
-        refresh,
+        busy,
+        setBusy,
         say,
         allWfs,
         packs,
         activePack,
         executors,
         verifiers,
-        busy,
+        openWorkItem,
+        refresh,
     } = useWorkspace();
     const { api, createPortal } = useHost();
     const { bi, t, kindLabel } = useLanguage();
-
-    const defaultPack =
+    const title = bi('新建工单', 'New work item');
+    const [packId, setPack] = useState(() =>
         activePack !== 'all'
             ? activePack
-            : (packs.find((p) => p.id === 'generic')?.id ?? packs[0]?.id ?? 'generic');
-    const [selectedPack, setSelectedPack] = useState(defaultPack);
-    const [selectedWorkflow, setSelectedWorkflow] = useState('');
-    const [selectedVerifier, setSelectedVerifier] = useState('');
+            : (packs.find((pack) => pack.id === 'generic')?.id ?? packs[0]?.id ?? 'generic'),
+    );
+    const [kind, setKind] = useState('bug');
+    const [start, setStart] = useState(true);
+    const [workflowId, setWorkflow] = useState('');
+    const [verifierId, setVerifier] = useState('');
+    const [error, setError] = useState('');
+    const ref = useRef(null);
+    const pack = packs.find((row) => row.id === packId);
+    const workflows = allWfs.filter(
+        (flow) =>
+            (!flow.pack_id || flow.pack_id === packId) &&
+            (!flow.input_kinds?.length || flow.input_kinds.includes(kind)),
+    );
+    const chosen = workflows.find((flow) => flow.id === workflowId) ?? workflows[0];
+    const canStart = Boolean(chosen);
+    const verifier = verifierId || pack?.default_verifier_profile || verifiers[0]?.id || 'node-npm';
+    const submitting = busy === 'create';
 
     useEffect(() => {
-        if (creating) {
-            setSelectedPack(defaultPack);
-        }
-    }, [creating, defaultPack]);
+        const dialog = ref.current;
+        if (dialog && !dialog.open) dialog.showModal();
+    }, []);
 
-    const packWorkflows = allWfs.filter((w) => (w.pack_id ?? 'generic') === selectedPack);
-    const visibleWorkflows = packWorkflows.length ? packWorkflows : allWfs;
-    const activeWorkflowId = visibleWorkflows.some((w) => w.id === selectedWorkflow)
-        ? selectedWorkflow
-        : (visibleWorkflows[0]?.id ?? '');
-
-    const currentPackObj = packs.find((p) => p.id === selectedPack);
-    const defaultVerifierForPack =
-        currentPackObj?.default_verifier_profile ?? verifiers[0]?.id ?? 'node-npm';
-
-    useEffect(() => {
-        setSelectedVerifier(defaultVerifierForPack);
-    }, [selectedPack, defaultVerifierForPack]);
-
-    if (!creating) return null;
-
-    const submit = async (e) => {
-        e.preventDefault();
-        const f = new FormData(e.target);
-        const maxTokens = Number(f.get('max_tokens') || 0);
-        const maxCostUsd = Number(f.get('max_cost_usd') || 0);
-        const repoUrl = String(f.get('repo_url') ?? '').trim();
-        const baseBranch = String(f.get('base_branch') ?? '').trim();
+    const submit = async (event) => {
+        event.preventDefault();
+        if (busy != null) return;
+        const fields = new FormData(event.currentTarget);
+        const tokens = Number(fields.get('max_tokens') || 0);
+        const cost = Number(fields.get('max_cost_usd') || 0);
+        const repo = String(fields.get('repo_url') || '').trim();
+        const branch = String(fields.get('base_branch') || '').trim();
         const body = {
-            title: f.get('title'),
-            kind: f.get('kind'),
-            priority: f.get('priority'),
-            pack_id: selectedPack,
-            description: f.get('description'),
-            workspace_path: f.get('workspace_path') || null,
+            title: fields.get('title'),
+            kind,
+            priority: fields.get('priority'),
+            pack_id: packId,
+            description: fields.get('description'),
+            workspace_path: fields.get('workspace_path') || null,
             repo_config: {
-                ...(repoUrl ? { repo: repoUrl } : {}),
-                ...(baseBranch ? { base_branch: baseBranch } : {}),
-                verifier_profile: selectedVerifier || defaultVerifierForPack,
+                ...(repo ? { repo } : {}),
+                ...(branch ? { base_branch: branch } : {}),
+                verifier_profile: verifier,
             },
-            executor: f.get('executor') || 'dsh',
-            verifier_profile: selectedVerifier || defaultVerifierForPack,
+            executor: fields.get('executor') || 'dsh',
+            verifier_profile: verifier,
             budget:
-                maxTokens > 0 || maxCostUsd > 0
+                tokens > 0 || cost > 0
                     ? {
-                          ...(maxTokens > 0 ? { max_tokens: maxTokens } : {}),
-                          ...(maxCostUsd > 0 ? { max_cost_usd: maxCostUsd } : {}),
+                          ...(tokens > 0 ? { max_tokens: tokens } : {}),
+                          ...(cost > 0 ? { max_cost_usd: cost } : {}),
                       }
                     : undefined,
             created_by: 'dsh-panel',
+            ...(start && chosen
+                ? { start_workflow: chosen.id, workflow_version: chosen.version }
+                : {}),
         };
-        if (f.get('start') && activeWorkflowId) {
-            body.start_workflow = activeWorkflowId;
-        }
+
         setBusy('create');
+        setError('');
         try {
-            await api('work-items', { body });
+            const out = await api('work-items', { body });
             setCreating(false);
+            const id = out.work_item?.id ?? out.id;
+            if (id) await openWorkItem(id);
             await refresh({ afterWrite: true });
             say(bi('工单已创建', 'Work item created'));
         } catch (err) {
-            say(bi('创建失败：', 'Creation failed: ') + String(err.message ?? err));
+            setError(String(err.message ?? err));
         } finally {
             setBusy(null);
         }
     };
 
     const dialog = (
-        <div
-            style={{
-                position: 'fixed',
-                inset: 0,
-                background: 'rgba(0,0,0,.45)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 50,
-            }}
-            onClick={(e) => {
-                if (e.target === e.currentTarget) setCreating(false);
+        <dialog
+            ref={ref}
+            className="laep-create-dialog"
+            aria-label={title}
+            onCancel={(event) => {
+                event.preventDefault();
+                if (!submitting) setCreating(false);
             }}
         >
-            <form
-                onSubmit={submit}
-                style={{
-                    background: 'var(--dsw-alias-bg-layer-2, #1a2029)',
-                    border: `1px solid ${T.border}`,
-                    borderRadius: R.modal,
-                    padding: 20,
-                    width: 'min(560px, 94vw)',
-                    maxHeight: '90vh',
-                    overflowY: 'auto',
-                    color: T.fg,
-                }}
-            >
-                <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>
-                    {bi('新建工程工单', 'New engineering work item')}
-                </div>
+            <form className="laep-create-form" onSubmit={submit}>
+                <h2>{title}</h2>
                 <Field label={bi('标题', 'Title')}>
                     <PrimInput
                         name="title"
+                        autoFocus
                         required
-                        placeholder={bi(
-                            '例如：修复缓存失效导致的并发竞态问题',
-                            'Example: Fix race condition on cache invalidation',
-                        )}
+                        placeholder={bi('简述要解决的问题', 'Summarize the issue')}
                     />
                 </Field>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                    <Field label={bi('领域包', 'Domain Pack')}>
+                <div className="laep-create-fields">
+                    <Field label={bi('领域', 'Domain')}>
                         <select
+                            className="laep-select"
                             name="pack_id"
-                            value={selectedPack}
-                            onChange={(e) => setSelectedPack(e.target.value)}
-                            style={inputStyle}
+                            value={packId}
+                            onChange={(event) => {
+                                setPack(event.target.value);
+                                setVerifier('');
+                            }}
                         >
-                            {packs.map((pack) => (
-                                <option key={pack.id} value={pack.id}>
-                                    {`${pack.name} (${pack.id})`}
+                            {packs.map((row) => (
+                                <option key={row.id} value={row.id}>
+                                    {row.name}
                                 </option>
                             ))}
                         </select>
                     </Field>
                     <Field label={t('kind')}>
-                        <select name="kind" style={inputStyle}>
+                        <select
+                            className="laep-select"
+                            name="kind"
+                            value={kind}
+                            onChange={(event) => setKind(event.target.value)}
+                        >
                             {Object.keys(KIND_META).map((key) => (
                                 <option key={key} value={key}>
                                     {kindLabel(key)}
@@ -164,149 +158,138 @@ function CreateWorkItem() {
                         </select>
                     </Field>
                     <Field label={t('priority')}>
-                        <select name="priority" style={inputStyle} defaultValue="P2">
-                            {['P0', 'P1', 'P2', 'P3'].map((p) => (
-                                <option key={p} value={p}>
-                                    {p}
-                                </option>
+                        <select className="laep-select" name="priority" defaultValue="P2">
+                            {['P0', 'P1', 'P2', 'P3'].map((id) => (
+                                <option key={id}>{id}</option>
                             ))}
                         </select>
                     </Field>
                 </div>
-                <Field label={bi('描述 / 验收标准', 'Description / acceptance criteria')}>
+                <Field label={bi('问题描述与验收标准', 'Description & acceptance criteria')}>
                     <textarea
+                        className="laep-select"
                         name="description"
                         rows={3}
-                        style={inputStyle}
                         placeholder={bi(
-                            '问题背景、复现步骤、预期行为与验证要求',
-                            'Context, reproduction steps, expected behavior and verification criteria',
+                            '补充背景、复现步骤或预期结果',
+                            'Add context, reproduction steps, or expected behavior',
                         )}
                     />
                 </Field>
-                <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 8 }}>
-                    <Field label={bi('Git 仓库 / 项目路径（可选）', 'Git repository / project (optional)')}>
-                        <PrimInput
-                            name="repo_url"
-                            placeholder={
-                                currentPackObj?.default_repo_config?.upstreamRepo ||
-                                'org/service-repo'
-                            }
-                        />
-                    </Field>
-                    <Field label={bi('基线分支', 'Base branch')}>
-                        <PrimInput
-                            name="base_branch"
-                            defaultValue={
-                                currentPackObj?.default_repo_config?.defaultBranch || 'main'
-                            }
-                            placeholder="main"
-                        />
-                    </Field>
-                </div>
-                <Field
-                    label={bi(
-                        '隔离 workspace 路径（实施任务必填，不能是主 checkout；留空则按需分配或转人工）',
-                        'Isolated workspace path (required for implementation; never use primary checkout)',
-                    )}
-                >
-                    <PrimInput name="workspace_path" placeholder="/worktrees/repo/ai-fix-123" />
-                </Field>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <Field label={bi('执行器 (Executor)', 'Executor')}>
-                        <select name="executor" style={inputStyle} defaultValue="dsh">
-                            {(executors.length
-                                ? executors
-                                : [{ id: 'dsh', name: 'DeepSeek DSH', status: 'active' }]
-                            ).map((ex) => (
-                                <option key={ex.id} value={ex.id}>
-                                    {`${ex.name ?? ex.id} (${ex.status ?? 'active'})`}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Field label={bi('验证配置 (VerifierProfile)', 'VerifierProfile')}>
+                <label className="laep-create-start">
+                    <input
+                        type="checkbox"
+                        checked={start && canStart}
+                        disabled={!canStart}
+                        onChange={(event) => setStart(event.target.checked)}
+                    />
+                    {bi('创建后启动工作流', 'Start a workflow after creating')}
+                </label>
+                {start && chosen && (
+                    <Field label={bi('工作流', 'Workflow')}>
                         <select
-                            name="verifier_profile"
-                            value={selectedVerifier}
-                            onChange={(e) => setSelectedVerifier(e.target.value)}
-                            style={inputStyle}
+                            className="laep-select"
+                            name="workflow_id"
+                            value={chosen.id}
+                            onChange={(event) => setWorkflow(event.target.value)}
                         >
-                            {verifiers.map((v) => (
-                                <option key={v.id} value={v.id}>
-                                    {`${v.name ?? v.id} (${v.id})`}
+                            {workflows.map((flow) => (
+                                <option key={flow.id} value={flow.id}>
+                                    {flow.name} (v{flow.version})
                                 </option>
                             ))}
                         </select>
                     </Field>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <Field label={bi('Token 预算上限（可选）', 'Max tokens budget (optional)')}>
-                        <PrimInput
-                            name="max_tokens"
-                            type="number"
-                            min={0}
-                            placeholder="200000"
-                        />
+                )}
+                {!canStart && (
+                    <div className="laep-muted">
+                        {bi(
+                            '此类型暂无可用工作流，可以先登记工单。',
+                            'You can save this item now. No workflow is available for this type.',
+                        )}
+                    </div>
+                )}
+                <details className="laep-disclosure laep-create-advanced">
+                    <summary>{bi('高级运行设置', 'Advanced run settings')}</summary>
+                    <div className="laep-create-fields">
+                        <Field label={bi('Git 仓库或项目路径', 'Git repository or project path')}>
+                            <PrimInput
+                                name="repo_url"
+                                placeholder={
+                                    pack?.default_repo_config?.upstreamRepo || 'org/service-repo'
+                                }
+                            />
+                        </Field>
+                        <Field label={bi('基线分支', 'Base branch')}>
+                            <PrimInput
+                                key={packId}
+                                name="base_branch"
+                                defaultValue={pack?.default_repo_config?.defaultBranch || 'main'}
+                            />
+                        </Field>
+                    </div>
+                    <Field label={bi('隔离工作区路径', 'Isolated workspace path')}>
+                        <PrimInput name="workspace_path" placeholder="/worktrees/repo/ai-fix-123" />
                     </Field>
-                    <Field label={bi('费用上限 USD（可选）', 'Max cost USD (optional)')}>
-                        <PrimInput
-                            name="max_cost_usd"
-                            type="number"
-                            step="0.1"
-                            min={0}
-                            placeholder="5.0"
-                        />
-                    </Field>
-                </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                    <div style={{ flex: '1 1 220px' }}>
-                        <Field label={bi('工作流', 'Workflow')}>
+                    <div className="laep-create-fields">
+                        <Field label={bi('执行器', 'Executor')}>
+                            <select className="laep-select" name="executor" defaultValue="dsh">
+                                {(executors.length
+                                    ? executors
+                                    : [{ id: 'dsh', name: 'DeepSeek DSH' }]
+                                ).map((row) => (
+                                    <option key={row.id} value={row.id}>
+                                        {row.name ?? row.id} {row.status && `(${row.status})`}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field label={bi('验证配置', 'Verification profile')}>
                             <select
-                                name="workflow_id"
-                                value={activeWorkflowId}
-                                onChange={(e) => setSelectedWorkflow(e.target.value)}
-                                style={inputStyle}
+                                className="laep-select"
+                                name="verifier_profile"
+                                value={verifier}
+                                onChange={(event) => setVerifier(event.target.value)}
                             >
-                                {visibleWorkflows.map((w) => (
-                                    <option key={`${w.id}@${w.version}`} value={w.id}>
-                                        {`${w.name} · ${w.id}@v${w.version}`}
+                                {verifiers.map((row) => (
+                                    <option key={row.id} value={row.id}>
+                                        {row.name ?? row.id}
                                     </option>
                                 ))}
                             </select>
                         </Field>
                     </div>
-                    <label
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            fontSize: 12,
-                            color: T.fg2,
-                            padding: '0 0 8px',
-                        }}
-                    >
-                        <input type="checkbox" name="start" defaultChecked />
-                        {bi('创建后立即启动', 'Start immediately after creation')}
-                    </label>
-                </div>
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: 8,
-                        marginTop: 14,
-                    }}
-                >
-                    <PrimButton onClick={() => setCreating(false)} type="button">
+                    <div className="laep-create-fields">
+                        <Field label={bi('Token 预算上限', 'Token limit')}>
+                            <PrimInput name="max_tokens" type="number" min={0} />
+                        </Field>
+                        <Field label={bi('费用上限 USD', 'Cost limit USD')}>
+                            <PrimInput name="max_cost_usd" type="number" min={0} step="0.1" />
+                        </Field>
+                    </div>
+                </details>
+                {error && (
+                    <div className="laep-create-error" role="alert">
+                        {bi('创建失败', 'Could not create the work item')} · {error}
+                    </div>
+                )}
+                <div className="laep-create-actions">
+                    <PrimButton disabled={submitting} onClick={() => setCreating(false)}>
                         {t('cancel')}
                     </PrimButton>
-                    <PrimButton variant="primary" busy={busy === 'create'} type="submit">
-                        {bi('创建工单', 'Create work item')}
+                    <PrimButton
+                        variant="primary"
+                        busy={submitting}
+                        disabled={busy != null}
+                        type="submit"
+                    >
+                        {start && chosen
+                            ? bi('创建并启动', 'Create and start')
+                            : bi('创建工单', 'Create work item')}
                     </PrimButton>
                 </div>
             </form>
-        </div>
+        </dialog>
     );
     return createPortal ? createPortal(dialog, document.body) : dialog;
 }

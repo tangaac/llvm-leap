@@ -14,7 +14,8 @@ function Settings() {
 
     const tabs = [
         ['general', bi('平台设置', 'Platform')],
-        ['gitlab', bi('GitLab 与 Webhooks', 'GitLab & Webhooks')],
+        ['gitlab', 'GitLab'],
+        ['webhooks', 'Webhooks'],
     ];
 
     return (
@@ -25,8 +26,8 @@ function Settings() {
                 onChange={setSection}
                 label={bi('设置分区', 'Settings sections')}
             />
-            {section === 'gitlab' ? (
-                <GitLabSettings />
+            {section !== 'general' ? (
+                <GitLabSettings section={section} />
             ) : (
                 <div
                     style={{

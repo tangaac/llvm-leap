@@ -128,7 +128,8 @@ function Knowledge() {
                 )}
             </Section>
 
-            <Section title={bi('提交知识条目', 'Submit knowledge entry')}>
+            <details className="laep-disclosure">
+                <summary>{bi('提交知识条目', 'New knowledge entry')}</summary>
                 <form
                     onSubmit={async (e) => {
                         e.preventDefault();
@@ -198,7 +199,7 @@ function Knowledge() {
                         'Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.',
                     )}
                 </div>
-            </Section>
+            </details>
         </div>
     );
 }

@@ -28,6 +28,10 @@ function WorkspaceProvider({ children }) {
     const [view, setView] = useState('dash');
     const [activePack, setActivePack] = useState('all');
     const [selectedWorkItem, setSelectedWorkItem] = useState(null);
+    const [issueTarget, setIssueTarget] = useState(null);
+    const [issueLoading, setIssueLoading] = useState(false);
+    const [issueError, setIssueError] = useState(false);
+    const latestIssueRequest = useRef(null);
     const [selectedTask, setSelectedTask] = useState(null);
     const [selectedSession, setSelectedSession] = useState(null);
     const [sessionReturn, setSessionReturn] = useState(null);
@@ -36,6 +40,7 @@ function WorkspaceProvider({ children }) {
     expandedRef.current = expanded;
     const [focusRun, setFocusRun] = useState(null);
     const [creating, setCreating] = useState(false);
+    const [checkpointDrafts, setCheckpointDrafts] = useState({});
     const [busy, setBusy] = useState(null);
     const [toast, setToast] = useState('');
     const toastTimer = useRef(null);
@@ -56,19 +61,6 @@ function WorkspaceProvider({ children }) {
     const issueLoader = useAbortableValue(say);
     const sessionLoader = useAbortableValue(say);
 
-    const waitingQueue = data.waitingQueue ?? [];
-    useEffect(() => {
-        if (view !== 'dash' || !waitingQueue.length) return;
-        setExpanded((previous) =>
-            Object.hasOwn(previous, waitingQueue[0].id)
-                ? previous
-                : { ...previous, [waitingQueue[0].id]: true },
-        );
-        waitingQueue.forEach((run) => {
-            runCache.load(run.id, { silent: true });
-        });
-    }, [view, waitingQueue, runCache.load]);
-
     const act = useCallback(
         async (label, fn) => {
             setBusy(label);
@@ -87,24 +79,10 @@ function WorkspaceProvider({ children }) {
         [refresh, say, bi],
     );
 
-    const openRun = useCallback(
-        async (id) => {
-            setView('runs');
-            setFocusRun(id);
-            setExpanded((prev) => ({ ...prev, [id]: true }));
-            await runCache.load(id);
-        },
-        [runCache.load],
-    );
-
-    const toggleRun = useCallback(
-        async (id) => {
-            const nextOpen = !expandedRef.current[id];
-            setExpanded((prev) => ({ ...prev, [id]: nextOpen }));
-            if (nextOpen) await runCache.load(id);
-        },
-        [runCache.load],
-    );
+    const openRun = useCallback((id) => {
+        setFocusRun(id);
+        setView('runs');
+    }, []);
 
     const reloadRun = useCallback(
         (id) => runCache.load(id, { force: true, silent: true }),
@@ -128,15 +106,24 @@ function WorkspaceProvider({ children }) {
     );
 
     const openWorkItem = useCallback(
-        async (id) => {
+        async (id, section = 'overview', patchId = null, runId = null) => {
+            setIssueTarget({ section, patchId, runId });
             patchCache.abortAll();
             setSelectedWorkItem(id);
             setSelectedTask(null);
             setView('issues');
-            await issueLoader.load(`work-items/${id}`, {
+            const request = {};
+            latestIssueRequest.current = request;
+            setIssueLoading(true);
+            setIssueError(false);
+            const detail = await issueLoader.load(`work-items/${id}`, {
                 reset: true,
                 errorPrefix: bi('无法加载工单：', 'Unable to load issue: '),
             });
+            if (latestIssueRequest.current === request) {
+                setIssueLoading(false);
+                setIssueError(!detail);
+            }
         },
         [patchCache.abortAll, issueLoader.load, bi],
     );
@@ -161,7 +148,7 @@ function WorkspaceProvider({ children }) {
             }
             return openSession(
                 { id: task.session_id, source: 'laep', task_id: task.id, run_id: task.run_id },
-                view === 'issues' ? 'issues' : null,
+                ['issues', 'runs'].includes(view) ? view : null,
             );
         },
         [openSession, say, t, view],
@@ -206,8 +193,7 @@ function WorkspaceProvider({ children }) {
         [allWorkItems, activePack, matchPack],
     );
     const filteredRuns = useMemo(
-        () =>
-            activePack === 'all' ? allRuns : allRuns.filter((run) => matchPack(run.pack_id)),
+        () => (activePack === 'all' ? allRuns : allRuns.filter((run) => matchPack(run.pack_id))),
         [allRuns, activePack, matchPack],
     );
 
@@ -254,6 +240,9 @@ function WorkspaceProvider({ children }) {
             view,
             setView,
             selectedWorkItem,
+            issueTarget,
+            issueLoading,
+            issueError,
             setSelectedWorkItem,
             issueDetail: issueLoader.value,
             setIssueDetail: issueLoader.setValue,
@@ -269,8 +258,11 @@ function WorkspaceProvider({ children }) {
             expanded,
             setExpanded,
             focusRun,
+            setFocusRun,
             creating,
             setCreating,
+            checkpointDrafts,
+            setCheckpointDrafts,
             busy,
             setBusy,
             toast,
@@ -282,7 +274,7 @@ function WorkspaceProvider({ children }) {
             say,
             act,
             openRun,
-            toggleRun,
+            loadRun: runCache.load,
             reloadRun,
             loadPatch,
             reloadPatch,
@@ -305,6 +297,9 @@ function WorkspaceProvider({ children }) {
             narrow,
             view,
             selectedWorkItem,
+            issueTarget,
+            issueLoading,
+            issueError,
             issueLoader.value,
             issueLoader.setValue,
             selectedTask,
@@ -317,6 +312,7 @@ function WorkspaceProvider({ children }) {
             expanded,
             focusRun,
             creating,
+            checkpointDrafts,
             busy,
             toast,
             failures,
@@ -326,7 +322,7 @@ function WorkspaceProvider({ children }) {
             say,
             act,
             openRun,
-            toggleRun,
+            runCache.load,
             reloadRun,
             loadPatch,
             reloadPatch,

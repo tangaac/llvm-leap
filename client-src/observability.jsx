@@ -84,9 +84,7 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
                         )}
                         <PrimButton
                             disabled={busy != null}
-                            onClick={() =>
-                                setSteeringId(steeringId === node.id ? null : node.id)
-                            }
+                            onClick={() => setSteeringId(steeringId === node.id ? null : node.id)}
                         >
                             {bi('注入引导', 'Steer')}
                         </PrimButton>
@@ -169,7 +167,7 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
 }
 
 function Observability() {
-    const { eventRows, auditRows, cc, subagents, act, busy, narrow } = useWorkspace();
+    const { eventRows, auditRows, cc, subagents, act, busy } = useWorkspace();
     const { bi, t } = useLanguage();
     const { api } = useHost();
     const [steeringId, setSteeringId] = useState(null);
@@ -180,182 +178,178 @@ function Observability() {
     const subagentSessions = subagents?.sessions ?? [];
     const stuckAlerts = subagents?.alerts ?? [];
     const budgetSnapshots = subagents?.budgets ?? [];
-    const explainers = [
-        [
-            bi('Subagents · 父子会话树', 'Subagents · Session hierarchy'),
-            bi(
-                '按 Run → Task → Attempt → Parent/Child 追踪子代理，支持暂停、恢复与运行中引导。',
-                'Tracks Run → Task → Attempt → Parent/Child subagents with pause, resume, and mid-run steering.',
-            ),
-        ],
-        [bi('Domain Events · 状态事实', 'Domain events · State facts'), t('eventsExplain')],
-        [bi('Audit & Outbox · 责任与投递', 'Audit & Outbox · Governance'), t('outboxExplain')],
+    const [section, setSection] = useState('outbox');
+    const sections = [
+        ['outbox', bi('投递队列', 'Delivery queue')],
+        ['events', bi('事件', 'Events')],
+        ['audit', bi('审计', 'Audit')],
+        ['subagents', bi('子代理', 'Subagents')],
+        ['worktrees', bi('工作区', 'Workspaces')],
     ];
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
-                    gap: 16,
-                }}
-            >
-                {explainers.map(([heading, desc]) => (
-                    <div key={heading}>
-                        <div style={{ ...TYPO.label, color: T.fg3 }}>{heading}</div>
-                        <div style={{ ...TYPO.meta, color: T.fg2, marginTop: 4 }}>{desc}</div>
-                    </div>
+        <div className="laep-sheet">
+            <div className="laep-segments" role="group" aria-label={bi('记录类型', 'Record type')}>
+                {sections.map(([id, label]) => (
+                    <button
+                        type="button"
+                        key={id}
+                        aria-pressed={section === id}
+                        onClick={() => setSection(id)}
+                    >
+                        {label}
+                    </button>
                 ))}
             </div>
-
-            <Section
-                title={bi('Subagent 父子会话树与运行控制', 'Subagent Session Tree & Mid-Run Controls')}
-                count={subagentSessions.length}
-            >
-                {subagentTrees.length ? (
-                    subagentTrees.map((root) => (
-                        <SubagentNode
-                            key={root.id}
-                            node={root}
-                            steeringId={steeringId}
-                            setSteeringId={setSteeringId}
-                            steerText={steerText}
-                            setSteerText={setSteerText}
-                        />
-                    ))
-                ) : (
-                    <EmptyState>
-                        {bi(
-                            '当前没有活跃或历史 Subagent 会话树。启动支持并行子代理的工作流（如 repo.issue-fix）后将在此呈现。',
-                            'No active or recorded Subagent session trees. Run a workflow with subagent delegation (such as repo.issue-fix) to inspect hierarchy and steering.',
-                        )}
-                    </EmptyState>
-                )}
-                {(stuckAlerts.length > 0 || budgetSnapshots.length > 0) && (
-                    <div
-                        style={{
-                            marginTop: 10,
-                            paddingTop: 8,
-                            borderTop: `1px solid ${T.hairline}`,
-                            display: 'flex',
-                            gap: 12,
-                            flexWrap: 'wrap',
-                            fontSize: FS.hint,
-                            color: T.fg2,
-                        }}
-                    >
-                        {stuckAlerts.length > 0 && (
-                            <span style={{ color: T.warn }}>
-                                {bi(
-                                    `StuckDetector 告警：${stuckAlerts.length} 条`,
-                                    `StuckDetector alerts: ${stuckAlerts.length}`,
-                                )}
-                            </span>
-                        )}
-                        {budgetSnapshots.length > 0 && (
-                            <span>
-                                {bi(
-                                    `BudgetGuard 监控作用域：${budgetSnapshots.length} 个`,
-                                    `BudgetGuard active scopes: ${budgetSnapshots.length}`,
-                                )}
-                            </span>
-                        )}
-                    </div>
-                )}
-            </Section>
-
-            <Section title={bi('领域事件', 'Domain Events')} count={eventRows.length}>
-                <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
-                    {t('logsExplain') +
-                        bi(
-                            ' 本页面不是进程 stdout/stderr 日志；进程级日志仍由 DSH/Node 宿主采集。',
-                            ' This is not process stdout/stderr; host-level logs remain in DSH/Node runtime logging.',
-                        )}
-                </div>
-                <Timeline
-                    events={eventRows}
-                    empty={bi('暂无领域事件。', 'No domain events yet.')}
-                />
-            </Section>
-
-            <Section title={bi('审计日志', 'Audit Log')} count={auditRows.length}>
-                <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
-                    {t('auditExplain')}
-                </div>
-                {auditRows.length ? (
-                    auditRows.map((entry) => <AuditRow key={entry.id} entry={entry} />)
-                ) : (
-                    <EmptyState>{bi('暂无审计记录。', 'No audit records yet.')}</EmptyState>
-                )}
-            </Section>
-
-            <Section
-                title={bi('发件箱', 'Outbox')}
-                count={outboxRows.length}
-                extra={
-                    <PrimButton
-                        variant="text"
-                        busy={busy === 'outbox:drain'}
-                        disabled={busy != null}
-                        onClick={() =>
-                            act('outbox:drain', () => api('outbox/drain', { body: { limit: 100 } }))
-                        }
-                    >
-                        {bi('立即处理事件队列', 'Process event queue now')}
-                    </PrimButton>
-                }
-            >
-                <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 8 }}>
-                    {bi(
-                        `待处理：${cc?.counts?.pending_outbox ?? 0} · Outbox 使用持久化状态、租约和指数退避；仅处理已注册的内部事件类型。`,
-                        `Pending: ${cc?.counts?.pending_outbox ?? 0} · Outbox uses persistent state, leases and exponential backoff; only registered internal event types are processed.`,
+            {section === 'subagents' && (
+                <Section
+                    title={bi(
+                        'Subagent 父子会话树与运行控制',
+                        'Subagent Session Tree & Mid-Run Controls',
                     )}
-                </div>
-                {outboxRows.length ? (
-                    outboxRows.map((x) => (
+                    count={subagentSessions.length}
+                >
+                    {subagentTrees.length ? (
+                        subagentTrees.map((root) => (
+                            <SubagentNode
+                                key={root.id}
+                                node={root}
+                                steeringId={steeringId}
+                                setSteeringId={setSteeringId}
+                                steerText={steerText}
+                                setSteerText={setSteerText}
+                            />
+                        ))
+                    ) : (
+                        <EmptyState>
+                            {bi('暂无子代理会话。', 'No subagent sessions recorded.')}
+                        </EmptyState>
+                    )}
+                    {(stuckAlerts.length > 0 || budgetSnapshots.length > 0) && (
                         <div
-                            key={x.id}
                             style={{
+                                marginTop: 10,
+                                paddingTop: 8,
                                 borderTop: `1px solid ${T.hairline}`,
-                                padding: PAD.rowSub,
                                 display: 'flex',
-                                gap: 8,
-                                alignItems: 'center',
+                                gap: 12,
                                 flexWrap: 'wrap',
+                                fontSize: FS.hint,
+                                color: T.fg2,
                             }}
                         >
-                            <b style={{ ...TYPO.meta, fontWeight: 600 }}>{x.kind}</b>
-                            <Pill s={x.status} />
-                            <span
-                                style={{
-                                    ...TYPO.meta,
-                                    color: T.fg3,
-                                    overflowWrap: 'anywhere',
-                                }}
-                            >
-                                {x.last_error ?? x.id}
-                            </span>
-                            <span style={{ flex: 1 }} />
-                            {x.status === 'dead' && (
-                                <PrimButton
-                                    onClick={() =>
-                                        act('outbox:retry:' + x.id, () =>
-                                            api(`outbox/${x.id}/retry`, { body: {} }),
-                                        )
-                                    }
-                                >
-                                    {t('retry')}
-                                </PrimButton>
+                            {stuckAlerts.length > 0 && (
+                                <span style={{ color: T.warn }}>
+                                    {bi(
+                                        `StuckDetector 告警：${stuckAlerts.length} 条`,
+                                        `StuckDetector alerts: ${stuckAlerts.length}`,
+                                    )}
+                                </span>
+                            )}
+                            {budgetSnapshots.length > 0 && (
+                                <span>
+                                    {bi(
+                                        `BudgetGuard 监控作用域：${budgetSnapshots.length} 个`,
+                                        `BudgetGuard active scopes: ${budgetSnapshots.length}`,
+                                    )}
+                                </span>
                             )}
                         </div>
-                    ))
-                ) : (
-                    <EmptyState>{bi('Outbox 队列为空。', 'Outbox queue is empty.')}</EmptyState>
-                )}
-            </Section>
-
-            <WorktreeAudit />
+                    )}
+                </Section>
+            )}
+            {section === 'events' && (
+                <Section title={bi('领域事件', 'Domain Events')} count={eventRows.length}>
+                    <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
+                        {t('logsExplain')}
+                    </div>
+                    <Timeline
+                        events={eventRows}
+                        empty={bi('暂无领域事件。', 'No domain events yet.')}
+                    />
+                </Section>
+            )}
+            {section === 'audit' && (
+                <Section title={bi('审计日志', 'Audit Log')} count={auditRows.length}>
+                    <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
+                        {t('auditExplain')}
+                    </div>
+                    {auditRows.length ? (
+                        auditRows.map((entry) => <AuditRow key={entry.id} entry={entry} />)
+                    ) : (
+                        <EmptyState>{bi('暂无审计记录。', 'No audit records yet.')}</EmptyState>
+                    )}
+                </Section>
+            )}
+            {section === 'outbox' && (
+                <Section
+                    title={bi('发件箱', 'Outbox')}
+                    count={outboxRows.length}
+                    extra={
+                        <PrimButton
+                            variant="text"
+                            busy={busy === 'outbox:drain'}
+                            disabled={busy != null}
+                            onClick={() =>
+                                act('outbox:drain', () =>
+                                    api('outbox/drain', { body: { limit: 100 } }),
+                                )
+                            }
+                        >
+                            {bi('立即处理事件队列', 'Process event queue now')}
+                        </PrimButton>
+                    }
+                >
+                    <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 8 }}>
+                        {bi(
+                            `待处理 ${cc?.counts?.pending_outbox ?? 0} 条`,
+                            `${cc?.counts?.pending_outbox ?? 0} pending`,
+                        )}
+                    </div>
+                    {outboxRows.length ? (
+                        outboxRows.map((x) => (
+                            <div
+                                key={x.id}
+                                style={{
+                                    borderTop: `1px solid ${T.hairline}`,
+                                    padding: PAD.rowSub,
+                                    display: 'flex',
+                                    gap: 8,
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                }}
+                            >
+                                <b style={{ ...TYPO.meta, fontWeight: 600 }}>{x.kind}</b>
+                                <Pill s={x.status} />
+                                <span
+                                    style={{
+                                        ...TYPO.meta,
+                                        color: T.fg3,
+                                        overflowWrap: 'anywhere',
+                                    }}
+                                >
+                                    {x.last_error ?? x.id}
+                                </span>
+                                <span style={{ flex: 1 }} />
+                                {x.status === 'dead' && (
+                                    <PrimButton
+                                        onClick={() =>
+                                            act('outbox:retry:' + x.id, () =>
+                                                api(`outbox/${x.id}/retry`, { body: {} }),
+                                            )
+                                        }
+                                    >
+                                        {t('retry')}
+                                    </PrimButton>
+                                )}
+                            </div>
+                        ))
+                    ) : (
+                        <EmptyState>{bi('Outbox 队列为空。', 'Outbox queue is empty.')}</EmptyState>
+                    )}
+                </Section>
+            )}
+            {section === 'worktrees' && <WorktreeAudit />}
         </div>
     );
 }
