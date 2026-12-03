@@ -221,9 +221,7 @@ function IssueChangesTab({ w, patches, selectedPatch, checkpoint, gate, onSelect
                 <PatchCard
                     key={selectedPatch.id}
                     patch={selectedPatch}
-                    workspacePath={w.workspace_path}
                     selected
-                    inlineReview
                     checkpointActions={
                         checkpoint ? (
                             <div className="laep-run-next" data-status="waiting_human">
@@ -481,7 +479,7 @@ function IssueDetail() {
         );
 
     const refreshIssue = async () => {
-        const detail = await api(`work-items/${w.id}`);
+        const detail = await api(`work-items/${encodeURIComponent(w.id)}?view=summary`);
         setIssueDetail((current) => (current?.id === detail.id ? detail : current));
         return detail;
     };

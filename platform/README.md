@@ -121,14 +121,21 @@ delivery intent is reconciled by the Outbox. A script without a replay guarantee
 stops with an unknown outcome if execution may already have started. Inspect its
 effects before dispatching again.
 
-For unattended DSH execution, create a DSH schedule task whose prompt calls
-`laep_dispatch_automation` once. Either let it run on a recurring schedule or set
+For unattended DSH execution, give the DSH schedule task the
+[Automation worker prompt](prompts/automation-worker.md). It calls
+`laep_dispatch_automation` once and summarizes the recorded outcome. Either let it
+run on a recurring schedule or set
 `LAEP_AUTOMATION_DSH_TASK_ID` to that task's ID so the plugin requests it when
 Agent or workflow work is queued. The DSH tool can also be invoked directly.
 The standalone console can queue these actions. Run in DSH mode to execute them.
 To switch modes using the same data, stop the standalone server and use the same
 `LAEP_HOME` for DSH. Each worker invocation advances one workflow
 step and puts the action back in the queue until it finishes or awaits a human decision.
+
+Each claimed workflow step saves a Markdown handoff for that attempt. Expand
+**Handoff document** in the run to see the previous result, inputs, current
+PatchSet and gates, and acceptance criteria. **Task evidence** shows the handoff
+for each attempt. See [stage reports and handoff examples](REPORTS.md).
 
 | Method | Route | Behavior |
 |---|---|---|
@@ -246,3 +253,5 @@ item. The DSH panel shows findings beside the selected commit's diff and keeps
 the decision controls in the patch section. Session traces open in a drawer.
 The standalone console preserves older run and patch links and opens them in
 the shared work item view.
+
+See [Automation reports and GitLab message examples](REPORTS.md).

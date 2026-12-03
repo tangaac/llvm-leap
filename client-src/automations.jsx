@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { EmptyState, Evidence, Pill, PrimButton, Section } from './components.jsx';
+import { EmptyState, Evidence, PagedRows, Pill, PrimButton, Section } from './components.jsx';
 import { useHost } from './host.jsx';
 import { useLanguage } from './language.jsx';
+import { MarkdownReport, StageReport } from './stage-report.jsx';
 import { useWorkspace } from './workspace-state.js';
 
 export function Automations() {
@@ -13,6 +14,7 @@ export function Automations() {
     const [workItemIds, setWorkItemIds] = useState({});
     const rows = data.automations ?? [];
     const runs = data.automationRuns ?? [];
+    const names = new Map(rows.map((row) => [row.id, row.name]));
     function edit(row) {
         setEditing(row?.id ?? 'new');
         setDraft(
@@ -151,11 +153,11 @@ export function Automations() {
             )}
             <Section title={bi('执行记录', 'Run history')} count={runs.length}>
                 {runs.length ? (
-                    runs.map((run) => (
+                    <PagedRows rows={runs}>{(run) => (
                         <article key={run.id} className="border-t border-line py-3">
                             <div className="flex items-center gap-2 flex-wrap">
                                 <b>
-                                    {rows.find((row) => row.id === run.automation_id)?.name ??
+                                    {names.get(run.automation_id) ??
                                         run.automation_id}
                                 </b>
                                 <Pill
@@ -198,11 +200,21 @@ export function Automations() {
                                 )}
                             </div>
                             {run.error && <p role="alert">{run.error}</p>}
+                            {run.result?.step && <p><strong>{run.result.step}</strong></p>}
+                            {run.result?.summary && !run.result.report && <p>{run.result.summary}</p>}
+                            {run.result?.next_step && (
+                                <p>{bi('下一步', 'Next step')} · {run.result.next_step}</p>
+                            )}
+                            <StageReport report={run.result?.report} />
+                            <MarkdownReport
+                                title={bi('交接文档', 'Handoff document')}
+                                body={run.result?.handoff_markdown}
+                            />
                             {run.result && (
                                 <Evidence label={bi('结果', 'Result')} value={run.result} />
                             )}
                         </article>
-                    ))
+                    )}</PagedRows>
                 ) : (
                     <EmptyState>{bi('暂无运行。', 'No runs yet.')}</EmptyState>
                 )}

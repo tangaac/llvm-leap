@@ -151,8 +151,11 @@ export class WorkflowRunner {
             }
 
             const artifacts = task.artifacts ?? {};
-            if (profile?.inputs.some((key) => !artifacts[key]))
-                return waiting('缺少当前工作流步骤所需的已验证输入。');
+            const missing = (profile?.inputs ?? []).filter((key) => artifacts[key] == null);
+            if (missing.length) {
+                const labels = { implementation_plan: '实施计划', patchset: '补丁快照', verification: '通过的验证证据' };
+                return waiting(`缺少${missing.map((key) => labels[key] ?? key).join('、')}。请在工单运行中检查前序步骤和本次交接文档。`);
+            }
             const { artifacts: _handoff, ...claimedTask } = task;
             let output = await this.harness.runTask({
                 role: task.owner_role,
@@ -231,6 +234,8 @@ export class WorkflowRunner {
                         reviewer_id: task.owner_role,
                         status: blocking ? 'changes_requested' : 'accepted',
                         summary: output.summary ?? '',
+                        review_scope: output.review_scope,
+                        coverage_gaps: output.coverage_gaps,
                         findings,
                     },
                 };

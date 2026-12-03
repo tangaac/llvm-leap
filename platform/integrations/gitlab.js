@@ -177,7 +177,31 @@ export async function findOpenMergeRequestByBranch(store, branch) {
         state: 'opened', per_page: '20' });
     const mrs = await request(store, 'GET', `/merge_requests?${params}`);
     const mr = (mrs ?? [])[0];
-    return mr ? { iid: mr.iid, url: mr.web_url, branch } : null;
+    return mr ? { iid: mr.iid, url: mr.web_url, branch, head_commit_sha: mr.sha ?? mr.diff_refs?.head_sha ?? null } : null;
+}
+
+// A separate outbox operation lets the review be retried without recreating the MR.
+export async function publishMergeRequestReview(store, { mr_iid, patchset_id, head_commit_sha, body }) {
+    if (!Number.isSafeInteger(mr_iid) || mr_iid < 1 ||
+        !/^patch_[a-f0-9]+$/.test(patchset_id) ||
+        !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head_commit_sha))
+        throw new Error('Invalid GitLab review destination');
+    const endpoint = `/merge_requests/${mr_iid}`;
+    const marker = `<!-- laep-review:${patchset_id} -->`;
+    for (let page = 1; page <= 20; page++) {
+        const notes = await request(store, 'GET', `${endpoint}/notes?per_page=100&sort=desc&order_by=created_at&page=${page}`);
+        if (!Array.isArray(notes)) throw new Error('GitLab returned an invalid MR notes list');
+        const existing = notes.find((note) => note.body?.startsWith(marker + '\n'));
+        if (existing) return { note_id: existing.id, reused: true };
+        if (notes.length < 100) break;
+        if (page === 20) throw new Error('Cannot deduplicate the review against the complete MR notes list');
+    }
+    const mr = await request(store, 'GET', endpoint);
+    const head = mr.sha ?? mr.diff_refs?.head_sha;
+    if (!head) throw new Error('GitLab has not reported the MR head commit');
+    if (head !== head_commit_sha) return { skipped: 'head_changed' };
+    const note = await request(store, 'POST', `${endpoint}/notes`, { body: marker + '\n' + body });
+    return { note_id: note.id, reused: false };
 }
 
 // 投递基线防呆（2026-12-02 实机演练发现）：PatchSet 的 base 若不是目标分支的

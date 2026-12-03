@@ -3,6 +3,7 @@ import { T, STATUS_META } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { Pill, Evidence, PrimButton, UsageMeter, TagChip } from './components.jsx';
 import { attemptUsage, formatElapsed } from './format.js';
+import { MarkdownReport } from './stage-report.jsx';
 
 // 统一 DAG 拓扑分层与正交路径计算（带环检测），供 TaskGraph 和 WorkflowGraph 共用。
 function layoutDag(nodes, { nodeWidth, nodeHeight, columnGap, rowGap, inset, hopOver = false }) {
@@ -134,6 +135,10 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
             <div className="mt-[7px]">
                 <UsageMeter usage={usage} />
             </div>
+            <MarkdownReport
+                title={bi('本次尝试的交接文档', 'Handoff for this attempt')}
+                body={attempt.input_summary?.handoff_markdown}
+            />
             <Evidence label={bi('输入摘要', 'Input summary')} value={attempt.input_summary} />
             <Evidence label={bi('执行结论', 'Outcome')} value={attempt.output ?? attempt.error} />
             {(attempt.error || attempt.output?.summary) && (

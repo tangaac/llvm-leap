@@ -19,11 +19,11 @@ import { DeliverySessionDrawer, Sessions } from './sessions.jsx';
 import {
     OperationsNav,
     WorkspaceNav,
+    WorkspaceRail,
     WorkspaceSections,
     useWorkspaceNavigation,
 } from './navigation.jsx';
 import { HostProvider } from './host.jsx';
-import { DiffViewerProvider } from './diff-viewer.jsx';
 import { TailwindStyles } from './tailwind-styles.jsx';
 
 const VIEWS = {
@@ -40,15 +40,13 @@ const VIEWS = {
     sessions: Sessions,
 };
 
-export function App({ ctx }) {
+export function App() {
     return (
-        <HostProvider ctx={ctx}>
+        <HostProvider>
             <LanguageProvider>
-                <DiffViewerProvider>
-                    <WorkspaceProvider>
-                        <WorkspaceShell />
-                    </WorkspaceProvider>
-                </DiffViewerProvider>
+                <WorkspaceProvider>
+                    <WorkspaceShell />
+                </WorkspaceProvider>
             </LanguageProvider>
         </HostProvider>
     );
@@ -177,74 +175,77 @@ function WorkspaceShell() {
                     </PrimButton>
                 </div>
             </header>
-            <main ref={main} className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]">
-                <div className="w-full max-w-[1380px] mx-auto pt-5 pb-14 px-[var(--wb-space)]">
-                    <WorkspaceSections />
-                    {(!isIssue || !issueDetail) && (
-                        <div className="flex items-center gap-3 flex-wrap mb-[18px]">
-                            <h1 className="text-[clamp(20px,2.5vw,26px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]">{isIssue ? t('detail') : name(current)}</h1>
-                            <div className="flex items-center gap-2 ms-auto">
-                                {view === 'dash' && health && (
-                                    <span
-                                        title={t('apiLiveness')}
-                                        className={
-                                            health.ok
-                                                ? 'inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-paper border border-line text-muted'
-                                                : 'inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-err-soft border border-[color-mix(in_srgb,var(--wb-error)_30%,transparent)] text-err'
-                                        }
-                                    >
-                                        <i
-                                            aria-hidden="true"
-                                            className={`block w-1.5 h-1.5 rounded-full ${health.ok ? 'bg-ok' : 'bg-err'}`}
-                                        />
-                                        {health.ok
-                                            ? bi('API 已连接', 'API connected')
-                                            : bi('API 暂不可用', 'API unavailable')}
-                                    </span>
-                                )}
-                                {packs.length > 1 &&
-                                    (group.id === 'issues' || view === 'workflows') && (
-                                        <select
-                                            className="laep-select"
-                                            aria-label={bi('按领域筛选', 'Filter by domain')}
-                                            value={activePack}
-                                            onChange={(event) => setActivePack(event.target.value)}
+            <div className="laep-workspace-layout">
+                <WorkspaceRail />
+                <main ref={main} className="laep-workspace-main">
+                    <div className="laep-page-frame">
+                        <WorkspaceSections />
+                        {(!isIssue || !issueDetail) && (
+                            <div className="laep-page-heading">
+                                <h1 className="text-[clamp(22px,2.8vw,32px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]">{isIssue ? t('detail') : name(view)}</h1>
+                                <div className="flex items-center gap-2 ms-auto">
+                                    {view === 'dash' && health && (
+                                        <span
+                                            title={t('apiLiveness')}
+                                            className={
+                                                health.ok
+                                                    ? 'inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-paper border border-line text-muted'
+                                                    : 'inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-err-soft border border-[color-mix(in_srgb,var(--wb-error)_30%,transparent)] text-err'
+                                            }
                                         >
-                                            <option value="all">
-                                                {bi('全部领域', 'All domains')}
-                                            </option>
-                                            {packs.map((pack) => (
-                                                <option key={pack.id} value={pack.id}>
-                                                    {pack.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            <i
+                                                aria-hidden="true"
+                                                className={`block w-1.5 h-1.5 rounded-full ${health.ok ? 'bg-ok' : 'bg-err'}`}
+                                            />
+                                            {health.ok
+                                                ? bi('API 已连接', 'API connected')
+                                                : bi('API 暂不可用', 'API unavailable')}
+                                        </span>
                                     )}
+                                    {packs.length > 1 &&
+                                        (group.id === 'issues' || view === 'workflows') && (
+                                            <select
+                                                className="laep-select"
+                                                aria-label={bi('按领域筛选', 'Filter by domain')}
+                                                value={activePack}
+                                                onChange={(event) => setActivePack(event.target.value)}
+                                            >
+                                                <option value="all">
+                                                    {bi('全部领域', 'All domains')}
+                                                </option>
+                                                {packs.map((pack) => (
+                                                    <option key={pack.id} value={pack.id}>
+                                                        {pack.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        )}
+                                </div>
                             </div>
+                        )}
+                        {failures.length > 0 && (
+                            <details className="border-l-[3px] border-err rounded-r-[8px] px-3.5 py-2.5 mb-4 bg-err-soft [overflow-wrap:anywhere]">
+                                <summary className="text-err cursor-pointer font-semibold">
+                                    {bi('部分数据加载失败', 'Some data could not be loaded')}
+                                </summary>
+                                <ul>
+                                    {failures.map((failure) => (
+                                        <li key={failure}>{failure}</li>
+                                    ))}
+                                </ul>
+                                <PrimButton onClick={() => refresh()}>
+                                    {bi('重新加载', 'Reload data')}
+                                </PrimButton>
+                            </details>
+                        )}
+                        {current === 'operations' && <OperationsNav />}
+                        <div hidden={isIssue}>
+                            {loading ? <Skeleton rows={5} height={18} /> : Screen && <Screen key={view} />}
                         </div>
-                    )}
-                    {failures.length > 0 && (
-                        <details className="border-l-[3px] border-err rounded-r-[8px] px-3.5 py-2.5 mb-4 bg-err-soft [overflow-wrap:anywhere]">
-                            <summary className="text-err cursor-pointer font-semibold">
-                                {bi('部分数据加载失败', 'Some data could not be loaded')}
-                            </summary>
-                            <ul>
-                                {failures.map((failure) => (
-                                    <li key={failure}>{failure}</li>
-                                ))}
-                            </ul>
-                            <PrimButton onClick={() => refresh()}>
-                                {bi('重新加载', 'Reload data')}
-                            </PrimButton>
-                        </details>
-                    )}
-                    {current === 'operations' && <OperationsNav />}
-                    <div hidden={isIssue}>
-                        {loading ? <Skeleton rows={5} height={18} /> : Screen && <Screen key={view} />}
+                        {isIssue && <IssueDetail key={selectedWorkItem} />}
                     </div>
-                    {isIssue && <IssueDetail key={selectedWorkItem} />}
-                </div>
-            </main>
+                </main>
+            </div>
             <div role="status" aria-live="polite" className={toast ? 'laep-toast' : undefined} hidden={!toast}>
                 {toast || ''}
             </div>

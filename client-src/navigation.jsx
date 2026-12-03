@@ -63,13 +63,27 @@ function WorkspaceNav() {
     );
 }
 
+function WorkspaceRail() {
+    const { view } = useWorkspace();
+    const { navigate, name } = useWorkspaceNavigation();
+    const { bi } = useLanguage();
+    return <nav className="laep-workspace-rail" aria-label={bi('工作台导航', 'Workspace navigation')}>
+        {GROUPS.map(({ id, label, views }) => <section key={id} aria-label={bi(...label)}>
+            {views.length > 1 && <h2>{bi(...label)}</h2>}
+            {views.flatMap((id) => id === 'operations' ? OPERATIONS : [id]).map((id) =>
+                <button key={id} type="button" aria-current={view === id ? 'page' : undefined}
+                    onClick={() => navigate(id)}>{name(id)}</button>)}
+        </section>)}
+    </nav>;
+}
+
 function WorkspaceSections() {
     const { current, group, navigate, name } = useWorkspaceNavigation();
     const { bi } = useLanguage();
     if (group.views.length < 2) return null;
     return (
         <nav
-            className="flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line"
+            className="laep-mobile-sections flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line"
             aria-label={bi(...group.label)}
         >
             {group.views.map((id) => (
@@ -92,7 +106,7 @@ function OperationsNav() {
     const { name } = useWorkspaceNavigation();
     return (
         <nav
-            className="inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full"
+            className="laep-mobile-operations inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full"
             aria-label={name('operations')}
         >
             {OPERATIONS.map((id) => (
@@ -110,4 +124,4 @@ function OperationsNav() {
     );
 }
 
-export { OperationsNav, WorkspaceNav, WorkspaceSections, useWorkspaceNavigation };
+export { OperationsNav, WorkspaceNav, WorkspaceRail, WorkspaceSections, useWorkspaceNavigation };

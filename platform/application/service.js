@@ -2,6 +2,7 @@ import { makeRun, makeTask, makePatchSet, assert, now, id } from '../domain/mode
 import { deriveRunStatus, assertTaskTransition } from '../domain/workflow.js';
 import { submitReview, createApproval, patchsetGate } from '../domain/review.js';
 import { emit, enqueue, audit } from './store.js';
+import { renderHandoffMarkdown, renderIndependentReview, renderMergeRequest, stageReport, taskHandoff } from '../domain/delivery-report.js';
 import { createWorkItemInState } from './work-items.js';
 import { automationLeaseIsLive, ownsAutomationTask } from '../domain/automation-lease.js';
 import { defaultPackRegistry } from '../packs/registry.js';
@@ -38,6 +39,51 @@ function runPatch(state, run) {
     if (run.patchset_id) return state.patchsets[run.patchset_id];
     const patches = Object.values(state.patchsets).filter((p) => p.run_id === run.id);
     return patches.length === 1 ? patches[0] : null;
+}
+
+function boundChecks(state, patch) {
+    return Object.values(state.quality_checks ?? {}).filter((check) =>
+        check.patchset_id === patch.id && check.patch_sha256 === patch.diff_sha256 &&
+        (check.head_commit_sha == null || check.head_commit_sha === patch.head_commit_sha));
+}
+
+function independentReview(state, patch) {
+    return Object.values(state.reviews).findLast((review) =>
+        review.patchset_id === patch.id && review.patch_sha256 === patch.diff_sha256 && review.kind === 'ai');
+}
+
+function patchReportContext(state, patch) {
+    const run = state.workflow_runs[patch.run_id];
+    return {
+        item: state.work_items[patch.work_item_id],
+        patch,
+        run,
+        review: independentReview(state, patch),
+        gate: patchsetGate(state, patch.id),
+        tasks: Object.values(state.tasks).filter((task) => run && task.run_id === run.id),
+        checks: boundChecks(state, patch),
+    };
+}
+
+function taskWithReport(state, task) {
+    const run = state.workflow_runs[task.run_id];
+    const patch = state.patchsets[task.patchset_id] ?? (run ? runPatch(state, run) : null);
+    const review = task.task_type === 'independent_review' && task.status === 'succeeded' && patch
+        ? (state.reviews[task.output?.review_id] ?? independentReview(state, patch))
+        : null;
+    const approval = task.task_type === 'human_checkpoint' && patch
+        ? Object.values(state.approvals).findLast((entry) =>
+            entry.subject_id === patch.id && entry.subject_version === patch.diff_sha256 && !entry.revoked_at)
+        : null;
+    const delivery = state.work_items[run?.work_item_id]?.delivery;
+    const report = stageReport(task, {
+        patch,
+        checks: patch ? boundChecks(state, patch).filter((check) => check.task_id === task.id) : [],
+        review,
+        approval,
+        delivery: delivery?.patchset_id === patch?.id ? delivery : null,
+    });
+    return report ? { ...task, report } : task;
 }
 
 function isReady(state, task) {
@@ -439,20 +485,6 @@ export class PlatformService {
             const dependencies = (task.depends_on ?? [])
                 .map((depId) => state.tasks[depId])
                 .filter(Boolean);
-            updateTask(state, run, task, 'running', {
-                lease_owner: owner,
-                attempt_count: task.attempt_count + 1,
-                input_summary: {
-                    acceptance_criteria: task.acceptance_criteria,
-                    artifacts: task.input_artifacts,
-                    dependencies: dependencies.map((dep) => ({
-                        id: dep.id,
-                        title: dep.title,
-                        status: dep.status,
-                    })),
-                    patchset_id: patch?.id ?? null,
-                },
-            });
             const profile = this.taskProfile(task, run);
             const artifacts = {};
             for (const key of profile?.inputs ?? []) {
@@ -477,6 +509,40 @@ export class PlatformService {
                         && verify?.status === 'succeeded' && check.task_id === verify.id);
                 }
             }
+            const workItem = state.work_items[run.work_item_id];
+            const delivery = patch && workItem.delivery?.patchset_id === patch.id ? workItem.delivery : null;
+            const trigger = state.automation_runs[run.automation_run_id]?.trigger
+                ?? (run.schedule_id ? 'schedule' : 'manual');
+            const handoff = taskHandoff({
+                task, run, workItem, patch,
+                artifacts: patch ? { ...artifacts, patchset: patch } : artifacts,
+                attempt: task.attempt_count + 1,
+                required: [...new Set([...(profile?.inputs ?? []), ...(task.requires_patch ? ['patchset'] : [])])],
+                dependencies: dependencies.map((entry) => taskWithReport(state, entry)),
+                successors: tasks.filter((entry) => entry.depends_on?.includes(task.id)),
+                gate: patch ? patchsetGate(state, patch.id) : null,
+                checks: patch ? boundChecks(state, patch).filter((check) =>
+                    check.head_commit_sha === patch.head_commit_sha) : [],
+                delivery,
+                trigger,
+            });
+            const handoffMarkdown = renderHandoffMarkdown(handoff);
+            task.input_handoff_markdown = handoffMarkdown;
+            updateTask(state, run, task, 'running', {
+                lease_owner: owner,
+                attempt_count: task.attempt_count + 1,
+                input_summary: {
+                    handoff_markdown: handoffMarkdown,
+                    acceptance_criteria: task.acceptance_criteria,
+                    artifacts: task.input_artifacts,
+                    dependencies: dependencies.map((dep) => ({
+                        id: dep.id,
+                        title: dep.title,
+                        status: dep.status,
+                    })),
+                    patchset_id: patch?.id ?? null,
+                },
+            });
             return { ...task, patchset: patch, artifacts, agent_profile: profile?.id ?? null };
         });
     }
@@ -588,6 +654,8 @@ export class PlatformService {
                 ? saveCheck(state, boundPatch.id, check, task, gov.default_check_type ?? 'verification')
                 : null;
             const submittedReview = review ? saveReview(state, boundPatch.id, review) : null;
+            if (submittedReview && result.output)
+                result = { ...result, output: { ...result.output, review_id: submittedReview.id } };
             return {
                 ...updateTask(state, run, task, to, result),
                 patchset,
@@ -753,6 +821,12 @@ export class PlatformService {
     async commandCenter() {
         const s = this.store.read();
         const runs = Object.values(s.workflow_runs);
+        const awaitingCheckpoints = new Set();
+        for (const task of Object.values(s.tasks)) {
+            if (task.task_type !== 'human_checkpoint' || task.status !== 'waiting_human') continue;
+            const patchId = task.patchset_id ?? s.workflow_runs[task.run_id]?.patchset_id;
+            if (s.patchsets[patchId]?.run_id === task.run_id) awaitingCheckpoints.add(patchId);
+        }
         return {
             counts: {
                 work_items: Object.keys(s.work_items).length,
@@ -771,10 +845,7 @@ export class PlatformService {
                     ...p,
                     diff: undefined,
                     gate: patchsetGate(s, p.id),
-                    awaiting_checkpoint: Object.values(s.tasks).some((task) =>
-                        task.run_id === p.run_id && task.task_type === 'human_checkpoint' &&
-                        task.status === 'waiting_human' &&
-                        (task.patchset_id ?? s.workflow_runs[task.run_id]?.patchset_id) === p.id),
+                    awaiting_checkpoint: awaitingCheckpoints.has(p.id),
                 })),
             work_items: Object.values(s.work_items)
                 .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
@@ -871,7 +942,7 @@ export class PlatformService {
         });
     }
 
-    async getWorkItem(id) {
+    async getWorkItem(id, { includeDiff = true } = {}) {
         const s = this.store.read(),
             w = s.work_items[id];
         assert(w, 'work item not found', 'NOT_FOUND');
@@ -903,12 +974,13 @@ export class PlatformService {
             )
             .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
         const history = taskAttempts(events);
-        const taskRows = tasks.map((task) => ({ ...task, attempts: history.get(task.id) ?? [] }));
+        const taskRows = tasks.map((task) => ({ ...taskWithReport(s, task), attempts: history.get(task.id) ?? [] }));
+        const tasksByRun = Map.groupBy(taskRows, (task) => task.run_id);
         return {
             ...w,
-            runs: runs.map((r) => ({ ...r, tasks: taskRows.filter((t) => t.run_id === r.id) })),
+            runs: runs.map((r) => ({ ...r, tasks: tasksByRun.get(r.id) ?? [] })),
             tasks: taskRows,
-            patchsets,
+            patchsets: includeDiff ? patchsets : patchsets.map(({ diff, ...patch }) => patch),
             sessions: sessionRows,
             events,
             audit,
@@ -928,7 +1000,7 @@ export class PlatformService {
             ...r,
             definition,
             tasks: tasks.map((t) => ({
-                ...t,
+                ...taskWithReport(s, t),
                 attempts: history.get(t.id) ?? [],
                 session: s.sessions?.[t.session_id] ?? null,
             })),
@@ -936,17 +1008,29 @@ export class PlatformService {
             events,
         };
     }
-    async patchsetDetail(id) {
+    async patchsetDiff(id) {
+        const patches = this.store.read().patchsets;
+        assert(Object.hasOwn(patches, id), 'patchset not found', 'NOT_FOUND');
+        return patches[id].diff;
+    }
+    async patchsetDetail(id, { includeDiff = true } = {}) {
         const s = this.store.read(),
             p = s.patchsets[id];
         assert(p, 'patchset not found', 'NOT_FOUND');
+        const report = patchReportContext(s, p);
+        const mr = s.outbox.find((event) => event.idempotency_key === `gitlab-mr:${p.id}`);
+        const note = s.outbox.find((event) => event.idempotency_key === `gitlab-review:${p.id}`);
         return {
             ...p,
+            diff: includeDiff ? p.diff : undefined,
+            merge_request_body: mr?.payload.body ?? (report.item ? renderMergeRequest(report) : null),
+            review_body: note?.payload.body ?? renderIndependentReview(report),
+            review_delivery: note ? { status: note.status, result: note.result ?? null } : null,
             reviews: Object.values(s.reviews).filter((r) => r.patchset_id === id),
             quality_checks: Object.values(s.quality_checks ?? {}).filter(
                 (c) => c.patchset_id === id,
             ),
-            gate: patchsetGate(s, id),
+            gate: report.gate,
             approvals: Object.values(s.approvals).filter((a) => a.subject_id === id),
         };
     }
@@ -1112,6 +1196,8 @@ export class PlatformService {
                 );
             const item = s.work_items[work_item_id ?? patch.work_item_id];
             assert(item, 'work item not found', 'NOT_FOUND');
+            assert(item.id === patch.work_item_id, 'Delivery work item does not own the PatchSet', 'CONFLICT');
+            const report = patchReportContext(s, patch);
             const event = enqueue(
                 s,
                 'gitlab.create_mr',
@@ -1124,7 +1210,8 @@ export class PlatformService {
                     base_commit_sha: patch.base_commit_sha ?? null,
                     head_commit_sha: patch.head_commit_sha ?? null,
                     title: title ?? item.title,
-                    body: body ?? '',
+                    body: body ?? renderMergeRequest(report),
+                    review_body: body == null ? renderIndependentReview(report) : null,
                 },
                 `gitlab-mr:${patchset_id}`,
             );
@@ -1153,6 +1240,14 @@ export class PlatformService {
             const payload = event.payload ?? {};
             const w = s.work_items[payload.work_item_id];
             if (!w) return { work_item: null };
+            if (payload.review_body && Number.isSafeInteger(mr?.iid) && mr.iid > 0) {
+                enqueue(s, 'gitlab.publish_review', payload.patchset_id, {
+                    patchset_id: payload.patchset_id,
+                    head_commit_sha: payload.head_commit_sha,
+                    mr_iid: mr.iid,
+                    body: payload.review_body,
+                }, `gitlab-review:${payload.patchset_id}`);
+            }
             if (w.delivery && w.delivery.event_id === event.id && w.delivery.mr_iid != null) {
                 w.delivery = { ...w.delivery, mr_url: mr?.url ?? w.delivery.mr_url };
                 return { work_item: w };

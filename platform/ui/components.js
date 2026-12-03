@@ -64,3 +64,19 @@ export function rawData(value, label) {
 export function duration(ms, t) {
     return ms == null ? t('uncollected') : ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
 }
+
+export function stageReportHtml(report, { lang, t }, { summary = true } = {}) {
+    if (!report) return '';
+    const heading = (value) => typeof value === 'string' ? value : value?.[lang] ?? value?.zh;
+    return `<details class="stage-report"><summary>${escapeHtml(t('stageReport'))}</summary>
+        ${summary && report.summary ? `<p>${escapeHtml(report.summary)}</p>` : ''}
+        ${report.sections.map((section) => `<section>
+            <h4>${escapeHtml(heading(section.title))}</h4><ul>
+            ${section.rows.map((row) => `<li>
+                ${row.heading ? `<strong>${escapeHtml(heading(row.heading))} · </strong>` : ''}
+                ${escapeHtml(row.value)}
+                ${row.details?.length ? `<ul>${row.details.map((detail) =>
+                    `<li><strong>${escapeHtml(heading(detail.title))} · </strong>${escapeHtml(detail.value)}</li>`).join('')}</ul>` : ''}
+            </li>`).join('')}</ul></section>`).join('')}
+    </details>`;
+}

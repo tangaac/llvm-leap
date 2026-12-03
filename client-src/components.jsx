@@ -428,17 +428,39 @@ function Skeleton({ rows = 3, height = 14, style }) {
 }
 
 function Evidence({ label, value, open }) {
+    const [expanded, setExpanded] = useState(false);
     return value == null ? null : (
-        <details open={open} className="min-w-0 mt-[7px]">
+        <details open={open} className="min-w-0 mt-[7px]"
+            onToggle={(event) => setExpanded(event.currentTarget.open)}>
             <summary className="cursor-pointer text-[12px] text-muted">{label}</summary>
-            <pre
+            {(open || expanded) && <pre
                 tabIndex={0}
                 className="font-mono text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[360px] overflow-auto mt-2 p-2.5 rounded-inner bg-inset text-muted"
             >
                 {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
-            </pre>
+            </pre>}
         </details>
     );
+}
+
+function PagedRows({ rows, children, size = 25 }) {
+    const { bi } = useLanguage();
+    const [page, setPage] = useState(0);
+    const lastPage = Math.max(0, Math.ceil(rows.length / size) - 1);
+    const current = Math.min(page, lastPage);
+    const start = current * size;
+    return <>
+        {rows.slice(start, start + size).map(children)}
+        {lastPage > 0 && <nav className="laep-pagination" aria-label={bi('列表分页', 'List pagination')}>
+            <PrimButton disabled={current === 0} onClick={() => setPage(current - 1)}>
+                {bi('上一页', 'Previous')}
+            </PrimButton>
+            <span aria-live="polite">{start + 1}–{Math.min(start + size, rows.length)} / {rows.length}</span>
+            <PrimButton disabled={current === lastPage} onClick={() => setPage(current + 1)}>
+                {bi('下一页', 'Next')}
+            </PrimButton>
+        </nav>}
+    </>;
 }
 
 function EmptyState({ children, action }) {
@@ -494,6 +516,7 @@ export {
     AuditRow,
     Evidence,
     EmptyState,
+    PagedRows,
     Field,
     Skeleton,
     WorkspacePath,

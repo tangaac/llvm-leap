@@ -39,6 +39,9 @@ import {
 import { laepPromptTemplate, dshExecutor } from './runtime/dsh-executor.js';
 import { getExecutionEvents, getSessionHierarchyTree } from './runtime/session-observability.js';
 
+const automationWorkerPrompt = () =>
+    readFileSync(new URL('./prompts/automation-worker.md', import.meta.url), 'utf8').trim();
+
 function pageSession(detail, url) {
     const query = new URL(url, 'http://dsh.internal').searchParams;
     const integer = (name, fallback, minimum, maximum) => {
@@ -57,6 +60,9 @@ function pageSession(detail, url) {
         timeline: timeline.slice(offset, offset + limit),
     };
 }
+
+const summaryRequest = (req) =>
+    new URL(req.url, 'http://dsh.internal').searchParams.get('view') === 'summary';
 
 function roles(packId = null) {
     const packs = getRuntime().registry.packs;
@@ -317,6 +323,8 @@ export async function laepDispatch(
             }
             if (p[0] === 'prompts' && p[1] === 'laep' && p.length === 2)
                 return send(200, laepPromptTemplate());
+            if (p[0] === 'prompts' && p[1] === 'automation-worker' && p.length === 2)
+                return send(200, { content: automationWorkerPrompt() });
             if (p[0] === 'prompts') {
                 const packId =
                     new URL(req.url, 'http://dsh.internal').searchParams.get('pack') ?? null;
@@ -324,7 +332,7 @@ export async function laepDispatch(
             }
             if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list());
             if (p[0] === 'work-items' && p.length === 2)
-                return send(200, await service.getWorkItem(p[1]));
+                return send(200, await service.getWorkItem(p[1], { includeDiff: !summaryRequest(req) }));
             // ADR-003 投递查询：Outbox 中 gitlab.create_mr 事件的投递视图。
             if (p[0] === 'deliveries' && p.length === 1) {
                 const q = new URL(req.url, 'http://dsh.internal').searchParams;
@@ -362,8 +370,19 @@ export async function laepDispatch(
                 if (!row) return send(404, { error: 'knowledge entry not found' });
                 return send(200, row);
             }
+            if (p[0] === 'patchsets' && p.length === 3 && p[2] === 'download') {
+                const diff = await service.patchsetDiff(p[1]);
+                const name = p[1].replace(/[^a-zA-Z0-9_-]/g, '_');
+                res.writeHead(200, {
+                    'Content-Type': 'application/octet-stream',
+                    'Content-Disposition': `attachment; filename="${name}.patch"`,
+                    'Cache-Control': 'private, no-store',
+                    'X-Content-Type-Options': 'nosniff',
+                });
+                return res.end(diff);
+            }
             if (p[0] === 'patchsets' && p.length === 2)
-                return send(200, await service.patchsetDetail(p[1]));
+                return send(200, await service.patchsetDetail(p[1], { includeDiff: !summaryRequest(req) }));
             if (p[0] === 'runs' && p.length === 1)
                 return send(
                     200,
@@ -736,10 +755,8 @@ export async function laepDispatch(
             }
             // Create a one-shot DSH Schedule Task (fresh session, delivered once by
             // DSH's own scheduler ~60s out). This is the supported unattended
-            // execution channel: the delivered session has a live parent agent, so
-            // its laep_run_next_scheduled_task calls spawn role agents normally —
-            // no synthetic exec needed. No immediate run() here: it would deliver
-            // twice (now + the scheduled occurrence).
+            // execution channel: the delivered session has a live parent agent
+            // for dispatch and role agents. The scheduler owns the single delivery.
             if (p[0] === 'dsh-tasks' && p.length === 1) {
                 if (!schedule?.create)
                     throw Object.assign(
@@ -747,7 +764,9 @@ export async function laepDispatch(
                         { code: 'UNAVAILABLE' },
                     );
                 const title = String(body.title ?? 'LAEP task').slice(0, 120);
-                const prompt = String(body.prompt ?? '').trim();
+                const prompt = body.preset === 'laep_automation_worker'
+                    ? automationWorkerPrompt()
+                    : String(body.prompt ?? '').trim();
                 if (!prompt)
                     throw Object.assign(new Error('prompt is required'), { code: 'INPUT_INVALID' });
                 const afterSeconds =

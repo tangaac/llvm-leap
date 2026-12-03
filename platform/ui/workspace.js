@@ -10,6 +10,7 @@ import {
     route,
     workItemLink,
     workItemRoute,
+    stageReportHtml,
 } from './components.js';
 import { readApi, sessionPath } from './api.js';
 
@@ -288,7 +289,7 @@ function patchRow(patch, { t }, title) {
       ${metadata(patch.branch || t('noBranch'), `${files.length} ${t('files')}`, `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}
       ${metadata(`#${patch.sequence}`, patch.head_commit_sha?.slice(0, 8), patch.gate?.blocking_findings ? `${t('blockingFindings')}: ${patch.gate.blocking_findings}` : null)}
     </div>
-    ${workItemLink(t('diff'), patch.work_item_id, 'patch', patch.id, 'patches')}
+    ${workItemLink(t('patches'), patch.work_item_id, 'patch', patch.id, 'patches')}
   </article>`;
 }
 
@@ -398,12 +399,21 @@ function attemptRows(task, { t, date }) {
       ${badge(attempt.status, t)} ${esc(duration(attempt.duration_ms, t))}
       ${attempt.retry_scheduled ? `<small>${esc(t('retryScheduled'))}</small>` : ''}</summary>
     ${metadata(date(attempt.started_at), attempt.finished_at && date(attempt.finished_at))}
+    ${attempt.input_summary?.handoff_markdown ? rawData(attempt.input_summary.handoff_markdown, t('handoffDocument')) : ''}
     ${attempt.input_summary ? rawData(attempt.input_summary, t('inputSummary')) : ''}
     ${attempt.output != null || attempt.error ? rawData(attempt.output ?? attempt.error, t('outcome')) : ''}
     ${attempt.session_id ? sessionButton(attempt.session_id, t('promptAndConversation')) : ''}
   </details>`,
         )
         .join('');
+}
+
+function detailPicker(label, entries, selected, hrefFor, labelFor) {
+    return `<label class="detail-picker"><span>${esc(label)}</span>
+        <select data-detail-route>${entries.map((entry) =>
+            `<option value="${esc(hrefFor(entry))}"${selected?.id === entry.id ? ' selected' : ''}>
+                 ${esc(labelFor(entry))}</option>`).join('')}</select>
+        </label>`;
 }
 
 function runSteps(run, locale) {
@@ -420,6 +430,8 @@ function runSteps(run, locale) {
         <summary><strong>${esc(task.title)}</strong> ${badge(task.status, t)}</summary>
         ${metadata(task.owner_role, task.task_type)}
         ${task.depends_on?.length ? metadata(`${t('depends')}: ${task.depends_on.map((id) => titles.get(id) ?? id).join(', ')}`) : ''}
+        ${stageReportHtml(task.report, locale)}
+        ${task.input_handoff_markdown ? rawData(task.input_handoff_markdown, t('handoffDocument')) : ''}
         ${attemptRows(task, locale) || (task.session_id ? sessionButton(task.session_id, t('promptAndConversation')) : `<p class="muted">${esc(t('noAttempts'))}</p>`)}
       </details>
     </li>`,
@@ -432,7 +444,7 @@ export async function issueDetail({ api, locale, parts, origin, runData, patchDa
     origin ||= 'issues';
     const { t, date, lang } = locale;
     const bi = (zh, en) => lang === 'zh' ? zh : en;
-    const item = await api('work-items/' + encodeURIComponent(parts[0]));
+    const item = await api('work-items/' + encodeURIComponent(parts[0]) + '?view=summary');
     const isMockItem = /^\[MOCK\]/i.test(item.title ?? '');
     const displayTitle = (item.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || item.title;
     const sessions = item.sessions ?? [];
@@ -456,16 +468,17 @@ export async function issueDetail({ api, locale, parts, origin, runData, patchDa
         const detail = run ? runData ?? await api('runs/' + encodeURIComponent(run.id)) : null;
         const relatedPatch = detail && (patches.find((entry) => entry.id === detail.patchset_id)
             ?? patches.find((entry) => entry.run_id === detail.id));
-        body = (runs.length > 1 ? panel(bi('选择运行', 'Select run'),
-            runs.map((entry) => workItemLink(`${entry.workflow_id} · ${date(entry.created_at)}`, item.id, 'runs', entry.id, origin)).join(' ')) : '') +
+        body = (runs.length > 1 ? detailPicker(bi('选择运行', 'Select run'), runs, run,
+            (entry) => workItemRoute(item.id, 'runs', entry.id, origin),
+            (entry) => `${entry.workflow_id} · ${date(entry.created_at)}`) : '') +
             (detail ? panel(t('flow'), runSteps(detail, locale), {
-                    action: relatedPatch ? workItemLink(t('diff'), item.id, 'patch', relatedPatch.id, origin) : '',
+                    action: relatedPatch ? workItemLink(t('patches'), item.id, 'patch', relatedPatch.id, origin) : '',
                 }) : empty(t('noRuns')));
     } else if (active === 'patch') {
-        const detail = patch ? patchData ?? await api('patchsets/' + encodeURIComponent(patch.id)) : null;
-        body = (patches.length > 1 ? panel(bi('补丁版本', 'Patch versions'),
-            patches.map((entry) => workItemLink(`#${entry.sequence} · ${entry.head_commit_sha?.slice(0, 8) ?? '—'}`,
-                item.id, 'patch', entry.id, origin)).join(' ')) : '') +
+        const detail = patch ? patchData ?? await api('patchsets/' + encodeURIComponent(patch.id) + '?view=summary') : null;
+        body = (patches.length > 1 ? detailPicker(bi('补丁版本', 'Patch version'), patches, patch,
+            (entry) => workItemRoute(item.id, 'patch', entry.id, origin),
+            (entry) => `#${entry.sequence} · ${entry.head_commit_sha?.slice(0, 8) ?? '—'}`) : '') +
             (detail ? renderWorkItemPatch(detail, locale, origin) : empty(t('noPatches')));
     } else if (active === 'history') {
         const audits = (item.audit ?? []).toReversed().map((entry) => `<article class="record">
@@ -485,7 +498,7 @@ export async function issueDetail({ api, locale, parts, origin, runData, patchDa
                 ${next?.error || next?.output?.summary ? `<p class="description-preview">${esc(next.error || next.output.summary)}</p>` : ''}
             </div>${badge(latest.status, t)}</div>
             <div class="back-row">${workItemLink(t('openRun'), item.id, 'runs', latest.id, origin)}
-            ${recentPatch ? workItemLink(t('diff'), item.id, 'patch', recentPatch.id, origin) : ''}</div>`
+            ${recentPatch ? workItemLink(t('patches'), item.id, 'patch', recentPatch.id, origin) : ''}</div>`
             : empty(t('noRuns')));
     }
 
@@ -532,29 +545,14 @@ export async function issueDetail({ api, locale, parts, origin, runData, patchDa
 }
 
 export async function patchDetail(context) {
-    const patch = await context.api('patchsets/' + encodeURIComponent(context.parts[0]));
+    const patch = await context.api('patchsets/' + encodeURIComponent(context.parts[0]) + '?view=summary');
     return issueDetail({ ...context, parts: [patch.work_item_id, 'patch', patch.id], patchData: patch });
 }
 
 function renderWorkItemPatch(patch, locale, origin) {
     const { t } = locale;
-    const files = [];
-    let file;
-    for (const line of String(patch.diff ?? '').split('\n')) {
-        const match = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-        if (match || !file) {
-            file = { name: match?.[2] ?? t('diffMetadata'), lines: [] };
-            files.push(file);
-        }
-        const tone = /^\+[^+]|^\+$/.test(line)
-            ? 'add'
-            : /^-[^-]|^-$/.test(line)
-              ? 'remove'
-              : line.startsWith('@@')
-                ? 'hunk'
-                : '';
-        file.lines.push(`<span class="${tone}">${esc(line || ' ')}</span>`);
-    }
+    const files = (patch.changed_files ?? []).map((entry) => typeof entry === 'string'
+        ? entry : entry.new_path ?? entry.path ?? entry.old_path).filter(Boolean);
     const reviews = patch.reviews ?? [];
     const checks = patch.quality_checks ?? [];
     const approvals = patch.approvals ?? [];
@@ -568,13 +566,30 @@ function renderWorkItemPatch(patch, locale, origin) {
     const checkRows = checks.map((check) => `<article class="evidence-record"><header><strong>${esc(check.check_type ?? t('qualityCheck'))}</strong>${badge(check.status, t)}</header>${check.summary ? `<p>${esc(check.summary)}</p>` : ''}${metadata(check.command ? `${t('command')}: ${check.command}` : '', check.exit_code == null ? '' : `Exit ${check.exit_code}`, check.environment_fingerprint ? `${t('environment')}: ${check.environment_fingerprint}` : '', `${t('created')}: ${locale.date(check.created_at)}`)}${check.evidence?.length ? rawData(check.evidence, t('evidence')) : `<p class="muted">${esc(t('noEvidence'))}</p>`}${metadata(`${t('boundPatch')}: ${check.patch_sha256 ?? '—'}`)}</article>`).join('') || empty(t('noChecks'));
     const approvalRows = approvals.map((approval) => `<article class="evidence-record"><header><strong>${esc(approval.actor_id ?? t('unknown'))}</strong>${badge(approval.decision, t)}</header>${approval.reason ? `<p>${esc(approval.reason)}</p>` : ''}${metadata(approval.actor_role, approval.verified_operator ? t('verifiedOperator') : t('unverifiedOperator'), `${t('created')}: ${locale.date(approval.created_at)}`, `${t('boundPatch')}: ${approval.subject_version ?? '—'}`)}</article>`).join('') || empty(t('noApprovals'));
     const title = 'PatchSet #' + patch.sequence;
-    const header = `<section class="panel issue-heading"><header class="step-heading"><div><h2>${esc(title)}</h2>${metadata(patch.branch || t('noBranch'), `${(patch.changed_files ?? []).length} ${t('files')}`, `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}</div><span class="badge ${gate.ready ? 'good' : 'attention'}">${esc(t(gate.ready ? 'gateReady' : 'gateBlocked'))}</span></header>
-      ${metadata(`${t('base')}: ${patch.base_commit_sha ?? '—'}`, `${t('head')}: ${patch.head_commit_sha ?? '—'}`, patch.run_id ? `${t('run')}: ${patch.run_id}` : '', `${t('patchDigest')}: ${patch.diff_sha256 ?? '—'}`)}
-      <details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('patchSet')}: ${patch.id}`, `${t('workItem')}: ${patch.work_item_id ?? '—'}`)}</details></section>`;
+    const header = `<section class="panel issue-heading">
+      <header class="step-heading"><div>
+          <h2>${esc(title)}</h2>
+          ${metadata(patch.branch || t('noBranch'), `${files.length} ${t('files')}`,
+              patch.head_commit_sha?.slice(0, 8), `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}
+        </div>
+        <div class="header-actions">
+          <span class="badge ${gate.ready ? 'good' : 'attention'}">${esc(t(gate.ready ? 'gateReady' : 'gateBlocked'))}</span>
+          <button type="button" data-download-patch="${esc(patch.id)}">${esc(t('downloadPatch'))}</button>
+        </div>
+      </header>
+      <details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>
+        ${metadata(`${t('base')}: ${patch.base_commit_sha ?? '—'}`, `${t('head')}: ${patch.head_commit_sha ?? '—'}`,
+            patch.run_id ? `${t('run')}: ${patch.run_id}` : '', `${t('patchDigest')}: ${patch.diff_sha256 ?? '—'}`,
+            `${t('patchSet')}: ${patch.id}`, `${t('workItem')}: ${patch.work_item_id ?? '—'}`)}
+      </details></section>`;
     return `${patch.run_id ? workItemLink(t('openRun'), patch.work_item_id, 'runs', patch.run_id, origin) : ''}
       ${header}${panel(t('qualityGate'), gateRow)}
+      ${patch.merge_request_body ? rawData(patch.merge_request_body, t('mergeRequestBody')) : ''}
+      ${patch.review_body ? rawData(patch.review_body, t('independentReviewBody')) : ''}
       <div class="columns patch-evidence-columns">
-        <div>${panel(t('diff'), patch.diff ? files.map((entry) => `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`).join('') : empty(t('noDiff')))}</div>
+        <div>${panel(t('files'), files.length
+            ? `<ul class="patch-file-list">${files.map((entry) => `<li><code>${esc(entry)}</code></li>`).join('')}</ul>`
+            : empty(t('noPatches')), { count: files.length })}</div>
         <div>${panel(t('findingSummary'), findings.length ? findings.map(({ review, ...finding }) => `<article class="evidence-record"><header><strong>${esc(finding.title)}</strong>${badge(finding.severity, t)}</header>${metadata(finding.file_path, finding.line_start ? `L${finding.line_start}` : '', t(finding.resolution_status ?? 'open'), review.reviewer_id)}${finding.description ? `<p>${esc(finding.description)}</p>` : ''}</article>`).join('') : empty(t('noFindings')))}</div>
       </div>
       <details class="panel"><summary>${esc(t('evidence'))}</summary>

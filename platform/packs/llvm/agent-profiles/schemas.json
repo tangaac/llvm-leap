@@ -48,6 +48,23 @@
                     "proposed_checks"
                 ],
                 "additionalProperties": false
+            },
+            "reproduction_status": {
+                "type": "string",
+                "enum": [
+                    "reported",
+                    "inferred",
+                    "unavailable"
+                ]
+            },
+            "scope_limits": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "next_action": {
+                "type": "string"
             }
         },
         "required": [
@@ -88,6 +105,41 @@
                 "items": {
                     "type": "string"
                 }
+            },
+            "scope_limits": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "walkthrough": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "files": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "change": {
+                            "type": "string"
+                        },
+                        "reason": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "files",
+                        "change",
+                        "reason"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "next_action": {
+                "type": "string"
             }
         },
         "required": [
@@ -151,6 +203,9 @@
                         },
                         "suggestion": {
                             "type": "string"
+                        },
+                        "line_end": {
+                            "type": "integer"
                         }
                     },
                     "required": [
@@ -164,6 +219,21 @@
                     ],
                     "additionalProperties": false
                 }
+            },
+            "review_scope": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "coverage_gaps": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "next_action": {
+                "type": "string"
             }
         },
         "required": [

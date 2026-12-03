@@ -66,22 +66,26 @@ const PAGE_RESOURCES = {
     settings: ['cc', 'gitlabConfig', 'automation', 'webhookRules', 'webhookLogs'],
 };
 
+const CATALOG_RESOURCES = new Set(['wfs', 'packs', 'executors', 'verifiers', 'roles', 'promptFiles', 'laepTemplate', 'skills']);
+const CATALOG_TTL = 120_000;
+
 function useWorkspaceData(view) {
     const { api, directoryBase } = useHost();
     const [data, setData] = useState({});
     const [failures, setFailures] = useState([]);
     const [refreshing, setRefreshing] = useState(true);
     const request = useRef(null);
+    const catalogFetchedAt = useRef(new Map());
     const viewRef = useRef(view);
     viewRef.current = view;
 
     const refresh = useCallback(
-        ({ afterWrite = false } = {}) => {
-            if (request.current && !afterWrite) return request.current.promise;
+        ({ afterWrite = false, routeChanged = false, background = false } = {}) => {
+            if (request.current && !afterWrite && !routeChanged) return request.current.promise;
             request.current?.abort();
             const controller = new AbortController();
             request.current = controller;
-            setRefreshing(true);
+            if (!background) setRefreshing(true);
 
             controller.promise = (async () => {
                 // 全局顶部 Domain Pack 切换器与「新建工单」弹窗在任意页面都可打开，始终保留核心目录。
@@ -93,7 +97,11 @@ function useWorkspaceData(view) {
                     'executors',
                     'verifiers',
                 ]);
-                const resources = [...keys].map((key) => [key, WORKSPACE_RESOURCES[key]]);
+                const now = Date.now();
+                const resources = [...keys]
+                    .filter((key) => afterWrite || !CATALOG_RESOURCES.has(key)
+                        || now - (catalogFetchedAt.current.get(key) ?? 0) >= CATALOG_TTL)
+                    .map((key) => [key, WORKSPACE_RESOURCES[key]]);
                 const results = await Promise.allSettled(
                     resources.map(([, path]) => api(path, { signal: controller.signal })),
                 );
@@ -102,7 +110,10 @@ function useWorkspaceData(view) {
                 const errors = [];
                 results.forEach((result, index) => {
                     const [key, path] = resources[index];
-                    if (result.status === 'fulfilled') updated[key] = result.value;
+                    if (result.status === 'fulfilled') {
+                        updated[key] = result.value;
+                        if (CATALOG_RESOURCES.has(key)) catalogFetchedAt.current.set(key, now);
+                    }
                     else {
                         errors.push(path + ' — ' + String(result.reason?.message ?? result.reason));
                     }
@@ -121,8 +132,19 @@ function useWorkspaceData(view) {
 
     // 挂载期维持单一 SSE 与 20s 轮询连接，切页不销毁重连。
     useEffect(() => {
-        const onEvent = () => refresh();
-        const timer = setInterval(onEvent, 20000);
+        let queued;
+        const refreshVisible = () => {
+            if (document.visibilityState !== 'hidden') refresh({ background: true });
+        };
+        const onEvent = () => {
+            if (document.visibilityState === 'hidden' || queued != null) return;
+            queued = setTimeout(() => {
+                queued = null;
+                refreshVisible();
+            }, 650);
+        };
+        const timer = setInterval(refreshVisible, 20000);
+        document.addEventListener('visibilitychange', refreshVisible);
         let stream;
         try {
             stream = new EventSource(new URL('laep/api/events/stream', directoryBase()));
@@ -132,6 +154,8 @@ function useWorkspaceData(view) {
         }
         return () => {
             clearInterval(timer);
+            clearTimeout(queued);
+            document.removeEventListener('visibilitychange', refreshVisible);
             stream?.close();
             request.current?.abort();
             request.current = null;
@@ -140,7 +164,7 @@ function useWorkspaceData(view) {
 
     // 首次挂载及切换视图时拉取新页面的声明资源。
     useEffect(() => {
-        refresh({ afterWrite: true });
+        refresh({ routeChanged: true });
     }, [view, refresh]);
 
     const setAutomation = useCallback(
@@ -183,7 +207,10 @@ function useAbortableCache(pathFor, onError) {
             try {
                 const detail = await api(pathFor(id), { signal: controller.signal });
                 if (controller.signal.aborted) return null;
-                setItems((prev) => ({ ...prev, [id]: detail }));
+                setItems((prev) => {
+                    const { [id]: previous, ...rest } = prev;
+                    return Object.fromEntries([...Object.entries(rest).slice(-23), [id, detail]]);
+                });
                 return detail;
             } catch (error) {
                 if (!controller.signal.aborted && !silent && onError) onError(error);

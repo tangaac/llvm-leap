@@ -19,7 +19,7 @@ import { useLanguage } from './language.jsx';
 const WorkspaceContext = createContext(null);
 
 const runPath = (id) => `runs/${id}`;
-const patchPath = (id) => `patchsets/${id}`;
+const patchPath = (id) => `patchsets/${encodeURIComponent(id)}?view=summary`;
 
 function WorkspaceProvider({ children }) {
     const { bi, t } = useLanguage();
@@ -144,7 +144,7 @@ function WorkspaceProvider({ children }) {
             latestIssueRequest.current = request;
             setIssueLoading(true);
             setIssueError(false);
-            const detail = await issueLoader.load(`work-items/${id}`, {
+            const detail = await issueLoader.load(`work-items/${encodeURIComponent(id)}?view=summary`, {
                 reset: !sameItem,
                 errorPrefix: bi('无法加载工单：', 'Unable to load issue: '),
             });

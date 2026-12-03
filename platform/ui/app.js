@@ -1,9 +1,15 @@
-import { readApi } from './api.js';
+import { downloadPatch, readApi } from './api.js';
 import { createLocale } from './i18n.js';
-import { agents, automations, observe, schedules, sessions } from './operations.js';
 import { issueDetail, issues, overview, patchDetail, patches, runDetail, runs } from './workspace.js';
 
-const pages = { overview, issues, runs, patches, sessions, agents, automations, observe, schedules };
+const operations = (name) => async (context) => (await import('./operations.js'))[name](context);
+const pages = {
+    overview, issues, runs, patches,
+    ...Object.fromEntries(['sessions', 'agents', 'automations', 'observe', 'schedules'].map((name) => [name, operations(name)])),
+};
+const navigation = document.querySelector('#navigation');
+const compactNavigation = document.querySelector('#compact-navigation');
+compactNavigation.addEventListener('change', () => { location.hash = compactNavigation.value; });
 const main = document.querySelector('#page');
 const title = document.querySelector('#page-title');
 const feedback = document.querySelector('#feedback');
@@ -61,9 +67,9 @@ function locationState() {
 function translateChrome({ page, heading }) {
     const { t, lang } = locale;
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document
-        .querySelector('#navigation')
-        .setAttribute('aria-label', lang === 'zh' ? '主导航' : 'Main navigation');
+    const label = lang === 'zh' ? '主导航' : 'Main navigation';
+    navigation.setAttribute('aria-label', label);
+    compactNavigation.setAttribute('aria-label', label);
     for (const element of document.querySelectorAll('[data-text]')) {
         element.textContent = t(element.dataset.text);
     }
@@ -71,6 +77,17 @@ function translateChrome({ page, heading }) {
         if (element.dataset.page === page) element.setAttribute('aria-current', 'page');
         else element.removeAttribute('aria-current');
     }
+    if (compactNavigation.dataset.lang !== lang) {
+        compactNavigation.dataset.lang = lang;
+        compactNavigation.replaceChildren(...[...navigation.querySelectorAll('.nav-group')].map((group) => {
+            const choices = document.createElement('optgroup');
+            choices.label = group.querySelector('p').textContent;
+            for (const link of group.querySelectorAll('[data-page]'))
+                choices.append(new Option(link.textContent, link.dataset.page));
+            return choices;
+        }));
+    }
+    compactNavigation.value = page;
     title.textContent = t(heading);
     language.textContent = lang === 'zh' ? 'EN' : '中文';
     themeButton.textContent = t(
@@ -85,8 +102,11 @@ function notify(message, error = false) {
 }
 
 async function renderPage({ focus = false } = {}) {
-    if (renderedHash !== undefined && main.getAttribute('aria-busy') !== 'true')
+    if (renderedHash !== undefined && main.getAttribute('aria-busy') !== 'true') {
+        scrollPositions.delete(renderedHash);
         scrollPositions.set(renderedHash, window.scrollY);
+        if (scrollPositions.size > 40) scrollPositions.delete(scrollPositions.keys().next().value);
+    }
     request?.abort();
     unmountPage?.();
     unmountPage = null;
@@ -149,3 +169,21 @@ access.addEventListener('submit', (event) => {
 });
 
 renderPage();
+
+main.addEventListener('change', (event) => {
+    if (event.target.matches('select[data-detail-route]')) location.hash = event.target.value;
+});
+
+main.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-download-patch]');
+    if (!button || !request) return;
+    const { signal } = request;
+    button.disabled = true;
+    try {
+        await downloadPatch(button.dataset.downloadPatch, signal);
+    } catch (error) {
+        if (!signal.aborted) notify(`${locale.t('unavailable')} · ${error.message}`, true);
+    } finally {
+        button.disabled = false;
+    }
+});

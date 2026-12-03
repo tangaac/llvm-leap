@@ -10,6 +10,7 @@ import {
     rawData,
     workItemLink,
     route,
+    stageReportHtml,
 } from './components.js';
 import { dependencyGraph, eventRows } from './workspace.js';
 
@@ -55,6 +56,7 @@ export function renderSessionDetail(detail, { t, date }, selectedId) {
         (task
             ? `<section class="session-task"><h3>${esc(task.title || task.id)}</h3>
       ${metadata(roleLabel(task.owner_role, t))}${badge(attempt?.status ?? task.status, t)}
+      ${attempt?.input_summary?.handoff_markdown ? rawData(attempt.input_summary.handoff_markdown, t('handoffDocument')) : ''}
       ${rawData(attempt?.input_summary ?? task.input_artifacts ?? [], t('inputSummary'))}
       ${output == null ? '' : rawData(output, t('outcome'))}
     </section>`
@@ -373,6 +375,11 @@ export async function automations({ api, locale, notify, reload }) {
                     ${run.workflow_run_id && run.action.work_item_id ? workItemLink(label('打开工作流运行', 'Open workflow run'), run.action.work_item_id, 'runs', run.workflow_run_id, 'automations') : ''}
                     ${run.status === 'pending' && !run.workflow_run_id ? `<button class="button" data-cancel="${esc(run.id)}">${label('取消运行', 'Cancel run')}</button>` : ''}
                     ${run.error ? `<p role="alert">${esc(run.error)}</p>` : ''}
+                    ${run.result?.step ? `<p><strong>${esc(run.result.step)}</strong></p>` : ''}
+                    ${run.result?.summary && !run.result.report ? `<p>${esc(run.result.summary)}</p>` : ''}
+                    ${run.result?.next_step ? metadata(label('下一步', 'Next step'), run.result.next_step) : ''}
+                    ${stageReportHtml(run.result?.report, locale)}
+                    ${run.result?.handoff_markdown ? rawData(run.result.handoff_markdown, t('handoffDocument')) : ''}
                     ${run.result ? rawData(run.result, label('结果', 'Result')) : ''}
                 </article>`).join('') || empty(label('暂无运行。', 'No runs yet.'))),
         mount(container) {

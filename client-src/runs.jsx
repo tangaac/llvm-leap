@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { EmptyState, Evidence, Pill, PrimButton, Timeline, UsageMeter } from './components.jsx';
+import { EmptyState, Evidence, PagedRows, Pill, PrimButton, Timeline, UsageMeter } from './components.jsx';
 import { useLanguage } from './language.jsx';
+import { MarkdownReport, StageReport } from './stage-report.jsx';
 import { TaskGraph } from './task-graph.jsx';
 import { CheckpointActions, RunActionBar } from './checkpoint.jsx';
 import { elapsedOf, formatElapsed, stripMockPrefix, sumTasksUsage } from './format.js';
@@ -197,25 +198,31 @@ function RunDetails({ run: data, reload, onPatch, patch, patchReady }) {
                     </button>
                 ))}
             </div>
-            {tab === 'steps' &&
-                tasks.map((task) => (
-                    <div className="laep-record" key={task.id}>
+            {tab === 'steps' && tasks.map((task) => (
+                <article key={task.id}>
+                    <div className="laep-record">
                         <span className="laep-record-copy">
                             <strong>{task.title}</strong>
-                            {(task.error || task.output?.summary) && (
+                            {(task.report?.summary || task.error || task.output?.summary) &&
                                 <span className="laep-record-meta line-clamp-2">
-                                    {task.error || task.output.summary}
-                                </span>
-                            )}
+                                    {task.report?.summary || task.error || task.output.summary}
+                                </span>}
                         </span>
                         <Pill s={task.status} />
-                        {task.session_id && (
-                            <PrimButton variant="text" onClick={() => openTaskSession(task)}>
-                                {t('conversation')}
-                            </PrimButton>
-                        )}
+                        {task.session_id && <PrimButton variant="text" onClick={() => openTaskSession(task)}>
+                            {t('conversation')}
+                        </PrimButton>}
                     </div>
-                ))}
+                    {task.report?.sections.length > 0 && <details className="laep-disclosure">
+                        <summary>{bi('阶段报告', 'Stage report')}</summary>
+                        <StageReport report={task.report} summary={false} />
+                    </details>}
+                    <MarkdownReport
+                        title={bi('交接文档', 'Handoff document')}
+                        body={task.input_handoff_markdown}
+                    />
+                </article>
+            ))}
             {tab === 'evidence' && (
                 <>
                     <UsageMeter usage={sumTasksUsage(tasks)} />
@@ -255,8 +262,8 @@ function Runs() {
                     </option>
                 ))}
             </select>
-            <div className="laep-run-options">
-                {visible.map((run) => {
+            <div className="laep-paged-list">
+                <PagedRows key={status} rows={visible}>{(run) => {
                     const next = nextTask(run.tasks ?? []);
                     return <button
                         type="button"
@@ -273,7 +280,7 @@ function Runs() {
                         </span>
                         {next?.error && <span className="laep-record-meta line-clamp-1">{next.error}</span>}
                     </button>;
-                })}
+                }}</PagedRows>
                 {!visible.length && (
                     <EmptyState>
                         {bi('没有符合条件的运行。', 'No runs match this filter.')}

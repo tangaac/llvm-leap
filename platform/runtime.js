@@ -27,6 +27,7 @@ import { WorkflowRegistry } from './workflows/registry.js';
 import { PlatformService } from './application/service.js';
 import { WorkflowRunner } from './application/runner.js';
 import { PersistentScheduler } from './application/scheduler.js';
+import { deliveryTitle, renderHandoffMarkdown, stageReport, taskHandoff } from './domain/delivery-report.js';
 import { AutomationService } from './application/automations.js';
 import { dshExecutor } from './runtime/dsh-executor.js';
 import { OutboxWorker } from './application/outbox.js';
@@ -38,6 +39,7 @@ import {
     pushBranch,
     createMergeRequest,
     findOpenMergeRequestByBranch,
+    publishMergeRequestReview,
     assertBaseReachable,
 } from './integrations/gitlab.js';
 import {
@@ -199,6 +201,8 @@ async function gitlabCreateMrHandler(payload, { id }) {
         throw new Error(`work item ${payload.work_item_id} has no workspace to push from`);
     const open = await findOpenMergeRequestByBranch(rt.store, branch);
     if (open) {
+        if (open.head_commit_sha && open.head_commit_sha !== payload.head_commit_sha)
+            throw new Error('Existing internal MR is on a different commit. Resolve it before adopting the MR.');
         await rt.service.recordGitlabMrDelivery(id, open);
         return { mr: open, adopted: true };
     }
@@ -222,29 +226,10 @@ async function gitlabCreateMrHandler(payload, { id }) {
     return { mr, adopted: false };
 }
 
-function mrTitle(workItem) {
-    return String(workItem.title ?? 'LAEP patch').slice(0, 200);
-}
-
-function mrBody(workItem, patch, run) {
-    const lines = [];
-    if (workItem.description?.trim()) lines.push(workItem.description.trim());
-    if (workItem.source_ref?.url) lines.push('', `上游 issue：${workItem.source_ref.url}`);
-    lines.push(
-        '',
-        '---',
-        `PatchSet: \`${patch.id}\`（base ${String(patch.base_commit_sha ?? '').slice(0, 12)} → head ${String(patch.head_commit_sha ?? '').slice(0, 12)}，${patch.changed_files?.length ?? 0} 个文件，+${patch.insertions ?? 0}/-${patch.deletions ?? 0}）`,
-        `产生运行：\`${run.id}\`（workflow ${run.workflow_id}@${run.workflow_version}，独立评审与验证证据记录在 LAEP 平台）`,
-        '',
-        '上游 GitHub PR 由维护者人工提交（AGENTS 硬规则 2：上游对自动化只读）。',
-    );
-    return lines.join('\n');
-}
-
 // runner 的 delivery 任务执行器（ADR-003）：登记意图 → 立即尝试 drain →
 // 按 final 状态产出任务结果。失败不重试堆叠：意图每 PatchSet 幂等，后台 tick
 // 会继续重试；超限死信后由人工 laep_retry_delivery / HTTP retry 重推。
-async function deliverPatch({ task, run, workItem, patch, signal }) {
+async function deliverPatch({ task, workItem, patch, signal }) {
     signal?.throwIfAborted();
     const rt = getRuntime();
     const event = await rt.service.requestGitlabMr({
@@ -252,8 +237,7 @@ async function deliverPatch({ task, run, workItem, patch, signal }) {
         task_id: task.id,
         work_item_id: workItem.id,
         branch: patch.branch,
-        title: mrTitle(workItem),
-        body: mrBody(workItem, patch, run),
+        title: deliveryTitle(workItem),
     }, { taskLeaseId: task.lease_id });
     signal?.throwIfAborted();
     if (event.status === 'pending' || event.status === 'processing')
@@ -401,6 +385,7 @@ export function getRuntime() {
                 // 唯一 import integrations/gitlab.js 写函数的地方；重试/去重/
                 // 死信由 OutboxWorker 语义承担。
                 'gitlab.create_mr': gitlabCreateMrHandler,
+                'gitlab.publish_review': (payload) => publishMergeRequestReview(store, payload),
             },
         });
         const executors = createDefaultExecutorRegistry();
@@ -461,18 +446,32 @@ export async function tickLaepAutomations(exec = null) {
     return rt.automations.tick({
         scripts: false,
         signal: exec.signal,
-        agent: async ({ id, action, dispatch_count }, { signal }) => {
+        agent: async ({ id, action, dispatch_count, trigger }, { signal }) => {
             const profile = rt.registry.packs.agentProfile(action.agent_profile);
             if (!profile?.toolGuard || profile.policy !== 'read-only' || profile.task_type !== 'triage')
                 throw new Error('Read-only agent profile is unavailable');
             const workItem = await rt.service.getWorkItem(action.work_item_id);
-            const result = await execute(signal)({
-                role: profile.role,
-                task: { id, title: 'Automation', task_type: profile.task_type,
-                    tool_policy_id: profile.policy, instructions: action.instructions, attempt_count: dispatch_count },
-                workItem,
-                context: { profile, artifacts: {} },
-            });
+            const task = {
+                id,
+                title: 'Automation triage',
+                task_type: profile.task_type,
+                owner_role: profile.role,
+                tool_policy_id: profile.policy,
+                instructions: action.instructions,
+                attempt_count: dispatch_count,
+                acceptance_criteria: [
+                    '说明复现状态、原因判断和依据。',
+                    '提供可执行的实施顺序和有明确通过条件的验证项。',
+                ],
+            };
+            const handoff = taskHandoff({ task, workItem, run: { id }, attempt: dispatch_count, trigger });
+            task.input_handoff_markdown = renderHandoffMarkdown(handoff);
+            const output = await execute(signal)({ role: profile.role, task, workItem, context: { profile, artifacts: {} } });
+            const result = {
+                ...output,
+                handoff_markdown: task.input_handoff_markdown,
+                report: stageReport({ ...task, output }),
+            };
             if (result.status === 'succeeded' && profile.validateSuccess?.(result) !== false)
                 return { status: 'completed', result };
             return { status: 'failed', result, error: result.status === 'succeeded'
@@ -489,15 +488,28 @@ export async function tickLaepAutomations(exec = null) {
                 { automationClaim },
             )).run.id;
             const current = await rt.service.getRun(workflowId);
+            let step;
             if (['queued', 'running'].includes(current.status)) {
-                await runnerFor(execute(signal)).advance(workflowId, { automationClaim, signal });
+                step = await runnerFor(execute(signal)).advance(workflowId, { automationClaim, signal });
             }
             const after = await rt.service.getRun(workflowId);
             const status = {
                 succeeded: 'completed', failed: 'failed', cancelled: 'cancelled',
                 paused: 'waiting_human', waiting_human: 'waiting_human',
             }[after.status] ?? 'pending';
-            return { status, workflow_run_id: workflowId };
+            const lastStep = after.tasks.find((task) => task.id === step?.task?.id)
+                ?? after.tasks.find((task) => task.status === 'waiting_human');
+            const next = after.tasks.find((task) => ['ready', 'pending'].includes(task.status) &&
+                (task.depends_on ?? []).every((id) => after.tasks.some((dep) => dep.id === id &&
+                    ['succeeded', 'skipped'].includes(dep.status))));
+            const result = {
+                step: lastStep?.title ?? null,
+                summary: lastStep?.report?.summary ?? null,
+                report: lastStep?.report ?? null,
+                next_step: status === 'pending' ? next?.title ?? null : null,
+                handoff_markdown: lastStep?.input_handoff_markdown ?? null,
+            };
+            return { status, workflow_run_id: workflowId, result };
         },
     });
 }

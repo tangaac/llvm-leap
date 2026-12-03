@@ -34,6 +34,8 @@ export function submitReview(store, patchsetId, x) {
         status: x.status ?? 'submitted',
         policy_version: x.policy_version ?? '1',
         summary: x.summary ?? '',
+        review_scope: Array.isArray(x.review_scope) ? x.review_scope.filter((entry) => typeof entry === 'string').slice(0, 12) : [],
+        coverage_gaps: Array.isArray(x.coverage_gaps) ? x.coverage_gaps.filter((entry) => typeof entry === 'string').slice(0, 12) : [],
         findings: x.findings.map((f) => ({
             id: id('finding'),
             fingerprint: f.fingerprint ?? `${f.file_path}:${f.line_start}:${f.title}`,

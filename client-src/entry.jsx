@@ -54,7 +54,7 @@ function apply(ctx) {
                         name: 'main',
                         key: PANEL_ID,
                     },
-                    () => <App ctx={ctx} />,
+                    () => <App />,
                 ),
             );
         } catch (err) {

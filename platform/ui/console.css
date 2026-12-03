@@ -144,12 +144,6 @@
   --code-bg: #f2f5f8;
   --card-alt: #fbfcfe;
   --shadow-pop: 0 5px 15px rgba(23, 43, 61, .14);
-  --diff-add-bg: #e2f5eb;
-  --diff-add-ink: #175c39;
-  --diff-del-bg: #fce3e4;
-  --diff-del-ink: #8d282e;
-  --diff-hunk-bg: #e3eef9;
-  --diff-hunk-ink: #23507c;
   font: 15px/1.55 "Avenir Next", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--ink);
   background: var(--canvas);
@@ -185,12 +179,6 @@
   --code-bg: #1a1d24;
   --card-alt: #20242e;
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, .5);
-  --diff-add-bg: #1d3529;
-  --diff-add-ink: #8fe0b8;
-  --diff-del-bg: #42252a;
-  --diff-del-ink: #ffb1b7;
-  --diff-hunk-bg: #1d2735;
-  --diff-hunk-ink: #8db9f1;
 }
 
 * {
@@ -995,30 +983,6 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.diff h3 {
-  padding-top: 10px;
-}
-
-.diff pre span {
-  display: inline-block;
-  min-width: 100%;
-}
-
-.diff pre .add {
-  background: var(--diff-add-bg);
-  color: var(--diff-add-ink);
-}
-
-.diff pre .remove {
-  background: var(--diff-del-bg);
-  color: var(--diff-del-ink);
-}
-
-.diff pre .hunk {
-  background: var(--diff-hunk-bg);
-  color: var(--diff-hunk-ink);
-}
-
 @media (max-width: 1020px) {
   .overview-strip {
     grid-template-columns: 1fr;
@@ -1347,6 +1311,192 @@ button:disabled {
   }
 }
 
+:root {
+  --canvas: #f2f5f5;
+  --rail: #173335;
+  --rail-line: #355457;
+  --rail-muted: #b5cdcd;
+  --rail-ink: #eef7f6;
+  --rail-hover: #214244;
+  --rail-current: #275053;
+  --accent: #146963;
+  --focus: #268d83;
+  --hover: #e6f0ee;
+  --inset: #eaf0ef;
+  --card-alt: #f7faf9;
+}
+
+:root[data-theme="dark"] {
+  --canvas: #141b1d;
+  --paper: #1c2629;
+  --inset: #172124;
+  --rail: #172326;
+  --rail-current: #29484a;
+  --rail-hover: #223638;
+  --accent: #73cec0;
+  --focus: #73cec0;
+  --hover: #223638;
+  --card-alt: #243035;
+}
+
+.sidebar {
+  height: 100dvh;
+  min-height: 0;
+  overflow: auto;
+}
+
+.brand-mark {
+  background: #2c5658;
+  color: #d6f4ef;
+  border: 0;
+  border-radius: 9px;
+}
+
+.nav-group a {
+  border-radius: 7px;
+}
+
+.nav-group a[aria-current] {
+  border-color: #73cec0;
+}
+
+#compact-navigation {
+  display: none;
+}
+
+.page-header {
+  padding-block: 28px 20px;
+}
+
+.page-header h1 {
+  letter-spacing: -.025em;
+}
+
+.content {
+  padding-top: 8px;
+}
+
+.panel {
+  padding: 18px;
+  border-radius: 12px;
+}
+
+.panel-heading {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.record:first-of-type {
+  border-top: 0;
+}
+
+.record, .evidence-record {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 64px;
+}
+
+.record-title {
+  color: var(--ink);
+  text-decoration-color: var(--line-strong);
+}
+
+.record-title:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.overview-strip {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.metric {
+  border-radius: 11px;
+}
+
+.connection {
+  padding-inline: 14px;
+}
+
+.patch-evidence-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+}
+
+.patch-file-list {
+  list-style: none;
+  padding: 0;
+  max-height: 27rem;
+  overflow: auto;
+}
+
+.patch-file-list li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1020px) {
+  .patch-evidence-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: auto;
+  }
+
+  .brand {
+    padding: 0;
+    border: 0;
+  }
+
+  .brand small {
+    display: none;
+  }
+
+  #navigation {
+    display: none;
+  }
+
+  #compact-navigation {
+    display: block;
+    max-width: 68%;
+  }
+
+  .page-header {
+    padding-block: 20px 12px;
+  }
+}
+
+.detail-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-weight: 650;
+}
+
+.detail-picker select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.patch-file-list li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 36px;
+}
+
+.issue-heading .header-actions {
+  align-items: center;
+}
+
 .m-5 {
   margin: 1.25rem;
 }
@@ -1405,4 +1555,23 @@ button:disabled {
 
 .console-session-drawer [data-session-content] {
   margin-top: 12px;
+}
+
+.stage-report {
+  margin-block: 8px;
+  padding: 8px;
+  border-inline-start: 2px solid var(--line);
+}
+
+.stage-report h4 {
+  margin-bottom: 4px;
+}
+
+.stage-report section {
+  margin-block: 8px;
+}
+
+.stage-report ul {
+  padding-inline-start: 22px;
+  overflow-wrap: anywhere;
 }

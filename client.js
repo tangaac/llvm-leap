@@ -667,21 +667,14 @@ window.__ModuleLoader__.load({
             return null;
           }
         }
-        function HostProvider({ ctx, children }) {
+        function HostProvider({ children }) {
           const host = (0, import_react2.useMemo)(
             () => ({
               ...createLaepHostApi(),
               primitives: loadPrimitives(),
-              createPortal: loadPortal(),
-              betterSidebarService() {
-                try {
-                  return ctx?.get?.("betterSidebar") ?? null;
-                } catch {
-                  return null;
-                }
-              }
+              createPortal: loadPortal()
             }),
-            [ctx]
+            []
           );
           return /* @__PURE__ */ import_react2.default.createElement(HostContext.Provider, { value: host }, children);
         }
@@ -750,21 +743,24 @@ window.__ModuleLoader__.load({
           logs: ["cc", "auditRows", "eventRows", "subagents", "actionApprovals"],
           settings: ["cc", "gitlabConfig", "automation", "webhookRules", "webhookLogs"]
         };
+        var CATALOG_RESOURCES = /* @__PURE__ */ new Set(["wfs", "packs", "executors", "verifiers", "roles", "promptFiles", "laepTemplate", "skills"]);
+        var CATALOG_TTL = 12e4;
         function useWorkspaceData(view) {
           const { api, directoryBase } = useHost();
           const [data, setData] = (0, import_react3.useState)({});
           const [failures, setFailures] = (0, import_react3.useState)([]);
           const [refreshing, setRefreshing] = (0, import_react3.useState)(true);
           const request = (0, import_react3.useRef)(null);
+          const catalogFetchedAt = (0, import_react3.useRef)(/* @__PURE__ */ new Map());
           const viewRef = (0, import_react3.useRef)(view);
           viewRef.current = view;
           const refresh = (0, import_react3.useCallback)(
-            ({ afterWrite = false } = {}) => {
-              if (request.current && !afterWrite) return request.current.promise;
+            ({ afterWrite = false, routeChanged = false, background = false } = {}) => {
+              if (request.current && !afterWrite && !routeChanged) return request.current.promise;
               request.current?.abort();
               const controller = new AbortController();
               request.current = controller;
-              setRefreshing(true);
+              if (!background) setRefreshing(true);
               controller.promise = (async () => {
                 const activeView = viewRef.current;
                 const keys = /* @__PURE__ */ new Set([
@@ -774,7 +770,8 @@ window.__ModuleLoader__.load({
                   "executors",
                   "verifiers"
                 ]);
-                const resources = [...keys].map((key) => [key, WORKSPACE_RESOURCES[key]]);
+                const now = Date.now();
+                const resources = [...keys].filter((key) => afterWrite || !CATALOG_RESOURCES.has(key) || now - (catalogFetchedAt.current.get(key) ?? 0) >= CATALOG_TTL).map((key) => [key, WORKSPACE_RESOURCES[key]]);
                 const results = await Promise.allSettled(
                   resources.map(([, path]) => api(path, { signal: controller.signal }))
                 );
@@ -783,8 +780,10 @@ window.__ModuleLoader__.load({
                 const errors = [];
                 results.forEach((result, index) => {
                   const [key, path] = resources[index];
-                  if (result.status === "fulfilled") updated[key] = result.value;
-                  else {
+                  if (result.status === "fulfilled") {
+                    updated[key] = result.value;
+                    if (CATALOG_RESOURCES.has(key)) catalogFetchedAt.current.set(key, now);
+                  } else {
                     errors.push(path + " — " + String(result.reason?.message ?? result.reason));
                   }
                 });
@@ -800,8 +799,19 @@ window.__ModuleLoader__.load({
             [api]
           );
           (0, import_react3.useEffect)(() => {
-            const onEvent = () => refresh();
-            const timer = setInterval(onEvent, 2e4);
+            let queued;
+            const refreshVisible = () => {
+              if (document.visibilityState !== "hidden") refresh({ background: true });
+            };
+            const onEvent = () => {
+              if (document.visibilityState === "hidden" || queued != null) return;
+              queued = setTimeout(() => {
+                queued = null;
+                refreshVisible();
+              }, 650);
+            };
+            const timer = setInterval(refreshVisible, 2e4);
+            document.addEventListener("visibilitychange", refreshVisible);
             let stream;
             try {
               stream = new EventSource(new URL("laep/api/events/stream", directoryBase()));
@@ -810,13 +820,15 @@ window.__ModuleLoader__.load({
             }
             return () => {
               clearInterval(timer);
+              clearTimeout(queued);
+              document.removeEventListener("visibilitychange", refreshVisible);
               stream?.close();
               request.current?.abort();
               request.current = null;
             };
           }, [directoryBase, refresh]);
           (0, import_react3.useEffect)(() => {
-            refresh({ afterWrite: true });
+            refresh({ routeChanged: true });
           }, [view, refresh]);
           const setAutomation = (0, import_react3.useCallback)(
             (automation) => setData((previous) => ({ ...previous, automation })),
@@ -851,7 +863,10 @@ window.__ModuleLoader__.load({
               try {
                 const detail = await api(pathFor(id), { signal: controller.signal });
                 if (controller.signal.aborted) return null;
-                setItems((prev) => ({ ...prev, [id]: detail }));
+                setItems((prev) => {
+                  const { [id]: previous, ...rest } = prev;
+                  return Object.fromEntries([...Object.entries(rest).slice(-23), [id, detail]]);
+                });
                 return detail;
               } catch (error) {
                 if (!controller.signal.aborted && !silent && onError) onError(error);
@@ -902,7 +917,7 @@ window.__ModuleLoader__.load({
         // client-src/workspace-state.js
         var WorkspaceContext = (0, import_react4.createContext)(null);
         var runPath = (id) => `runs/${id}`;
-        var patchPath = (id) => `patchsets/${id}`;
+        var patchPath = (id) => `patchsets/${encodeURIComponent(id)}?view=summary`;
         function WorkspaceProvider({ children }) {
           const { bi, t } = useLanguage();
           const panelRef = (0, import_react4.useRef)(null);
@@ -1015,7 +1030,7 @@ window.__ModuleLoader__.load({
               latestIssueRequest.current = request;
               setIssueLoading(true);
               setIssueError(false);
-              const detail = await issueLoader.load(`work-items/${id}`, {
+              const detail = await issueLoader.load(`work-items/${encodeURIComponent(id)}?view=summary`, {
                 reset: !sameItem,
                 errorPrefix: bi("无法加载工单：", "Unable to load issue: ")
               });
@@ -1504,14 +1519,32 @@ window.__ModuleLoader__.load({
           )));
         }
         function Evidence({ label, value, open }) {
-          return value == null ? null : /* @__PURE__ */ import_react5.default.createElement("details", { open, className: "min-w-0 mt-[7px]" }, /* @__PURE__ */ import_react5.default.createElement("summary", { className: "cursor-pointer text-[12px] text-muted" }, label), /* @__PURE__ */ import_react5.default.createElement(
-            "pre",
+          const [expanded, setExpanded] = (0, import_react5.useState)(false);
+          return value == null ? null : /* @__PURE__ */ import_react5.default.createElement(
+            "details",
             {
-              tabIndex: 0,
-              className: "font-mono text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[360px] overflow-auto mt-2 p-2.5 rounded-inner bg-inset text-muted"
+              open,
+              className: "min-w-0 mt-[7px]",
+              onToggle: (event) => setExpanded(event.currentTarget.open)
             },
-            typeof value === "string" ? value : JSON.stringify(value, null, 2)
-          ));
+            /* @__PURE__ */ import_react5.default.createElement("summary", { className: "cursor-pointer text-[12px] text-muted" }, label),
+            (open || expanded) && /* @__PURE__ */ import_react5.default.createElement(
+              "pre",
+              {
+                tabIndex: 0,
+                className: "font-mono text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[360px] overflow-auto mt-2 p-2.5 rounded-inner bg-inset text-muted"
+              },
+              typeof value === "string" ? value : JSON.stringify(value, null, 2)
+            )
+          );
+        }
+        function PagedRows({ rows, children, size = 25 }) {
+          const { bi } = useLanguage();
+          const [page, setPage] = (0, import_react5.useState)(0);
+          const lastPage = Math.max(0, Math.ceil(rows.length / size) - 1);
+          const current = Math.min(page, lastPage);
+          const start = current * size;
+          return /* @__PURE__ */ import_react5.default.createElement(import_react5.default.Fragment, null, rows.slice(start, start + size).map(children), lastPage > 0 && /* @__PURE__ */ import_react5.default.createElement("nav", { className: "laep-pagination", "aria-label": bi("列表分页", "List pagination") }, /* @__PURE__ */ import_react5.default.createElement(PrimButton, { disabled: current === 0, onClick: () => setPage(current - 1) }, bi("上一页", "Previous")), /* @__PURE__ */ import_react5.default.createElement("span", { "aria-live": "polite" }, start + 1, "–", Math.min(start + size, rows.length), " / ", rows.length), /* @__PURE__ */ import_react5.default.createElement(PrimButton, { disabled: current === lastPage, onClick: () => setPage(current + 1) }, bi("下一页", "Next"))));
         }
         function EmptyState({ children, action }) {
           return /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-caption text-[12px] py-[18px]" }, children, action && /* @__PURE__ */ import_react5.default.createElement("div", { className: "mt-2" }, action));
@@ -1960,10 +1993,32 @@ window.__ModuleLoader__.load({
         var import_react15 = __toESM(require("react"), 1);
 
         // client-src/runs.jsx
-        var import_react11 = __toESM(require("react"), 1);
+        var import_react12 = __toESM(require("react"), 1);
+
+        // client-src/stage-report.jsx
+        var import_react10 = __toESM(require("react"), 1);
+        function StageReport({ report, summary = true }) {
+          const { lang } = useLanguage();
+          if (!report) return null;
+          const title = (heading) => typeof heading === "string" ? heading : heading?.[lang] ?? heading?.zh;
+          return /* @__PURE__ */ import_react10.default.createElement("div", { className: "laep-stage-report" }, summary && report.summary && /* @__PURE__ */ import_react10.default.createElement("p", null, report.summary), report.sections.map((section, index) => /* @__PURE__ */ import_react10.default.createElement("section", { key: index }, /* @__PURE__ */ import_react10.default.createElement("h4", null, title(section.title)), /* @__PURE__ */ import_react10.default.createElement("ul", null, section.rows.map((row, rowIndex) => /* @__PURE__ */ import_react10.default.createElement("li", { key: rowIndex }, row.heading && /* @__PURE__ */ import_react10.default.createElement("strong", null, title(row.heading), " · "), row.value, row.details?.length > 0 && /* @__PURE__ */ import_react10.default.createElement("ul", null, row.details.map((detail, i) => /* @__PURE__ */ import_react10.default.createElement("li", { key: i }, /* @__PURE__ */ import_react10.default.createElement("strong", null, title(detail.title), " · "), detail.value)))))))));
+        }
+        function MarkdownReport({ title, body, children }) {
+          const { bi } = useLanguage();
+          const { say } = useWorkspace();
+          if (!body) return null;
+          return /* @__PURE__ */ import_react10.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react10.default.createElement("summary", null, title), children, /* @__PURE__ */ import_react10.default.createElement(PrimButton, { variant: "text", onClick: async () => {
+            try {
+              await navigator.clipboard.writeText(body);
+              say(bi("已复制 Markdown", "Markdown copied"));
+            } catch {
+              say(bi("剪贴板不可用，请选中文本复制。", "Clipboard is unavailable. Select the text to copy it."));
+            }
+          } }, bi("复制 Markdown", "Copy Markdown")), /* @__PURE__ */ import_react10.default.createElement("pre", { className: "laep-report-markdown" }, body));
+        }
 
         // client-src/task-graph.jsx
-        var import_react10 = __toESM(require("react"), 1);
+        var import_react11 = __toESM(require("react"), 1);
         function layoutDag(nodes, { nodeWidth, nodeHeight, columnGap, rowGap, inset, hopOver = false }) {
           const byId = new Map(nodes.map((node) => [node.id, node]));
           const ranks = /* @__PURE__ */ new Map();
@@ -2017,20 +2072,26 @@ window.__ModuleLoader__.load({
           const evidence = attempt.output?.execution_evidence;
           const observed = evidence?.observed_model;
           const usage = attemptUsage(attempt);
-          return /* @__PURE__ */ import_react10.default.createElement("details", { open, className: "border-t border-line py-[9px]" }, /* @__PURE__ */ import_react10.default.createElement("summary", { className: "cursor-pointer text-ink list-none" }, /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-[13px]" }, `${bi("尝试", "Attempt")} ${attempt.number}`), /* @__PURE__ */ import_react10.default.createElement("span", { className: "mx-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react10.default.createElement("span", { className: metaCls }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react10.default.createElement("span", { className: `${metaCls} ml-[7px]` }, bi("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react10.default.createElement("div", { className: `${metaCls} mt-[7px]` }, [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")), evidence && /* @__PURE__ */ import_react10.default.createElement("div", { className: metaCls }, bi("实际模型", "Observed model"), " ", observed ? [observed.provider, observed.model].filter(Boolean).join("/") : bi("未采集", "Unavailable"), evidence.executor ? ` · exec:${evidence.executor}` : "", evidence.preset ? ` · ${evidence.preset}` : "", evidence.condensed ? ` · ${bi("已压缩上下文", "Condensed")}` : ""), Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px] px-2 py-1.5 bg-inset rounded-inner text-[11px]" }, /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-muted" }, bi("子任务清单 (TaskTracker)", "TaskTracker checklist")), /* @__PURE__ */ import_react10.default.createElement("ul", { className: "mt-1 mb-0 pl-[18px]" }, attempt.output.subtasks.map((st, idx) => /* @__PURE__ */ import_react10.default.createElement(
+          return /* @__PURE__ */ import_react11.default.createElement("details", { open, className: "border-t border-line py-[9px]" }, /* @__PURE__ */ import_react11.default.createElement("summary", { className: "cursor-pointer text-ink list-none" }, /* @__PURE__ */ import_react11.default.createElement("b", { className: "text-[13px]" }, `${bi("尝试", "Attempt")} ${attempt.number}`), /* @__PURE__ */ import_react11.default.createElement("span", { className: "mx-[7px]" }, /* @__PURE__ */ import_react11.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react11.default.createElement("span", { className: metaCls }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react11.default.createElement("span", { className: `${metaCls} ml-[7px]` }, bi("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react11.default.createElement("div", { className: `${metaCls} mt-[7px]` }, [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")), evidence && /* @__PURE__ */ import_react11.default.createElement("div", { className: metaCls }, bi("实际模型", "Observed model"), " ", observed ? [observed.provider, observed.model].filter(Boolean).join("/") : bi("未采集", "Unavailable"), evidence.executor ? ` · exec:${evidence.executor}` : "", evidence.preset ? ` · ${evidence.preset}` : "", evidence.condensed ? ` · ${bi("已压缩上下文", "Condensed")}` : ""), Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && /* @__PURE__ */ import_react11.default.createElement("div", { className: "mt-[7px] px-2 py-1.5 bg-inset rounded-inner text-[11px]" }, /* @__PURE__ */ import_react11.default.createElement("b", { className: "text-muted" }, bi("子任务清单 (TaskTracker)", "TaskTracker checklist")), /* @__PURE__ */ import_react11.default.createElement("ul", { className: "mt-1 mb-0 pl-[18px]" }, attempt.output.subtasks.map((st, idx) => /* @__PURE__ */ import_react11.default.createElement(
             "li",
             {
               key: st.id ?? idx,
               className: st.status === "done" ? "text-ok" : "text-muted"
             },
             `[${st.status ?? "todo"}] ${st.title ?? st.id}`
-          )))), (attempt.output?.stuck_alert || attempt.output?.budget_alert) && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-1.5 px-2 py-[5px] rounded-inner border border-warn text-[11px] text-warn" }, attempt.output?.stuck_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("卡死告警：", "Stuck alert: ") + (attempt.output.stuck_alert.reason ?? JSON.stringify(attempt.output.stuck_alert))), attempt.output?.budget_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("预算告警：", "Budget alert: ") + (attempt.output.budget_alert.reason ?? JSON.stringify(attempt.output.budget_alert)))), /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(UsageMeter, { usage })), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("输入摘要", "Input summary"), value: attempt.input_summary }), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("执行结论", "Outcome"), value: attempt.output ?? attempt.error }), (attempt.error || attempt.output?.summary) && /* @__PURE__ */ import_react10.default.createElement(
+          )))), (attempt.output?.stuck_alert || attempt.output?.budget_alert) && /* @__PURE__ */ import_react11.default.createElement("div", { className: "mt-1.5 px-2 py-[5px] rounded-inner border border-warn text-[11px] text-warn" }, attempt.output?.stuck_alert && /* @__PURE__ */ import_react11.default.createElement("div", null, bi("卡死告警：", "Stuck alert: ") + (attempt.output.stuck_alert.reason ?? JSON.stringify(attempt.output.stuck_alert))), attempt.output?.budget_alert && /* @__PURE__ */ import_react11.default.createElement("div", null, bi("预算告警：", "Budget alert: ") + (attempt.output.budget_alert.reason ?? JSON.stringify(attempt.output.budget_alert)))), /* @__PURE__ */ import_react11.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react11.default.createElement(UsageMeter, { usage })), /* @__PURE__ */ import_react11.default.createElement(
+            MarkdownReport,
+            {
+              title: bi("本次尝试的交接文档", "Handoff for this attempt"),
+              body: attempt.input_summary?.handoff_markdown
+            }
+          ), /* @__PURE__ */ import_react11.default.createElement(Evidence, { label: bi("输入摘要", "Input summary"), value: attempt.input_summary }), /* @__PURE__ */ import_react11.default.createElement(Evidence, { label: bi("执行结论", "Outcome"), value: attempt.output ?? attempt.error }), (attempt.error || attempt.output?.summary) && /* @__PURE__ */ import_react11.default.createElement(
             "p",
             {
               className: `${metaCls} my-1.5 [overflow-wrap:anywhere] ${attempt.error ? "text-err" : "text-muted"}`
             },
             attempt.error || attempt.output.summary
-          ), attempt.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(
+          ), attempt.session_id && /* @__PURE__ */ import_react11.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react11.default.createElement(
             PrimButton,
             {
               onClick: () => openSession({
@@ -2045,7 +2106,7 @@ window.__ModuleLoader__.load({
         function TaskGraph({ run, openSession, inspectedTask }) {
           const { bi } = useLanguage();
           const tasks = run.tasks ?? [];
-          const [selectedId, setSelectedId] = (0, import_react10.useState)(inspectedTask?.id ?? null);
+          const [selectedId, setSelectedId] = (0, import_react11.useState)(inspectedTask?.id ?? null);
           const selected = tasks.find((task) => task.id === selectedId) ?? tasks.find((task) => task.status === "running" || task.status === "waiting_human") ?? tasks.find((task) => task.status === "failed") ?? tasks.find((task) => task.attempts?.length) ?? tasks[0];
           const nodeWidth = 172;
           const nodeHeight = 96;
@@ -2057,9 +2118,9 @@ window.__ModuleLoader__.load({
             inset: 6,
             hopOver: true
           }) : null;
-          const scroller = (0, import_react10.useRef)(null);
-          const [overflowing, setOverflowing] = (0, import_react10.useState)(false);
-          (0, import_react10.useEffect)(() => {
+          const scroller = (0, import_react11.useRef)(null);
+          const [overflowing, setOverflowing] = (0, import_react11.useState)(false);
+          (0, import_react11.useEffect)(() => {
             const el = scroller.current;
             if (!el) return void 0;
             const measure = () => setOverflowing(el.scrollWidth > el.clientWidth + 2);
@@ -2068,7 +2129,7 @@ window.__ModuleLoader__.load({
             observer.observe(el);
             return () => observer.disconnect();
           }, [layout?.width, tasks.length]);
-          (0, import_react10.useEffect)(() => {
+          (0, import_react11.useEffect)(() => {
             const el = scroller.current;
             if (!el || !selected) return;
             const node = el.querySelector('[data-selected="true"]');
@@ -2090,7 +2151,7 @@ window.__ModuleLoader__.load({
           }
           const attempts = selected.attempts ?? [];
           const selectedTone = STATUS_META[selected.status]?.color ?? T.fg3;
-          return /* @__PURE__ */ import_react10.default.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ import_react10.default.createElement("div", { className: "relative" }, /* @__PURE__ */ import_react10.default.createElement(
+          return /* @__PURE__ */ import_react11.default.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ import_react11.default.createElement("div", { className: "relative" }, /* @__PURE__ */ import_react11.default.createElement(
             "div",
             {
               ref: scroller,
@@ -2101,13 +2162,13 @@ window.__ModuleLoader__.load({
                 "Task dependency graph, scroll horizontally"
               )
             },
-            /* @__PURE__ */ import_react10.default.createElement(
+            /* @__PURE__ */ import_react11.default.createElement(
               "div",
               {
                 className: "relative",
                 style: { width: layout.width, height: layout.height }
               },
-              /* @__PURE__ */ import_react10.default.createElement(
+              /* @__PURE__ */ import_react11.default.createElement(
                 "svg",
                 {
                   width: layout.width,
@@ -2118,7 +2179,7 @@ window.__ModuleLoader__.load({
                 layout.edges.map((edge) => {
                   const onChain = chain.has(edge.toId) && chain.has(edge.fromId);
                   const active = edge.toId === selected.id || edge.fromId === selected.id;
-                  return /* @__PURE__ */ import_react10.default.createElement(
+                  return /* @__PURE__ */ import_react11.default.createElement(
                     "path",
                     {
                       key: edge.key,
@@ -2137,7 +2198,7 @@ window.__ModuleLoader__.load({
                 const tone = STATUS_META[task.status]?.color ?? T.fg3;
                 const onChain = chain.has(task.id);
                 const lastAttempt = (task.attempts ?? []).at(-1);
-                return /* @__PURE__ */ import_react10.default.createElement(
+                return /* @__PURE__ */ import_react11.default.createElement(
                   "button",
                   {
                     key: task.id,
@@ -2155,41 +2216,41 @@ window.__ModuleLoader__.load({
                       borderLeft: `3px solid ${tone}`
                     }
                   },
-                  /* @__PURE__ */ import_react10.default.createElement("b", { className: "line-clamp-2 text-[13px] leading-[1.25]" }, task.title),
-                  /* @__PURE__ */ import_react10.default.createElement("div", { className: "truncate text-[11px] text-caption mt-[3px] mb-1" }, [
+                  /* @__PURE__ */ import_react11.default.createElement("b", { className: "line-clamp-2 text-[13px] leading-[1.25]" }, task.title),
+                  /* @__PURE__ */ import_react11.default.createElement("div", { className: "truncate text-[11px] text-caption mt-[3px] mb-1" }, [
                     task.owner_role,
                     task.attempt_count ? `×${task.attempt_count}` : null,
                     formatElapsed(lastAttempt?.duration_ms)
                   ].filter(Boolean).join(" · ")),
-                  /* @__PURE__ */ import_react10.default.createElement("div", { className: "flex items-center gap-[5px] flex-wrap" }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[11px] text-caption" }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[11px] text-accent" }, `+${task.subagents.length} sub`))
+                  /* @__PURE__ */ import_react11.default.createElement("div", { className: "flex items-center gap-[5px] flex-wrap" }, /* @__PURE__ */ import_react11.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react11.default.createElement("span", { className: "text-[11px] text-caption" }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react11.default.createElement("span", { className: "text-[11px] text-accent" }, `+${task.subagents.length} sub`))
                 );
               })
             )
-          ), overflowing && /* @__PURE__ */ import_react10.default.createElement(
+          ), overflowing && /* @__PURE__ */ import_react11.default.createElement(
             "div",
             {
               "aria-hidden": true,
               className: "absolute top-0 right-0 bottom-0 w-10 pointer-events-none bg-[linear-gradient(to_right,transparent,var(--wb-paper,rgba(0,0,0,.04)))]"
             }
-          )), /* @__PURE__ */ import_react10.default.createElement("div", { className: "text-[11px] text-caption mt-0.5" }, overflowing ? bi(
+          )), /* @__PURE__ */ import_react11.default.createElement("div", { className: "text-[11px] text-caption mt-0.5" }, overflowing ? bi(
             "横向滚动查看完整依赖链，点击节点查看步骤详情",
             "Scroll horizontally for the full chain; select a node for details"
-          ) : bi("点击节点查看步骤详情", "Select a node for details")), /* @__PURE__ */ import_react10.default.createElement(
+          ) : bi("点击节点查看步骤详情", "Select a node for details")), /* @__PURE__ */ import_react11.default.createElement(
             "section",
             {
               key: selected.id,
               className: "py-[10px] px-3 mt-2.5 bg-paper rounded-inner",
               style: { borderLeft: `3px solid ${selectedTone}` }
             },
-            /* @__PURE__ */ import_react10.default.createElement("div", { className: "flex items-baseline gap-[9px] flex-wrap pb-[7px]" }, /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-[13px]" }, selected.title), /* @__PURE__ */ import_react10.default.createElement(Pill, { s: selected.status }), selected.executor && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `exec:${selected.executor}`, compact: true }), selected.model_route && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `route:${selected.model_route}`, compact: true }), selected.verifier_profile && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `verify:${selected.verifier_profile}`, compact: true }), Array.isArray(selected.subagents) && selected.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement(
+            /* @__PURE__ */ import_react11.default.createElement("div", { className: "flex items-baseline gap-[9px] flex-wrap pb-[7px]" }, /* @__PURE__ */ import_react11.default.createElement("b", { className: "text-[13px]" }, selected.title), /* @__PURE__ */ import_react11.default.createElement(Pill, { s: selected.status }), selected.executor && /* @__PURE__ */ import_react11.default.createElement(TagChip, { tag: `exec:${selected.executor}`, compact: true }), selected.model_route && /* @__PURE__ */ import_react11.default.createElement(TagChip, { tag: `route:${selected.model_route}`, compact: true }), selected.verifier_profile && /* @__PURE__ */ import_react11.default.createElement(TagChip, { tag: `verify:${selected.verifier_profile}`, compact: true }), Array.isArray(selected.subagents) && selected.subagents.length > 0 && /* @__PURE__ */ import_react11.default.createElement(
               TagChip,
               {
                 tag: `subagents:${selected.subagents.length}`,
                 compact: true
               }
-            ), /* @__PURE__ */ import_react10.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[12px] text-caption" }, bi("节点时间线", "Task timeline"))),
-            selected.depends_on?.length > 0 && /* @__PURE__ */ import_react10.default.createElement("div", { className: "text-[12px] text-caption mb-[7px]" }, `${bi("依赖 · ", "Depends on · ")}${selected.depends_on.map((id) => layout.byId.get(id)?.title ?? id).join(", ")}`),
-            attempts.length ? attempts.map((attempt, index) => /* @__PURE__ */ import_react10.default.createElement(
+            ), /* @__PURE__ */ import_react11.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react11.default.createElement("span", { className: "text-[12px] text-caption" }, bi("节点时间线", "Task timeline"))),
+            selected.depends_on?.length > 0 && /* @__PURE__ */ import_react11.default.createElement("div", { className: "text-[12px] text-caption mb-[7px]" }, `${bi("依赖 · ", "Depends on · ")}${selected.depends_on.map((id) => layout.byId.get(id)?.title ?? id).join(", ")}`),
+            attempts.length ? attempts.map((attempt, index) => /* @__PURE__ */ import_react11.default.createElement(
               AttemptEvidence,
               {
                 key: attempt.number,
@@ -2198,11 +2259,11 @@ window.__ModuleLoader__.load({
                 openSession,
                 open: attempt.number === inspectedTask?.inspected_attempt && selected.id === inspectedTask?.id || index === attempts.length - 1
               }
-            )) : /* @__PURE__ */ import_react10.default.createElement("div", { className: "text-[12px] text-caption" }, selected.attempt_count ? bi(
+            )) : /* @__PURE__ */ import_react11.default.createElement("div", { className: "text-[12px] text-caption" }, selected.attempt_count ? bi(
               `已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`,
               `${selected.attempt_count} attempt(s) counted; structured details were not captured`
             ) : bi("暂无执行尝试", "No execution attempts recorded")),
-            !attempts.length && selected.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(PrimButton, { onClick: () => openSession(selected) }, bi("查看提示词与会话", "Open prompt and conversation")))
+            !attempts.length && selected.session_id && /* @__PURE__ */ import_react11.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react11.default.createElement(PrimButton, { onClick: () => openSession(selected) }, bi("查看提示词与会话", "Open prompt and conversation")))
           ));
         }
         function WorkflowGraph({ workflow }) {
@@ -2218,7 +2279,7 @@ window.__ModuleLoader__.load({
             rowGap: 12,
             inset: 5
           });
-          return /* @__PURE__ */ import_react10.default.createElement(
+          return /* @__PURE__ */ import_react11.default.createElement(
             "div",
             {
               className: "overflow-auto py-1",
@@ -2228,7 +2289,7 @@ window.__ModuleLoader__.load({
                 "Workflow dependency graph, scroll horizontally"
               )
             },
-            /* @__PURE__ */ import_react10.default.createElement("div", { className: "relative", style: { width: layout.width, height: layout.height } }, /* @__PURE__ */ import_react10.default.createElement(
+            /* @__PURE__ */ import_react11.default.createElement("div", { className: "relative", style: { width: layout.width, height: layout.height } }, /* @__PURE__ */ import_react11.default.createElement(
               "svg",
               {
                 width: layout.width,
@@ -2236,7 +2297,7 @@ window.__ModuleLoader__.load({
                 "aria-hidden": "true",
                 className: "absolute inset-0 pointer-events-none"
               },
-              layout.edges.map((edge) => /* @__PURE__ */ import_react10.default.createElement(
+              layout.edges.map((edge) => /* @__PURE__ */ import_react11.default.createElement(
                 "path",
                 {
                   key: edge.key,
@@ -2248,21 +2309,21 @@ window.__ModuleLoader__.load({
               ))
             ), tasks.map((task) => {
               const { x, y } = layout.positions.get(task.id);
-              return /* @__PURE__ */ import_react10.default.createElement(
+              return /* @__PURE__ */ import_react11.default.createElement(
                 "article",
                 {
                   key: task.id,
                   className: "laep-node absolute overflow-hidden box-border flex flex-col gap-[3px]",
                   style: { left: x, top: y, width: nodeWidth, height: nodeHeight }
                 },
-                /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-[13px]" }, task.title ?? task.id),
-                /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[12px] text-caption" }, task.role ?? task.type ?? ""),
-                /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[12px] text-caption" }, [
+                /* @__PURE__ */ import_react11.default.createElement("b", { className: "text-[13px]" }, task.title ?? task.id),
+                /* @__PURE__ */ import_react11.default.createElement("span", { className: "text-[12px] text-caption" }, task.role ?? task.type ?? ""),
+                /* @__PURE__ */ import_react11.default.createElement("span", { className: "text-[12px] text-caption" }, [
                   task.executor && `exec:${task.executor}`,
                   task.model_route && `model:${task.model_route}`,
                   task.tool_policy
                 ].filter(Boolean).join(" · ") || "—"),
-                /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[11px] text-caption" }, [
+                /* @__PURE__ */ import_react11.default.createElement("span", { className: "text-[11px] text-caption" }, [
                   bi(
                     `${task.acceptance?.length ?? 0} 项验收标准`,
                     `${task.acceptance?.length ?? 0} acceptance criteria`
@@ -2327,10 +2388,10 @@ window.__ModuleLoader__.load({
             succeeded: bi("所有必要步骤已结束。", "All required steps are complete."),
             cancelled: bi("此运行已取消。", "This run was cancelled.")
           }[run.status];
-          return /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-brief" }, tasks.length > 0 && /* @__PURE__ */ import_react11.default.createElement("label", { className: "laep-progress" }, /* @__PURE__ */ import_react11.default.createElement("span", null, bi(
+          return /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-brief" }, tasks.length > 0 && /* @__PURE__ */ import_react12.default.createElement("label", { className: "laep-progress" }, /* @__PURE__ */ import_react12.default.createElement("span", null, bi(
             `已完成 ${completed} / ${tasks.length} 步`,
             `${completed} / ${tasks.length} steps complete`
-          )), /* @__PURE__ */ import_react11.default.createElement(
+          )), /* @__PURE__ */ import_react12.default.createElement(
             "span",
             {
               className: "laep-progress-track",
@@ -2339,7 +2400,7 @@ window.__ModuleLoader__.load({
               "aria-valuemax": tasks.length,
               "aria-valuenow": completed
             },
-            /* @__PURE__ */ import_react11.default.createElement(
+            /* @__PURE__ */ import_react12.default.createElement(
               "span",
               {
                 className: "laep-progress-fill",
@@ -2349,14 +2410,14 @@ window.__ModuleLoader__.load({
                 }
               }
             )
-          )), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-next", "data-status": run.status }, /* @__PURE__ */ import_react11.default.createElement("div", null, /* @__PURE__ */ import_react11.default.createElement("strong", null, !terminal && task?.title || bi("运行进展", "Run progress")), text && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-muted" }, text), !terminal && (task?.error || task?.output?.summary) && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-output" }, task.error || task.output.summary)), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, needsPatch && onPatch && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "primary", onClick: () => onPatch(task.patchset_id) }, bi("查看补丁与审批", "Open patch and approval")), canDecide && (!needsPatch || !onPatch && patchReady === true) && /* @__PURE__ */ import_react11.default.createElement(CheckpointActions, { task, onDone }), onEvidence && !terminal && task && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: onEvidence }, bi("查看步骤证据", "Inspect step evidence")), /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "primary", emphasizePrimary: true }), expandedControls && run.status !== "failed" && /* @__PURE__ */ import_react11.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react11.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "secondary" }))))));
+          )), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-next", "data-status": run.status }, /* @__PURE__ */ import_react12.default.createElement("div", null, /* @__PURE__ */ import_react12.default.createElement("strong", null, !terminal && task?.title || bi("运行进展", "Run progress")), text && /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-muted" }, text), !terminal && (task?.error || task?.output?.summary) && /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-output" }, task.error || task.output.summary)), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-actions" }, needsPatch && onPatch && /* @__PURE__ */ import_react12.default.createElement(PrimButton, { variant: "primary", onClick: () => onPatch(task.patchset_id) }, bi("查看补丁与审批", "Open patch and approval")), canDecide && (!needsPatch || !onPatch && patchReady === true) && /* @__PURE__ */ import_react12.default.createElement(CheckpointActions, { task, onDone }), onEvidence && !terminal && task && /* @__PURE__ */ import_react12.default.createElement(PrimButton, { variant: "text", onClick: onEvidence }, bi("查看步骤证据", "Inspect step evidence")), /* @__PURE__ */ import_react12.default.createElement(RunActionBar, { run, onDone, mode: "primary", emphasizePrimary: true }), expandedControls && run.status !== "failed" && /* @__PURE__ */ import_react12.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react12.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react12.default.createElement(RunActionBar, { run, onDone, mode: "secondary" }))))));
         }
         function RunDetails({ run: data, reload, onPatch, patch, patchReady }) {
           const { openTaskSession, selectedTask } = useWorkspace();
           const { bi, t, fmtTime: fmtTime2 } = useLanguage();
-          const [tab, setTab] = (0, import_react11.useState)("steps");
+          const [tab, setTab] = (0, import_react12.useState)("steps");
           const tasks = data.tasks ?? [];
-          return /* @__PURE__ */ import_react11.default.createElement("section", { className: "laep-sheet laep-run-detail" }, /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-sheet-header" }, /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-meta" }, data.workflow_id, "@", data.workflow_version), /* @__PURE__ */ import_react11.default.createElement(Pill, { s: data.status })), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-record-meta" }, fmtTime2(data.created_at), elapsedOf(data) != null && ` · ${formatElapsed(elapsedOf(data))}`), /* @__PURE__ */ import_react11.default.createElement(
+          return /* @__PURE__ */ import_react12.default.createElement("section", { className: "laep-sheet laep-run-detail" }, /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-sheet-header" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "laep-record-meta" }, data.workflow_id, "@", data.workflow_version), /* @__PURE__ */ import_react12.default.createElement(Pill, { s: data.status })), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-record-meta" }, fmtTime2(data.created_at), elapsedOf(data) != null && ` · ${formatElapsed(elapsedOf(data))}`), /* @__PURE__ */ import_react12.default.createElement(
             RunBrief,
             {
               run: data,
@@ -2365,11 +2426,11 @@ window.__ModuleLoader__.load({
               patchReady,
               onEvidence: () => setTab("evidence")
             }
-          ), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions laep-run-menu" }, patch && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: () => onPatch(patch.id) }, bi("查看补丁", "Open patch")), data.status !== "failed" && /* @__PURE__ */ import_react11.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react11.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run: data, onDone: reload, mode: "secondary" })))), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-segments", role: "group", "aria-label": bi("运行详情", "Run detail") }, [
+          ), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-actions laep-run-menu" }, patch && /* @__PURE__ */ import_react12.default.createElement(PrimButton, { variant: "text", onClick: () => onPatch(patch.id) }, bi("查看补丁", "Open patch")), data.status !== "failed" && /* @__PURE__ */ import_react12.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react12.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react12.default.createElement(RunActionBar, { run: data, onDone: reload, mode: "secondary" })))), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-segments", role: "group", "aria-label": bi("运行详情", "Run detail") }, [
             ["steps", bi("步骤", "Steps")],
             ["evidence", bi("任务证据", "Task evidence")],
             ["history", bi("运行记录", "History")]
-          ].map(([id, label]) => /* @__PURE__ */ import_react11.default.createElement(
+          ].map(([id, label]) => /* @__PURE__ */ import_react12.default.createElement(
             "button",
             {
               key: id,
@@ -2378,22 +2439,28 @@ window.__ModuleLoader__.load({
               onClick: () => setTab(id)
             },
             label
-          ))), tab === "steps" && tasks.map((task) => /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-record", key: task.id }, /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-copy" }, /* @__PURE__ */ import_react11.default.createElement("strong", null, task.title), (task.error || task.output?.summary) && /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-meta line-clamp-2" }, task.error || task.output.summary)), /* @__PURE__ */ import_react11.default.createElement(Pill, { s: task.status }), task.session_id && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: () => openTaskSession(task) }, t("conversation")))), tab === "evidence" && /* @__PURE__ */ import_react11.default.createElement(import_react11.default.Fragment, null, /* @__PURE__ */ import_react11.default.createElement(UsageMeter, { usage: sumTasksUsage(tasks) }), /* @__PURE__ */ import_react11.default.createElement(
+          ))), tab === "steps" && tasks.map((task) => /* @__PURE__ */ import_react12.default.createElement("article", { key: task.id }, /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-record" }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "laep-record-copy" }, /* @__PURE__ */ import_react12.default.createElement("strong", null, task.title), (task.report?.summary || task.error || task.output?.summary) && /* @__PURE__ */ import_react12.default.createElement("span", { className: "laep-record-meta line-clamp-2" }, task.report?.summary || task.error || task.output.summary)), /* @__PURE__ */ import_react12.default.createElement(Pill, { s: task.status }), task.session_id && /* @__PURE__ */ import_react12.default.createElement(PrimButton, { variant: "text", onClick: () => openTaskSession(task) }, t("conversation"))), task.report?.sections.length > 0 && /* @__PURE__ */ import_react12.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react12.default.createElement("summary", null, bi("阶段报告", "Stage report")), /* @__PURE__ */ import_react12.default.createElement(StageReport, { report: task.report, summary: false })), /* @__PURE__ */ import_react12.default.createElement(
+            MarkdownReport,
+            {
+              title: bi("交接文档", "Handoff document"),
+              body: task.input_handoff_markdown
+            }
+          ))), tab === "evidence" && /* @__PURE__ */ import_react12.default.createElement(import_react12.default.Fragment, null, /* @__PURE__ */ import_react12.default.createElement(UsageMeter, { usage: sumTasksUsage(tasks) }), /* @__PURE__ */ import_react12.default.createElement(
             TaskGraph,
             {
               run: data,
               openSession: openTaskSession,
               inspectedTask: selectedTask
             }
-          ), /* @__PURE__ */ import_react11.default.createElement(Evidence, { label: bi("工作流配置", "Workflow recipe"), value: data.definition })), tab === "history" && /* @__PURE__ */ import_react11.default.createElement(Timeline, { events: data.events ?? [], tasks, empty: t("noHistory") }));
+          ), /* @__PURE__ */ import_react12.default.createElement(Evidence, { label: bi("工作流配置", "Workflow recipe"), value: data.definition })), tab === "history" && /* @__PURE__ */ import_react12.default.createElement(Timeline, { events: data.events ?? [], tasks, empty: t("noHistory") }));
         }
         function Runs() {
           const { runs, itemTitle, openRun } = useWorkspace();
           const { bi, relTime: relTime2 } = useLanguage();
-          const [status, setStatus] = (0, import_react11.useState)("all");
+          const [status, setStatus] = (0, import_react12.useState)("all");
           const allowed = STATUS_FILTERS.find(([id]) => id === status)?.[2];
           const visible = runs.filter((run) => !allowed || allowed.includes(run.status));
-          return /* @__PURE__ */ import_react11.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react11.default.createElement(
+          return /* @__PURE__ */ import_react12.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react12.default.createElement(
             "select",
             {
               className: "laep-select",
@@ -2401,10 +2468,10 @@ window.__ModuleLoader__.load({
               value: status,
               onChange: (event) => setStatus(event.target.value)
             },
-            STATUS_FILTERS.map(([id, label]) => /* @__PURE__ */ import_react11.default.createElement("option", { key: id, value: id }, bi(...label)))
-          ), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-options" }, visible.map((run) => {
+            STATUS_FILTERS.map(([id, label]) => /* @__PURE__ */ import_react12.default.createElement("option", { key: id, value: id }, bi(...label)))
+          ), /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-paged-list" }, /* @__PURE__ */ import_react12.default.createElement(PagedRows, { key: status, rows: visible }, (run) => {
             const next = nextTask(run.tasks ?? []);
-            return /* @__PURE__ */ import_react11.default.createElement(
+            return /* @__PURE__ */ import_react12.default.createElement(
               "button",
               {
                 type: "button",
@@ -2412,267 +2479,19 @@ window.__ModuleLoader__.load({
                 key: run.id,
                 onClick: () => openRun(run.id, run.work_item_id)
               },
-              /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(itemTitle(run.work_item_id))),
-              /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-meta" }, /* @__PURE__ */ import_react11.default.createElement(Pill, { s: run.status }), next?.title ?? run.workflow_id, " · ", relTime2(run.created_at)),
-              next?.error && /* @__PURE__ */ import_react11.default.createElement("span", { className: "laep-record-meta line-clamp-1" }, next.error)
+              /* @__PURE__ */ import_react12.default.createElement("span", { className: "laep-record-title" }, stripMockPrefix(itemTitle(run.work_item_id))),
+              /* @__PURE__ */ import_react12.default.createElement("span", { className: "laep-record-meta" }, /* @__PURE__ */ import_react12.default.createElement(Pill, { s: run.status }), next?.title ?? run.workflow_id, " · ", relTime2(run.created_at)),
+              next?.error && /* @__PURE__ */ import_react12.default.createElement("span", { className: "laep-record-meta line-clamp-1" }, next.error)
             );
-          }), !visible.length && /* @__PURE__ */ import_react11.default.createElement(EmptyState, null, bi("没有符合条件的运行。", "No runs match this filter."))));
+          }), !visible.length && /* @__PURE__ */ import_react12.default.createElement(EmptyState, null, bi("没有符合条件的运行。", "No runs match this filter."))));
         }
 
         // client-src/patch-review.jsx
         var import_react13 = __toESM(require("react"), 1);
-
-        // client-src/diff-viewer.jsx
-        var import_react12 = __toESM(require("react"), 1);
-        var DiffViewerContext = (0, import_react12.createContext)(null);
-        var DIFF_THEME_TOKENS = [
-          "--dsw-alias-bg-base",
-          "--dsw-alias-bg-layer-1",
-          "--dsw-alias-bg-layer-2",
-          "--dsw-alias-bg-module-platform",
-          "--dsw-alias-border-l1",
-          "--dsw-alias-border-l2",
-          "--dsw-alias-label-primary",
-          "--dsw-alias-label-secondary",
-          "--dsw-alias-label-tertiary",
-          "--dsw-alias-link",
-          "--dsw-alias-code-diff-added",
-          "--dsw-alias-code-diff-deleted",
-          "--dsw-alias-file-diff-added-bg",
-          "--dsw-alias-file-diff-added-gutter",
-          "--dsw-alias-file-diff-added-marker",
-          "--dsw-alias-file-diff-deleted-bg",
-          "--dsw-alias-file-diff-deleted-gutter",
-          "--dsw-alias-file-diff-deleted-marker"
-        ];
-        function copyThemeTo(target) {
-          if (!target?.document?.body) return;
-          const source = getComputedStyle(document.body);
-          const root = target.document.documentElement;
-          for (const token of DIFF_THEME_TOKENS) {
-            const value = source.getPropertyValue(token).trim();
-            if (value) root.style.setProperty(token, value);
-          }
-          const dark = document.body.getAttribute("data-ds-dark-theme");
-          if (dark != null) target.document.body.setAttribute("data-ds-dark-theme", dark);
-          else target.document.body.removeAttribute("data-ds-dark-theme");
-        }
-        var diffStyles = `
-            .laep-diff {
-                background: var(--dsw-alias-bg-base, #0b1017);
-                color: var(--dsw-alias-label-primary, #e8eef6);
-                font: 13px/1.55 system-ui;
-            }
-            .laep-diff header {
-                position: sticky; top: 0; z-index: 1;
-                display: flex; gap: 12px; align-items: center; justify-content: space-between;
-                background: var(--dsw-alias-bg-layer-2, #101a26);
-                padding: 10px 16px;
-                border-bottom: 1px solid var(--dsw-alias-border-l2, #263649);
-                font-weight: 600;
-            }
-            .laep-diff header button {
-                background: transparent;
-                border: 1px solid var(--dsw-alias-border-l2, #263649);
-                border-radius: 6px;
-                color: var(--dsw-alias-label-primary, #e8eef6);
-                font: inherit; font-size: 12px;
-                padding: 3px 10px; cursor: pointer;
-            }
-            .laep-diff main {
-                display: grid;
-                grid-template-columns: minmax(110px, 250px) minmax(0, 1fr);
-                min-height: calc(100vh - 44px);
-            }
-            .laep-diff aside {
-                position: sticky; top: 44px; align-self: start;
-                height: calc(100vh - 72px);
-                padding: 12px 14px;
-                border-right: 1px solid var(--dsw-alias-border-l2, #263649);
-                overflow: auto;
-            }
-            .laep-diff aside a {
-                display: block; color: var(--dsw-alias-link, #9abce6);
-                padding: 5px 4px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; overflow-wrap: anywhere;
-            }
-            .laep-diff aside a:hover { text-decoration: underline; }
-            .laep-diff section { padding: 12px 16px; min-width: 0; }
-            .laep-diff article {
-                margin: 0 0 16px;
-                border: 1px solid var(--dsw-alias-border-l2, #263649);
-                border-radius: 8px; overflow: hidden;
-                scroll-margin-top: 44px;
-            }
-            .laep-diff h3 {
-                font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; padding: 8px 12px;
-                background: var(--dsw-alias-bg-module-platform, #162231);
-                border-bottom: 1px solid var(--dsw-alias-border-l2, #263649);
-                display: flex; gap: 10px; align-items: baseline;
-            }
-            .laep-diff h3 .stat { color: var(--dsw-alias-label-tertiary, #91a3b8); font-weight: 400; }
-            .laep-diff .code { overflow: auto; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
-            .laep-diff .row {
-                display: grid;
-                grid-template-columns: 46px 46px 16px minmax(0, 1fr);
-                min-width: max-content;
-            }
-            .laep-diff .row > span { padding: 0 4px; white-space: pre; }
-            .laep-diff .no {
-                text-align: right;
-                color: var(--dsw-alias-label-tertiary, #91a3b8);
-                user-select: none;
-            }
-            .laep-diff .marker { text-align: center; user-select: none; }
-            .laep-diff .row.full { grid-template-columns: minmax(0, 1fr); }
-            .laep-diff .add { background: var(--dsw-alias-file-diff-added-bg, #123324); }
-            .laep-diff .add .marker, .laep-diff .add .no {
-                color: var(--dsw-alias-file-diff-added-marker, #9be2bd);
-            }
-            .laep-diff .del { background: var(--dsw-alias-file-diff-deleted-bg, #3b2026); }
-            .laep-diff .del .marker, .laep-diff .del .no {
-                color: var(--dsw-alias-file-diff-deleted-marker, #ffb1b7);
-            }
-            .laep-diff .hunk {
-                color: var(--dsw-alias-link, #8db9f1);
-                background: var(--dsw-alias-bg-layer-1, #101a26);
-                border-block: 1px solid var(--dsw-alias-border-l2, #263649);
-            }
-            .laep-diff .meta { color: var(--dsw-alias-label-tertiary, #91a3b8); }
-        `;
-        var META_LINE = /^(diff --git |index |--- |\+\+\+ |new file mode |deleted file mode |similarity index |rename |old mode |new mode )/;
-        var HUNK_LINE = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
-        function annotate(lines) {
-          let oldNo = 0;
-          let newNo = 0;
-          return lines.map((line) => {
-            if (HUNK_LINE.test(line)) {
-              const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-              oldNo = Number(hunk?.[1] ?? 0);
-              newNo = Number(hunk?.[2] ?? 0);
-              return { line, kind: "hunk" };
-            }
-            if (META_LINE.test(line) || line.startsWith("\\")) return { line, kind: "meta" };
-            if (line.startsWith("+")) return { line, kind: "add", old: "", next: newNo++ };
-            if (line.startsWith("-")) return { line, kind: "del", old: oldNo++, next: "" };
-            return { line, kind: "ctx", old: oldNo++, next: newNo++ };
-          });
-        }
-        function diffFiles(diff, metadataLabel) {
-          const files = [];
-          let current;
-          for (const line of String(diff ?? "").split("\n")) {
-            const match = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-            if (match || !current) {
-              current = { name: match?.[2] ?? metadataLabel, lines: [] };
-              files.push(current);
-            }
-            current.lines.push(line);
-          }
-          return files;
-        }
-        function DiffViewer({ diff, id, title, onClose }) {
-          const { bi } = useLanguage();
-          const files = diffFiles(diff, bi("Diff 元信息", "Diff metadata"));
-          return /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react12.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: var(--dsw-alias-bg-base, #0b1017); }" + diffStyles), /* @__PURE__ */ import_react12.default.createElement("header", null, /* @__PURE__ */ import_react12.default.createElement("span", null, title), onClose && /* @__PURE__ */ import_react12.default.createElement("button", { type: "button", onClick: onClose }, bi("关闭", "Close"))), /* @__PURE__ */ import_react12.default.createElement("main", null, /* @__PURE__ */ import_react12.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react12.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react12.default.createElement("section", null, files.map(({ name, lines }, index) => {
-            const rows = annotate(lines);
-            const added = rows.filter((row) => row.kind === "add").length;
-            const removed = rows.filter((row) => row.kind === "del").length;
-            return /* @__PURE__ */ import_react12.default.createElement("article", { key: index, id: `${id}-${index}` }, /* @__PURE__ */ import_react12.default.createElement("h3", null, /* @__PURE__ */ import_react12.default.createElement("span", null, name), /* @__PURE__ */ import_react12.default.createElement("span", { className: "stat" }, `+${added} −${removed}`)), /* @__PURE__ */ import_react12.default.createElement("div", { className: "code" }, rows.map((row, rowIndex) => {
-              if (row.kind === "hunk" || row.kind === "meta") {
-                return /* @__PURE__ */ import_react12.default.createElement(
-                  "div",
-                  {
-                    key: rowIndex,
-                    className: `row full ${row.kind}`
-                  },
-                  /* @__PURE__ */ import_react12.default.createElement("span", null, row.line || " ")
-                );
-              }
-              return /* @__PURE__ */ import_react12.default.createElement("div", { key: rowIndex, className: `row ${row.kind}` }, /* @__PURE__ */ import_react12.default.createElement("span", { className: "no" }, row.old), /* @__PURE__ */ import_react12.default.createElement("span", { className: "no" }, row.next), /* @__PURE__ */ import_react12.default.createElement("span", { className: "marker" }, row.kind === "add" ? "+" : row.kind === "del" ? "−" : ""), /* @__PURE__ */ import_react12.default.createElement("span", null, row.line || " "));
-            })));
-          }))));
-        }
-        function DiffViewerProvider({ children }) {
-          const { createPortal } = useHost();
-          const [popups, setPopups] = (0, import_react12.useState)([]);
-          const [inline, setInline] = (0, import_react12.useState)(null);
-          const windows = (0, import_react12.useRef)(/* @__PURE__ */ new Map());
-          const sequence = (0, import_react12.useRef)(0);
-          (0, import_react12.useEffect)(() => {
-            const opened = windows.current;
-            return () => {
-              for (const [popup, onClose] of opened) {
-                popup.removeEventListener("pagehide", onClose);
-                popup.close();
-              }
-              opened.clear();
-            };
-          }, []);
-          (0, import_react12.useEffect)(() => {
-            if (!popups.length) return;
-            const observer = new MutationObserver(() => {
-              for (const [popup] of windows.current) {
-                if (!popup.closed) copyThemeTo(popup);
-              }
-            });
-            observer.observe(document.body, {
-              attributes: true,
-              attributeFilter: ["data-ds-dark-theme", "class", "style"]
-            });
-            return () => observer.disconnect();
-          }, [popups.length]);
-          (0, import_react12.useEffect)(() => {
-            if (!inline) return;
-            const onKey = (event) => {
-              if (event.key === "Escape") setInline(null);
-            };
-            window.addEventListener("keydown", onKey);
-            return () => window.removeEventListener("keydown", onKey);
-          }, [inline]);
-          function open(diff, title) {
-            const id = `laep-diff-${sequence.current++}`;
-            const popup = createPortal ? window.open("", "_blank") : null;
-            if (!popup) {
-              setInline({ id, diff, title });
-              return;
-            }
-            popup.document.title = title;
-            popup.opener = null;
-            copyThemeTo(popup);
-            const close = () => {
-              windows.current.delete(popup);
-              setPopups((previous) => previous.filter((item) => item.id !== id));
-            };
-            windows.current.set(popup, close);
-            popup.addEventListener("pagehide", close, { once: true });
-            setPopups((previous) => [...previous, { id, diff, title, target: popup.document.body }]);
-            popup.focus();
-          }
-          return /* @__PURE__ */ import_react12.default.createElement(DiffViewerContext.Provider, { value: open }, children, popups.map(
-            ({ target, ...viewer }) => createPortal(/* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...viewer }), target, viewer.id)
-          ), inline && /* @__PURE__ */ import_react12.default.createElement(
-            "div",
-            {
-              role: "dialog",
-              "aria-modal": "true",
-              "aria-label": inline.title,
-              onClick: (event) => {
-                if (event.target === event.currentTarget) setInline(null);
-              },
-              className: "fixed inset-0 z-[60] overflow-auto px-[4vw] py-[4vh] bg-[rgba(8,12,20,.5)]"
-            },
-            /* @__PURE__ */ import_react12.default.createElement("div", { className: "rounded-card overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,.35)]" }, /* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) }))
-          ));
-        }
-        function useDiffViewer() {
-          return (0, import_react12.useContext)(DiffViewerContext);
-        }
-
-        // client-src/patch-review.jsx
         var SMALL_CLS = "text-[11px] text-caption";
         function PatchChangedFiles({ files }) {
           if (!files.length) return null;
-          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "bg-inset rounded-inner p-2 mb-2" }, files.map((file, i) => {
+          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "bg-inset rounded-inner p-2 mb-2" }, /* @__PURE__ */ import_react13.default.createElement(PagedRows, { rows: files }, (file, i) => {
             const fp = typeof file === "string" ? file : file.path ?? file.new_path ?? file.old_path ?? "";
             const { dir, base } = splitFilePath(fp);
             return /* @__PURE__ */ import_react13.default.createElement(
@@ -2828,7 +2647,8 @@ window.__ModuleLoader__.load({
             /* @__PURE__ */ import_react13.default.createElement("div", { className: "flex gap-1.5" }, /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "primary", disabled: busy != null, type: "submit" }, bi("确认记录", "Save decision")), /* @__PURE__ */ import_react13.default.createElement(PrimButton, { disabled: busy != null, onClick: onCancel }, t("cancel")))
           );
         }
-        function PatchFindingsList({ findings, busy, onResolve, onLocation }) {
+        var findingPriority = (finding) => finding.resolution_status === "open" ? { critical: 4, high: 3, medium: 2, low: 1 }[finding.severity] ?? 0 : -1;
+        function PatchFindingsList({ findings, busy, onResolve }) {
           const { bi } = useLanguage();
           if (!findings.length) return null;
           return /* @__PURE__ */ import_react13.default.createElement("div", { className: "mt-2.5" }, /* @__PURE__ */ import_react13.default.createElement("div", { className: "text-[12px] font-semibold text-muted mb-1" }, `${bi("审查发现", "Findings")} (${findings.length})`), findings.map((f) => /* @__PURE__ */ import_react13.default.createElement(
@@ -2846,8 +2666,9 @@ window.__ModuleLoader__.load({
               f.severity
             ),
             /* @__PURE__ */ import_react13.default.createElement("span", { className: "text-[12px]" }, f.title),
-            f.file_path && (onLocation ? /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "text", onClick: () => onLocation(f) }, /* @__PURE__ */ import_react13.default.createElement("code", null, f.file_path + (f.line_start ? ":" + f.line_start : ""))) : /* @__PURE__ */ import_react13.default.createElement("code", { className: "text-[11px] text-caption" }, f.file_path + (f.line_start ? ":" + f.line_start : ""))),
+            f.file_path && /* @__PURE__ */ import_react13.default.createElement("code", { className: "basis-full text-meta [overflow-wrap:anywhere]" }, f.file_path, f.line_start ? `:${f.line_start}` : ""),
             f.description && /* @__PURE__ */ import_react13.default.createElement("p", { className: "basis-full text-meta whitespace-pre-wrap [overflow-wrap:anywhere]" }, f.description),
+            (f.evidence || f.suggestion) && /* @__PURE__ */ import_react13.default.createElement("details", { className: "basis-full text-meta" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, bi("证据与修复建议", "Evidence and recommended fix")), f.evidence && /* @__PURE__ */ import_react13.default.createElement("p", { className: "whitespace-pre-wrap [overflow-wrap:anywhere]" }, /* @__PURE__ */ import_react13.default.createElement("strong", null, bi("证据", "Evidence"), " · "), f.evidence), f.suggestion && /* @__PURE__ */ import_react13.default.createElement("p", { className: "whitespace-pre-wrap [overflow-wrap:anywhere]" }, /* @__PURE__ */ import_react13.default.createElement("strong", null, bi("建议", "Recommendation"), " · "), f.suggestion)),
             /* @__PURE__ */ import_react13.default.createElement("span", { className: "text-[11px] text-caption" }, `${f.kind}/${f.reviewer}`),
             /* @__PURE__ */ import_react13.default.createElement("span", { className: "flex-1" }),
             f.resolution_status === "open" && ["critical", "high"].includes(f.severity) ? /* @__PURE__ */ import_react13.default.createElement(
@@ -2864,76 +2685,10 @@ window.__ModuleLoader__.load({
             ) : /* @__PURE__ */ import_react13.default.createElement(Pill, { s: f.resolution_status })
           )));
         }
-        function InlinePatchReview({ diff, findings, busy, onResolve }) {
-          const { bi } = useLanguage();
-          const metadata = bi("Diff 元信息", "Diff metadata");
-          const files = (0, import_react13.useMemo)(() => diff ? diffFiles(diff, metadata) : [], [diff, metadata]);
-          const [selected, setSelected] = (0, import_react13.useState)("");
-          const [focus, setFocus] = (0, import_react13.useState)(null);
-          const [locationNote, setLocationNote] = (0, import_react13.useState)("");
-          const viewer = (0, import_react13.useRef)(null);
-          const current = files.find((file) => file.name === selected) ?? files[0];
-          const lines = (0, import_react13.useMemo)(() => current ? annotate(current.lines) : [], [current]);
-          const focusIndex = focus?.line ? [lines.findIndex((row) => row.next === focus.line), lines.findIndex((row) => row.old === focus.line)].find((index) => index >= 0) : null;
-          const blocking = (finding) => finding.resolution_status === "open" && ["critical", "high"].includes(finding.severity);
-          const orderedFindings = findings.toSorted((a, b) => Number(blocking(b)) - Number(blocking(a)));
-          (0, import_react13.useEffect)(() => {
-            if (!focus) return;
-            const target = focusIndex == null ? viewer.current : viewer.current?.querySelector(`[data-diff-line="${focusIndex}"]`);
-            target?.focus({ preventScroll: true });
-            target?.scrollIntoView({ block: "nearest", inline: "nearest" });
-          }, [focus, focusIndex]);
-          const openLocation = (finding) => {
-            const file = files.find((item) => item.name === finding.file_path || item.lines.includes("--- a/" + finding.file_path));
-            if (!file) {
-              setLocationNote(bi("该文件不在此补丁的差异中。", "This file is outside the patch diff."));
-              return;
-            }
-            setLocationNote("");
-            setSelected(file.name);
-            setFocus({ line: Number(finding.line_start) });
-          };
-          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-inline-review" }, /* @__PURE__ */ import_react13.default.createElement("section", { className: "min-w-0" }, /* @__PURE__ */ import_react13.default.createElement("h3", null, bi("代码差异", "Code diff")), files.length ? /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement("label", { className: "flex flex-wrap gap-2 items-center mb-2" }, bi("变更文件", "Changed file"), /* @__PURE__ */ import_react13.default.createElement(
-            "select",
-            {
-              className: "laep-select max-w-full",
-              value: current.name,
-              onChange: (event) => {
-                setSelected(event.target.value);
-                setFocus(null);
-                setLocationNote("");
-                if (viewer.current) viewer.current.scrollTop = 0;
-              }
-            },
-            files.map(({ name }, index) => /* @__PURE__ */ import_react13.default.createElement("option", { key: index, value: name }, name))
-          )), /* @__PURE__ */ import_react13.default.createElement("div", { ref: viewer, tabIndex: 0, "aria-label": current.name, className: "laep-inline-diff" }, lines.map(({ line, kind, old, next }, index) => /* @__PURE__ */ import_react13.default.createElement(
-            "div",
-            {
-              key: index,
-              className: "laep-inline-diff-row",
-              "data-kind": kind,
-              "data-diff-line": index,
-              "data-highlight": focusIndex === index || void 0,
-              tabIndex: focusIndex === index ? -1 : void 0
-            },
-            /* @__PURE__ */ import_react13.default.createElement("span", { "aria-hidden": "true" }, old ?? ""),
-            /* @__PURE__ */ import_react13.default.createElement("span", { "aria-hidden": "true" }, next ?? ""),
-            /* @__PURE__ */ import_react13.default.createElement("code", null, line || " ")
-          )))) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi("此补丁暂无可显示的代码差异。", "No code diff is available."))), /* @__PURE__ */ import_react13.default.createElement("section", { className: "min-w-0" }, /* @__PURE__ */ import_react13.default.createElement("h3", null, bi("审查发现", "Review findings")), locationNote && /* @__PURE__ */ import_react13.default.createElement("p", { role: "status" }, locationNote), focus?.line > 0 && focusIndex == null && !locationNote && /* @__PURE__ */ import_react13.default.createElement("p", { role: "status" }, bi("这一行未出现在差异中，已打开该文件。", "That line is outside the diff. The file is open.")), orderedFindings.length ? /* @__PURE__ */ import_react13.default.createElement(
-            PatchFindingsList,
-            {
-              findings: orderedFindings,
-              busy,
-              onResolve,
-              onLocation: openLocation
-            }
-          ) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi("暂无审查发现。", "No review findings."))));
-        }
-        function PatchCard({ patch: p, workspacePath: ws, selected = false, inlineReview = false, checkpointActions }) {
-          const openDiffViewer = useDiffViewer();
+        function PatchCard({ patch: p, selected = false, checkpointActions }) {
           const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say, verifiers } = useWorkspace();
-          const { bi, t } = useLanguage();
-          const { api, betterSidebarService } = useHost();
+          const { bi } = useLanguage();
+          const { api, directoryBase } = useHost();
           const [decisionForm, setDecisionForm] = (0, import_react13.useState)(null);
           const [decisionDraft, setDecisionDraft] = (0, import_react13.useState)({
             summary: "",
@@ -3033,7 +2788,6 @@ window.__ModuleLoader__.load({
             await reloadPatch(p.id);
             return { summary: bi("已标记为解决", "Finding resolved") };
           });
-          const sidebarSvc = betterSidebarService();
           const decisionButton = (action, label, variant = "outline") => /* @__PURE__ */ import_react13.default.createElement(
             PrimButton,
             {
@@ -3060,41 +2814,14 @@ window.__ModuleLoader__.load({
             },
             heading,
             /* @__PURE__ */ import_react13.default.createElement("span", { "aria-hidden": "true", className: "laep-record-trailing" }, open ? "⌄" : "›")
-          ), open && /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-patch-content" }, gate ? /* @__PURE__ */ import_react13.default.createElement(PatchGateSummary, { gate }) : /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-muted" }, bi("尚未取得补丁质量门证据。", "Patch gate evidence is unavailable.")), /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-list-toolbar" }, gate?.blocking_findings > 0 ? decisionButton("changes", bi("要求修改", "Request changes"), "primary") : gate && !gate.reviewed && decisionButton("accepted", accept, "primary"), canApprove && !gate.approved && decisionButton("approve", approve, "primary"), !gate && /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "text", onClick: () => reloadPatch(p.id) }, bi("重新读取补丁", "Reload patch")), !inlineReview && /* @__PURE__ */ import_react13.default.createElement(
-            PrimButton,
+          ), open && /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-patch-content" }, gate ? /* @__PURE__ */ import_react13.default.createElement(PatchGateSummary, { gate }) : /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-muted" }, bi("尚未取得补丁质量门证据。", "Patch gate evidence is unavailable.")), /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-list-toolbar" }, gate?.blocking_findings > 0 ? decisionButton("changes", bi("要求修改", "Request changes"), "primary") : gate && !gate.reviewed && decisionButton("accepted", accept, "primary"), canApprove && !gate.approved && decisionButton("approve", approve, "primary"), !gate && /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "text", onClick: () => reloadPatch(p.id) }, bi("重新读取补丁", "Reload patch")), /* @__PURE__ */ import_react13.default.createElement(
+            "a",
             {
-              disabled: busy != null || !(d?.diff || p.diff),
-              onClick: (e) => {
-                e.stopPropagation();
-                openDiffViewer(
-                  d?.diff ?? p.diff ?? "",
-                  `PatchSet #${p.sequence} · ${p.branch ?? "unbranched"}`
-                );
-              }
+              className: "laep-download",
+              download: true,
+              href: new URL(`laep/api/patchsets/${encodeURIComponent(p.id)}/download`, directoryBase()).href
             },
-            bi("查看 Diff", "View diff")
-          ), ws && headSha && sidebarSvc && /* @__PURE__ */ import_react13.default.createElement(
-            PrimButton,
-            {
-              disabled: busy != null,
-              title: t("wtOpenHint"),
-              onClick: (e) => {
-                e.stopPropagation();
-                sidebarSvc.openTab({
-                  type: "diff",
-                  title: `PatchSet #${p.sequence}`,
-                  diff: {
-                    kind: "commit",
-                    hash: headSha.slice(0, 8),
-                    hashFull: headSha,
-                    subject: `PatchSet #${p.sequence}`,
-                    worktree: ws,
-                    repoRoot: ws
-                  }
-                });
-              }
-            },
-            t("wtSidebarDiff")
+            bi("下载补丁", "Download patch")
           ), gate && /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, bi("其他操作", "More actions")), /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-list-toolbar" }, !gate.blocking_findings && decisionButton("changes", bi("要求修改", "Request changes")), decisionButton(
             "test",
             bi("记录测试通过", "Record passing test")
@@ -3109,22 +2836,14 @@ window.__ModuleLoader__.load({
               onSubmit: submitDecision,
               onCancel: () => setDecisionForm(null)
             }
-          )), checkpointActions, inlineReview && d && /* @__PURE__ */ import_react13.default.createElement(
-            InlinePatchReview,
-            {
-              diff: d.diff ?? p.diff,
-              findings,
-              busy,
-              onResolve: resolveFinding
-            }
-          ), !inlineReview && findings.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
+          )), checkpointActions, /* @__PURE__ */ import_react13.default.createElement(MarkdownReport, { title: bi("GitLab MR 正文", "GitLab MR description"), body: d?.merge_request_body }), /* @__PURE__ */ import_react13.default.createElement(MarkdownReport, { title: bi("独立审查消息", "Independent review message"), body: d?.review_body }, d?.review_delivery && /* @__PURE__ */ import_react13.default.createElement("p", null, d.review_delivery.result?.skipped === "head_changed" ? bi("MR 提交已变化，未发布此审查。", "The MR head changed. This review was skipped.") : /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, bi("评论投递", "Comment delivery"), " · ", /* @__PURE__ */ import_react13.default.createElement(Pill, { s: d.review_delivery.status })))), /* @__PURE__ */ import_react13.default.createElement("div", { className: "laep-review-columns" }, /* @__PURE__ */ import_react13.default.createElement("section", { className: "laep-review-findings" }, /* @__PURE__ */ import_react13.default.createElement("h3", null, bi("审查发现", "Review findings"), " · ", findings.length), findings.length ? /* @__PURE__ */ import_react13.default.createElement(
             PatchFindingsList,
             {
-              findings,
+              findings: findings.toSorted((a, b) => findingPriority(b) - findingPriority(a)),
               busy,
               onResolve: resolveFinding
             }
-          ), !inlineReview && /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, changes, " (", changedFiles.length, ")"), /* @__PURE__ */ import_react13.default.createElement(PatchChangedFiles, { files: changedFiles })), /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, evidence), /* @__PURE__ */ import_react13.default.createElement(
+          ) : /* @__PURE__ */ import_react13.default.createElement(EmptyState, null, bi("暂无审查发现。", "No review findings."))), /* @__PURE__ */ import_react13.default.createElement("section", { className: "laep-review-files" }, /* @__PURE__ */ import_react13.default.createElement("h3", null, changes, " · ", changedFiles.length), /* @__PURE__ */ import_react13.default.createElement(PatchChangedFiles, { files: changedFiles }))), /* @__PURE__ */ import_react13.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react13.default.createElement("summary", null, evidence), /* @__PURE__ */ import_react13.default.createElement(
             PatchEvidenceLists,
             {
               reviews,
@@ -3536,9 +3255,7 @@ window.__ModuleLoader__.load({
             {
               key: selectedPatch.id,
               patch: selectedPatch,
-              workspacePath: w.workspace_path,
               selected: true,
-              inlineReview: true,
               checkpointActions: checkpoint ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-run-next", "data-status": "waiting_human" }, /* @__PURE__ */ import_react15.default.createElement("strong", null, bi("维护者检查点", "Maintainer checkpoint")), /* @__PURE__ */ import_react15.default.createElement("p", { className: "laep-checkpoint-hint laep-muted" }, gate?.ready ? bi(
                 "质量门已通过，可以完成此检查点。",
                 "The gate passed. You can complete this checkpoint."
@@ -3694,7 +3411,7 @@ window.__ModuleLoader__.load({
               bi("重试加载", "Try loading again")
             ));
           const refreshIssue = async () => {
-            const detail = await api(`work-items/${w.id}`);
+            const detail = await api(`work-items/${encodeURIComponent(w.id)}?view=summary`);
             setIssueDetail((current) => current?.id === detail.id ? detail : current);
             return detail;
           };
@@ -4374,6 +4091,7 @@ window.__ModuleLoader__.load({
           const [workItemIds, setWorkItemIds] = (0, import_react19.useState)({});
           const rows = data.automations ?? [];
           const runs = data.automationRuns ?? [];
+          const names = new Map(rows.map((row) => [row.id, row.name]));
           function edit(row) {
             setEditing(row?.id ?? "new");
             setDraft(
@@ -4463,7 +4181,7 @@ window.__ModuleLoader__.load({
               className: "font-mono w-full",
               required: true
             }
-          ), /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react19.default.createElement(PrimButton, { type: "submit", disabled: busy != null }, bi("保存", "Save")), /* @__PURE__ */ import_react19.default.createElement(PrimButton, { type: "button", onClick: () => setEditing(null) }, bi("取消编辑", "Cancel"))))), /* @__PURE__ */ import_react19.default.createElement(Section, { title: bi("执行记录", "Run history"), count: runs.length }, runs.length ? runs.map((run) => /* @__PURE__ */ import_react19.default.createElement("article", { key: run.id, className: "border-t border-line py-3" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react19.default.createElement("b", null, rows.find((row) => row.id === run.automation_id)?.name ?? run.automation_id), /* @__PURE__ */ import_react19.default.createElement(
+          ), /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react19.default.createElement(PrimButton, { type: "submit", disabled: busy != null }, bi("保存", "Save")), /* @__PURE__ */ import_react19.default.createElement(PrimButton, { type: "button", onClick: () => setEditing(null) }, bi("取消编辑", "Cancel"))))), /* @__PURE__ */ import_react19.default.createElement(Section, { title: bi("执行记录", "Run history"), count: runs.length }, runs.length ? /* @__PURE__ */ import_react19.default.createElement(PagedRows, { rows: runs }, (run) => /* @__PURE__ */ import_react19.default.createElement("article", { key: run.id, className: "border-t border-line py-3" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react19.default.createElement("b", null, names.get(run.automation_id) ?? run.automation_id), /* @__PURE__ */ import_react19.default.createElement(
             Pill,
             {
               tone: run.status === "completed" ? "succeeded" : run.status
@@ -4486,7 +4204,13 @@ window.__ModuleLoader__.load({
               )
             },
             bi("取消运行", "Cancel run")
-          )), run.error && /* @__PURE__ */ import_react19.default.createElement("p", { role: "alert" }, run.error), run.result && /* @__PURE__ */ import_react19.default.createElement(Evidence, { label: bi("结果", "Result"), value: run.result }))) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi("暂无运行。", "No runs yet."))));
+          )), run.error && /* @__PURE__ */ import_react19.default.createElement("p", { role: "alert" }, run.error), run.result?.step && /* @__PURE__ */ import_react19.default.createElement("p", null, /* @__PURE__ */ import_react19.default.createElement("strong", null, run.result.step)), run.result?.summary && !run.result.report && /* @__PURE__ */ import_react19.default.createElement("p", null, run.result.summary), run.result?.next_step && /* @__PURE__ */ import_react19.default.createElement("p", null, bi("下一步", "Next step"), " · ", run.result.next_step), /* @__PURE__ */ import_react19.default.createElement(StageReport, { report: run.result?.report }), /* @__PURE__ */ import_react19.default.createElement(
+            MarkdownReport,
+            {
+              title: bi("交接文档", "Handoff document"),
+              body: run.result?.handoff_markdown
+            }
+          ), run.result && /* @__PURE__ */ import_react19.default.createElement(Evidence, { label: bi("结果", "Result"), value: run.result }))) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi("暂无运行。", "No runs yet."))));
         }
 
         // client-src/schedules.jsx
@@ -5737,6 +5461,21 @@ window.__ModuleLoader__.load({
             bi(...label)
           )));
         }
+        function WorkspaceRail() {
+          const { view } = useWorkspace();
+          const { navigate, name } = useWorkspaceNavigation();
+          const { bi } = useLanguage();
+          return /* @__PURE__ */ import_react27.default.createElement("nav", { className: "laep-workspace-rail", "aria-label": bi("工作台导航", "Workspace navigation") }, GROUPS.map(({ id, label, views }) => /* @__PURE__ */ import_react27.default.createElement("section", { key: id, "aria-label": bi(...label) }, views.length > 1 && /* @__PURE__ */ import_react27.default.createElement("h2", null, bi(...label)), views.flatMap((id2) => id2 === "operations" ? OPERATIONS : [id2]).map((id2) => /* @__PURE__ */ import_react27.default.createElement(
+            "button",
+            {
+              key: id2,
+              type: "button",
+              "aria-current": view === id2 ? "page" : void 0,
+              onClick: () => navigate(id2)
+            },
+            name(id2)
+          )))));
+        }
         function WorkspaceSections() {
           const { current, group, navigate, name } = useWorkspaceNavigation();
           const { bi } = useLanguage();
@@ -5744,7 +5483,7 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react27.default.createElement(
             "nav",
             {
-              className: "flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line",
+              className: "laep-mobile-sections flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line",
               "aria-label": bi(...group.label)
             },
             group.views.map((id) => /* @__PURE__ */ import_react27.default.createElement(
@@ -5766,7 +5505,7 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react27.default.createElement(
             "nav",
             {
-              className: "inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full",
+              className: "laep-mobile-operations inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full",
               "aria-label": name("operations")
             },
             OPERATIONS.map((id) => /* @__PURE__ */ import_react27.default.createElement(
@@ -5787,7 +5526,7 @@ window.__ModuleLoader__.load({
         var import_react28 = __toESM(require("react"), 1);
 
         // client-src/styles/generated.css
-        var generated_default = "*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }body{--laep-fg3:color-mix(in srgb,var(--dsw-alias-label-tertiary) 72%,var(--dsw-alias-label-primary));--laep-link:color-mix(in srgb,var(--dsw-alias-link) 80%,var(--dsw-alias-label-primary));--laep-accent:color-mix(in srgb,var(--dsw-alias-state-business-primary) 75%,var(--dsw-alias-label-primary));--laep-ok:color-mix(in srgb,var(--dsw-alias-state-success-primary) 60%,var(--dsw-alias-label-primary));--laep-warn:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary));--laep-err:color-mix(in srgb,var(--dsw-alias-state-error-primary) 70%,var(--dsw-alias-label-primary));--laep-idle:var(--dsw-alias-label-secondary);--laep-placeholder:color-mix(in srgb,var(--dsw-alias-label-tertiary) 72%,var(--dsw-alias-label-primary))}body[data-ds-dark-theme]{--laep-fg3:var(--dsw-alias-label-tertiary);--laep-link:var(--dsw-alias-link);--laep-accent:var(--dsw-alias-state-business-primary);--laep-ok:var(--dsw-alias-state-success-primary);--laep-warn:var(--dsw-alias-state-warn-primary);--laep-err:var(--dsw-alias-state-error-primary);--laep-idle:var(--dsw-alias-label-tertiary);--laep-placeholder:var(--dsw-alias-label-secondary)}.laep-panel input::-moz-placeholder{color:var(--laep-placeholder,var(--dsw-alias-label-tertiary,#7a818c));opacity:1}.laep-panel input::placeholder{color:var(--laep-placeholder,var(--dsw-alias-label-tertiary,#7a818c));opacity:1}.laep-create-dialog :is(button,summary,a,input,textarea,select):focus-visible,.laep-workbench :is(button,summary,a,input,textarea,select):focus-visible{outline:2px solid var(--wb-accent);outline-offset:2px}.laep-workbench *,.laep-workbench :after,.laep-workbench :before{box-sizing:border-box}.laep-workbench button,.laep-workbench select,.laep-workbench summary{touch-action:manipulation}@media (prefers-reduced-motion:reduce){.laep-create-dialog *,.laep-workbench *{transition:none!important;animation:none!important}}.laep-workbench{--wb-bg:#f5f7fa;--wb-paper:#fff;--wb-inset:#eef2f6;--wb-ink:var(--dsw-alias-label-primary,#172133);--wb-muted:var(--dsw-alias-label-secondary,#556277);--wb-line:color-mix(in srgb,var(--wb-ink) 11%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 18%,transparent);--wb-hover:color-mix(in srgb,var(--wb-ink) 5%,transparent);--wb-skeleton:color-mix(in srgb,var(--wb-ink) 8%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#2c5cc5);--wb-accent-bg:color-mix(in srgb,var(--wb-accent) 11%,var(--wb-paper));--wb-attention:#9a580d;--wb-attention-bg:color-mix(in srgb,var(--wb-attention) 11%,var(--wb-paper));--wb-error:#b33434;--wb-error-bg:color-mix(in srgb,var(--wb-error) 10%,var(--wb-paper));--wb-ok:#15734e;--wb-ok-bg:color-mix(in srgb,var(--wb-ok) 11%,var(--wb-paper));--wb-shadow-card:0 1px 2px rgba(15,23,42,.04);--wb-shadow-popover:0 8px 24px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.06);--wb-shadow-seg:0 1px 2px rgba(15,23,42,.08);--wb-space:clamp(16px,2.7vw,36px);display:flex;flex-direction:column;container-type:inline-size;position:relative;height:100%;min-width:0;color:var(--wb-ink);background:var(--wb-bg);font:13px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,Segoe UI,sans-serif}body[data-ds-dark-theme] .laep-workbench{--wb-bg:#16181e;--wb-paper:#1e2129;--wb-inset:#171a21;--wb-ink:var(--dsw-alias-label-primary,#edf0f6);--wb-muted:var(--dsw-alias-label-secondary,#9da7b8);--wb-line:color-mix(in srgb,var(--wb-ink) 10%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 18%,transparent);--wb-hover:color-mix(in srgb,var(--wb-ink) 6%,transparent);--wb-skeleton:color-mix(in srgb,var(--wb-ink) 9%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#7aa2ff);--wb-accent-bg:color-mix(in srgb,var(--wb-accent) 16%,var(--wb-paper));--wb-attention:#f0b963;--wb-attention-bg:color-mix(in srgb,var(--wb-attention) 13%,var(--wb-paper));--wb-error:#f28482;--wb-error-bg:color-mix(in srgb,var(--wb-error) 13%,var(--wb-paper));--wb-ok:#5cc995;--wb-ok-bg:color-mix(in srgb,var(--wb-ok) 13%,var(--wb-paper));--wb-shadow-card:0 1px 2px rgba(0,0,0,.24);--wb-shadow-popover:0 12px 32px rgba(0,0,0,.48),0 0 0 1px var(--wb-line-strong);--wb-shadow-seg:0 1px 2px rgba(0,0,0,.34)}.laep-create-dialog{--wb-ink:var(--dsw-alias-label-primary,#172133);--wb-paper:var(--dsw-alias-bg-layer-2,#fff);--wb-inset:#f2f4f8;--wb-muted:var(--dsw-alias-label-secondary,#556277);--wb-line:color-mix(in srgb,var(--wb-ink) 12%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 20%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#2c5cc5);--wb-error:#b33434;font:13px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,Segoe UI,sans-serif;color:var(--wb-ink);background:var(--wb-paper);border:1px solid var(--wb-line-strong);border-radius:13px;box-shadow:0 20px 56px rgba(10,16,28,.28);box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:90dvh;padding:0;overflow:hidden}body[data-ds-dark-theme] .laep-create-dialog{--wb-ink:var(--dsw-alias-label-primary,#edf0f6);--wb-paper:var(--dsw-alias-bg-layer-2,#1e2129);--wb-inset:#16181e;--wb-muted:var(--dsw-alias-label-secondary,#9da7b8);--wb-line:color-mix(in srgb,var(--wb-ink) 11%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 20%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#7aa2ff);--wb-error:#f28482;box-shadow:0 24px 64px rgba(0,0,0,.62)}.laep-create-dialog *,.laep-create-dialog :after,.laep-create-dialog :before{box-sizing:border-box}.laep-create-dialog::backdrop{background:rgba(8,12,22,.56);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}.laep-focus:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#6f9dff);outline-offset:2px;border-radius:4px}.laep-hover{transition:background-color .12s ease-out,border-color .12s ease-out}.laep-hover:hover{background-color:var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.12))}.laep-hover:active{background-color:var(--dsw-alias-interactive-bg-active,hsla(0,0%,50%,.2))}.laep-pulse{animation:laep-pulse 1.4s ease-in-out infinite}@keyframes laep-pulse{0%,to{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}.laep-input{box-sizing:border-box;width:100%;border-radius:7px;border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));padding:.375rem .625rem;color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));line-height:1.45;box-shadow:none;transition:border-color .12s ease-out,background-color .12s ease-out}.laep-input:focus{border-color:var(--wb-accent)}.laep-select{box-sizing:border-box;max-width:100%;border-radius:7px;border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));font:inherit;font-size:13px;line-height:1.45;padding:5px 9px;transition:border-color .12s ease-out,background-color .12s ease-out}.laep-select:hover{border-color:color-mix(in srgb,var(--wb-ink) 28%,transparent)}.laep-select:focus-visible{border-color:var(--wb-accent)}.laep-btn{display:inline-flex;cursor:pointer;align-items:center;justify-content:center;border-radius:7px;border-width:1px;font:inherit;font-size:12px;padding:5px 12px;transition:background-color .12s ease-out,border-color .12s ease-out,color .12s ease-out}.laep-btn-primary{border-color:transparent;background-color:var(--dsw-alias-button-info-fill,#315cc9);font-weight:600;color:var(--dsw-alias-label-on-color,#fff)}.laep-btn-outline{border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:transparent;font-weight:500;color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.laep-btn-danger{color:var(--wb-error,#ad3734);border-color:color-mix(in srgb,var(--wb-error,#ad3734) 45%,transparent);background:color-mix(in srgb,var(--wb-error,#ad3734) 11%,transparent);font-weight:600}.laep-btn-text{border-color:transparent;background-color:transparent;color:var(--wb-accent,var(--laep-link,var(--dsw-alias-link,#315cc9)));padding:4px 6px}.laep-btn-text,.laep-pill{font-weight:500}.laep-pill{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:9999px;padding:2px .5rem;font-size:11px;line-height:1.4;color:var(--tone,var(--wb-muted));background:color-mix(in srgb,var(--tone) 13%,transparent);border:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}.laep-pill-neutral{color:var(--wb-muted);background:var(--wb-inset);border-color:var(--wb-line)}.laep-chip{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:9999px;padding:2px .5rem;font-size:11px;font-weight:600;line-height:1.4;letter-spacing:.2px;color:var(--tone,var(--wb-muted));background:color-mix(in srgb,var(--tone) 12%,transparent);border:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}.laep-chip-md{padding:3px .625rem;font-size:12px;line-height:1.5}.laep-chip-neutral{color:var(--wb-muted);background:var(--wb-inset);border-color:var(--wb-line)}.laep-dot{display:inline-block;flex-shrink:0;border-radius:9999px;background:var(--tone,currentColor)}.laep-node{border-radius:7px;border-width:1px;border-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));padding:9px 11px;min-width:130px;flex:1 1 130px}.laep-brand-glyph{display:grid;gap:3px;width:17px}.laep-brand-glyph i{display:block;height:2.5px;border-radius:1.5px;background:var(--wb-accent)}.laep-brand-glyph i:nth-child(2){width:74%;opacity:.82}.laep-brand-glyph i:nth-child(3){width:48%;opacity:.64}.laep-skeleton-bar{background:linear-gradient(90deg,var(--wb-skeleton,hsla(0,0%,50%,.1)) 25%,color-mix(in srgb,var(--wb-ink,#888) 14%,transparent) 50%,var(--wb-skeleton,hsla(0,0%,50%,.1)) 75%);background-size:220% 100%;animation:laep-shimmer 1.5s ease-in-out infinite}@keyframes laep-shimmer{0%{background-position:100% 0}to{background-position:-100% 0}}.laep-toast{border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));position:absolute;z-index:6;bottom:16px;right:var(--wb-space);max-width:min(460px,calc(100% - 32px));padding:10px 14px;border-left:3px solid var(--wb-accent);border-radius:9px;box-shadow:var(--wb-shadow-popover);white-space:pre-wrap;overflow-wrap:anywhere;animation:laep-toast-in .15s ease-out}@keyframes laep-toast-in{0%{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@container (max-width: 860px){.laep-inbox-grid{grid-template-columns:1fr}}@container (max-width: 680px){.laep-run-grid{grid-template-columns:1fr}.laep-run-options{max-height:210px}.laep-toolbar{gap:10px}.laep-primary-nav button{padding-inline:8px}}@container (max-width: 560px){.laep-toolbar{flex-wrap:wrap;min-height:0;padding-block:8px;row-gap:6px}.laep-toolbar-actions{order:0}.laep-primary-nav{order:1;flex-basis:100%}}@container (max-width: 440px){.laep-sheet{padding:14px}.laep-record{margin-inline:-6px;padding-inline:6px;width:calc(100% + 12px)}}.laep-plain-button,.laep-record,.laep-run-option{color:inherit;border:0;background:transparent;font:inherit;cursor:pointer}.laep-toolbar{padding:0 var(--wb-space);min-height:54px;display:flex;align-items:center;gap:20px;flex:0 0 auto;background:var(--wb-paper);border-bottom:1px solid var(--wb-line);z-index:2}.laep-toolbar-actions{margin-inline-start:auto;display:flex;align-items:center;gap:8px}.laep-primary-nav{display:flex;align-items:center;min-width:0;gap:4px}.laep-primary-nav button{padding:6px 11px;border-radius:7px;border:0;background:transparent;font:inherit;cursor:pointer;white-space:nowrap;color:var(--wb-muted);font-weight:500;transition:background-color .12s ease-out,color .12s ease-out}.laep-primary-nav button:hover{background:var(--wb-hover);color:var(--wb-ink)}.laep-primary-nav button[aria-current]{color:var(--wb-ink);background:var(--wb-accent-bg);font-weight:600}.laep-sheet{min-width:0;padding:18px 20px;background:var(--wb-paper);border:1px solid var(--wb-line);border-radius:11px;box-shadow:var(--wb-shadow-card)}.laep-sheet h2{font-size:15px;line-height:1.4;margin:0;font-weight:600}.laep-sheet-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}.laep-muted{color:var(--wb-muted)}.laep-inbox-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;align-items:start}.laep-inbox-side{display:grid;gap:16px}.laep-queue-tab strong{font-size:11px;margin-inline-start:5px;font-variant-numeric:tabular-nums;color:var(--wb-muted);font-weight:600}.laep-queue-tab[data-alert=true] strong{color:var(--wb-attention)}.laep-queue-tab[data-alert=error] strong{color:var(--wb-error)}.laep-record{display:flex;align-items:center;gap:12px;width:calc(100% + 20px);margin-inline:-10px;padding:11px 10px;border-radius:8px;text-align:start;border-top:1px solid var(--wb-line);transition:background-color .12s ease-out}.laep-record:first-of-type{border-top-color:var(--wb-line)}button.laep-record:hover{background:var(--wb-hover)}.laep-record-icon{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--wb-attention);background:var(--wb-attention-bg);border:1px solid color-mix(in srgb,currentColor 22%,transparent);font-size:13px;font-weight:700}.laep-record-icon[data-tone=failed]{color:var(--wb-error);background:var(--wb-error-bg)}.laep-record-icon[data-tone=active]{color:var(--wb-accent);background:var(--wb-accent-bg)}.laep-record-copy{display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}.laep-record-title{color:var(--wb-ink);font-weight:600;line-height:1.42}.laep-record-meta{color:var(--wb-muted);font-size:12px;line-height:1.45}.laep-record-action{flex:0 0 auto;text-align:end;color:var(--wb-accent);font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;transition:background-color .12s ease-out}button.laep-record:hover .laep-record-action{background:var(--wb-accent-bg)}.laep-side-footer{border-top:1px solid var(--wb-line);margin-top:4px;padding-top:10px}.laep-record-trailing{color:var(--wb-muted);font-size:15px;flex-shrink:0}.laep-inbox-empty{min-height:148px;display:grid;place-content:center;justify-items:center;gap:6px;padding:20px 12px;text-align:center;color:var(--wb-muted);border-top:1px solid var(--wb-line)}.laep-inbox-empty strong{color:var(--wb-ink);font-size:14px}.laep-metric-row{padding-block:10px}.laep-metric-row strong{font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;letter-spacing:-.01em}.laep-delivery-row{flex-wrap:wrap;cursor:default}.laep-delivery-row a{color:var(--wb-accent);text-decoration:none;font-size:12px}.laep-delivery-row a:hover{text-decoration:underline}.laep-run-list .laep-select{width:100%;margin-bottom:10px}.laep-run-options{max-height:min(68vh,620px);overflow-y:auto;display:grid;gap:3px}.laep-run-option{display:grid;gap:5px;border-radius:8px;padding:9px 10px;width:100%;text-align:start;border:1px solid transparent;transition:background-color .12s ease-out,border-color .12s ease-out}.laep-run-option:hover{background:var(--wb-hover)}.laep-run-option[aria-current]{background:var(--wb-accent-bg);border-color:color-mix(in srgb,var(--wb-accent) 32%,transparent)}.laep-run-option .laep-record-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}.laep-run-detail .laep-run-title{font-size:20px;line-height:1.35;font-weight:700;margin:6px 0 4px;overflow-wrap:anywhere;letter-spacing:-.015em}.laep-run-next{border-inline-start:3px solid var(--wb-accent);border-radius:0 9px 9px 0;padding:12px 14px;background:var(--wb-inset);border-top:1px solid var(--wb-line);border-right:1px solid var(--wb-line);border-bottom:1px solid var(--wb-line);overflow-wrap:anywhere}.laep-run-next[data-status=paused],.laep-run-next[data-status=waiting_human]{border-inline-start-color:var(--wb-attention);background:var(--wb-attention-bg)}.laep-run-next[data-status=failed]{border-inline-start-color:var(--wb-error);background:var(--wb-error-bg)}.laep-run-next[data-status=succeeded]{border-inline-start-color:var(--wb-ok);background:var(--wb-ok-bg)}.laep-run-next .laep-run-actions:empty{display:none}.laep-run-next .laep-run-actions{margin-bottom:0}.laep-run-output{white-space:pre-wrap;margin-block-start:6px;color:var(--wb-ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.laep-run-menu{justify-content:flex-start;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--wb-line)}.laep-inline-actions,.laep-run-menu .laep-disclosure{margin-block:0}.laep-inline-actions[open]{flex-basis:100%}.laep-inline-actions>div{margin-top:8px}.laep-run-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}.laep-progress{display:grid;gap:6px;color:var(--wb-muted);font-size:12px;margin-block:14px}.laep-progress-track{width:100%;height:6px;border-radius:999px;background:var(--wb-inset);border:1px solid var(--wb-line);overflow:hidden}.laep-progress-fill{height:100%;border-radius:999px;background:var(--wb-accent);transition:width .22s ease-out}.laep-progress-fill[data-status=succeeded]{background:var(--wb-ok)}.laep-progress-fill[data-status=paused],.laep-progress-fill[data-status=waiting_human]{background:var(--wb-attention)}.laep-progress-fill[data-status=failed]{background:var(--wb-error)}.laep-disclosure{margin-block:12px}.laep-disclosure summary{cursor:pointer;color:var(--wb-muted);font-weight:500;padding:3px 0;transition:color .12s ease-out}.laep-disclosure summary:hover{color:var(--wb-ink)}.laep-detail-stack{display:grid;gap:16px}.laep-dag-surface{background:var(--wb-inset);border:1px solid var(--wb-line);border-radius:9px;padding:10px 12px}.laep-dag-node{transition:background-color .14s ease-out,border-color .14s ease-out,box-shadow .14s ease-out}.laep-dag-node:hover{border-color:var(--wb-line-strong)!important;box-shadow:0 2px 8px rgba(15,23,42,.08)}.laep-patch-heading{border-top:0;padding-top:0;margin-inline:0;width:100%;padding-inline:0}.laep-patch-gate{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:0;list-style:none}.laep-patch-gate li{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:7px;font-size:12px;font-weight:500;color:var(--wb-attention);background:var(--wb-attention-bg);border:1px solid color-mix(in srgb,var(--wb-attention) 25%,transparent)}.laep-patch-gate li[data-complete=true]{color:var(--wb-ok);background:var(--wb-ok-bg);border-color:color-mix(in srgb,var(--wb-ok) 25%,transparent)}.laep-checkpoint-hint{margin:4px 0 8px}.laep-patch-content{padding-block:8px}.laep-patch-identifiers{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:8px 0 0}.laep-patch-identifiers dt{color:var(--wb-muted);font-size:12px}.laep-patch-identifiers dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.laep-criteria-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:8px 0 0}.laep-criteria-list dt{font-weight:600;font-size:12px;color:var(--wb-ink)}.laep-criteria-list dd{margin:0;font-size:12px;color:var(--wb-muted);line-height:1.5}.laep-item-status{justify-content:flex-end;gap:6px}.laep-item-status,.laep-list-toolbar{display:flex;align-items:center;flex-wrap:wrap}.laep-list-toolbar{gap:8px}.laep-sheet>.laep-list-toolbar{margin-bottom:14px}.laep-list-toolbar input{flex:1 1 210px;min-width:140px}.laep-list-filters{margin-block:0}.laep-list-filters[open]{flex-basis:100%}.laep-list-filters .laep-list-toolbar{margin-top:8px}.laep-list-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--wb-line);padding-top:12px;margin-top:4px;color:var(--wb-muted);font-variant-numeric:tabular-nums}.laep-issue-back{margin-bottom:10px;padding:2px 0;color:var(--wb-accent);font-weight:500;display:inline-flex;align-items:center;gap:4px}.laep-issue-back:hover{text-decoration:underline}.laep-issue-header{margin-bottom:16px}.laep-issue-header .laep-issue-title{margin-bottom:10px}.laep-issue-title{font-size:clamp(20px,2.5vw,26px);line-height:1.26;margin:0;font-weight:700;overflow-wrap:anywhere;letter-spacing:-.02em}.laep-create-form{display:flex;flex-direction:column;max-height:90dvh}.laep-create-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px 14px;border-bottom:1px solid var(--wb-line);flex:0 0 auto}.laep-create-head h2{margin:0;font-size:17px;font-weight:650}.laep-create-close{background:transparent;border:0;color:var(--wb-muted);cursor:pointer;width:28px;height:28px;border-radius:6px;font-size:16px;display:inline-flex;align-items:center;justify-content:center}.laep-create-close:hover{background:var(--wb-line);color:var(--wb-ink)}.laep-create-body{flex:1 1 auto;overflow-y:auto;padding:16px 22px}.laep-create-form label>.laep-select{display:block;width:100%;box-sizing:border-box}.laep-create-form textarea{resize:vertical;min-height:76px}.laep-create-form :is(input,textarea)::-moz-placeholder{color:var(--wb-muted);opacity:1}.laep-create-form :is(input,textarea)::placeholder{color:var(--wb-muted);opacity:1}.laep-create-fields{display:flex;flex-wrap:wrap;gap:4px 10px}.laep-create-fields>*{flex:1 1 112px;min-width:0}.laep-create-start{display:flex;align-items:center;gap:7px;margin:10px 0;cursor:pointer}.laep-create-start input{accent-color:var(--wb-accent)}.laep-create-advanced{border-top:1px solid var(--wb-line);padding-top:10px;margin-top:10px}.laep-create-actions{flex:0 0 auto;display:flex;justify-content:flex-end;gap:8px;background:var(--wb-paper);border-top:1px solid var(--wb-line);padding:12px 22px}.laep-create-error{color:var(--wb-error);margin-block:8px;overflow-wrap:anywhere;font-size:12px}.laep-delivery-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(680px,100%);max-width:100%;height:100%;max-height:100%;overflow:auto;background:var(--wb-paper);color:var(--wb-ink);padding:16px;border:1px solid var(--wb-line)}.laep-delivery-drawer::backdrop{background:rgba(0,0,0,.35)}.laep-delivery-drawer-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--wb-line)}.laep-delivery-drawer-header h2,.laep-inline-review h3{margin:0;font-weight:650}.laep-inline-review{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:16px;margin:12px 0}.laep-inline-review h3{margin-bottom:8px}.laep-inline-diff{max-height:64vh;overflow:auto;border:1px solid var(--wb-line);border-radius:6px;background:var(--wb-paper)}.laep-inline-diff-row{display:grid;grid-template-columns:4ch 4ch 1fr;min-width:-moz-max-content;min-width:max-content;font:12px/1.6 ui-monospace,monospace;padding-inline:8px;white-space:pre}.laep-inline-diff-row>span{color:var(--wb-muted)}.laep-inline-diff-row[data-kind=add]{background:color-mix(in srgb,var(--wb-ok) 13%,transparent)}.laep-inline-diff-row[data-kind=del]{background:color-mix(in srgb,var(--wb-error) 13%,transparent)}.laep-inline-diff-row[data-kind=hunk]{color:var(--wb-accent)}.laep-inline-diff-row[data-highlight=true]{outline:2px solid var(--wb-accent);outline-offset:-2px}.laep-workbench[data-narrow=true] .laep-inline-review{grid-template-columns:minmax(0,1fr)}@media (max-width:760px){.laep-inline-review{grid-template-columns:minmax(0,1fr)}}.pointer-events-none{pointer-events:none}.\\!visible{visibility:visible!important}.visible{visibility:visible}.collapse{visibility:collapse}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.bottom-0{bottom:0}.bottom-2\\.5{bottom:.625rem}.left-\\[7px\\]{left:7px}.right-0{right:0}.top-0{top:0}.top-2\\.5{top:.625rem}.top-\\[calc\\(100\\%\\+6px\\)\\]{top:calc(100% + 6px)}.z-10{z-index:10}.z-\\[1\\]{z-index:1}.z-\\[60\\]{z-index:60}.col-span-full{grid-column:1/-1}.m-0{margin:0}.m-5{margin:1.25rem}.mx-\\[7px\\]{margin-left:7px;margin-right:7px}.mx-auto{margin-left:auto;margin-right:auto}.my-1{margin-top:.25rem;margin-bottom:.25rem}.my-1\\.5{margin-top:.375rem;margin-bottom:.375rem}.my-2{margin-top:.5rem;margin-bottom:.5rem}.my-2\\.5{margin-top:.625rem;margin-bottom:.625rem}.my-3{margin-top:.75rem;margin-bottom:.75rem}.-mb-px{margin-bottom:-1px}.-mt-1{margin-top:-.25rem}.mb-0{margin-bottom:0}.mb-1{margin-bottom:.25rem}.mb-1\\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-2\\.5{margin-bottom:.625rem}.mb-3{margin-bottom:.75rem}.mb-3\\.5{margin-bottom:.875rem}.mb-4{margin-bottom:1rem}.mb-\\[18px\\]{margin-bottom:18px}.mb-\\[7px\\]{margin-bottom:7px}.mb-\\[9px\\]{margin-bottom:9px}.ml-1{margin-left:.25rem}.ml-1\\.5{margin-left:.375rem}.ml-2{margin-left:.5rem}.ml-\\[7px\\]{margin-left:7px}.ml-\\[var\\(--depth-indent\\)\\]{margin-left:var(--depth-indent)}.mr-2{margin-right:.5rem}.ms-auto{margin-inline-start:auto}.mt-0\\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\\.5{margin-top:.375rem}.mt-2{margin-top:.5rem}.mt-2\\.5{margin-top:.625rem}.mt-3{margin-top:.75rem}.mt-\\[3px\\]{margin-top:3px}.mt-\\[5px\\]{margin-top:5px}.mt-\\[7px\\]{margin-top:7px}.mt-\\[9px\\]{margin-top:9px}.mt-px{margin-top:1px}.box-border{box-sizing:border-box}.line-clamp-1{-webkit-line-clamp:1}.line-clamp-1,.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical}.line-clamp-2{-webkit-line-clamp:2}.block{display:block}.\\!inline{display:inline!important}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\\.5{height:.375rem}.h-\\[28px\\]{height:28px}.h-full{height:100%}.max-h-\\[260px\\]{max-height:260px}.max-h-\\[360px\\]{max-height:360px}.min-h-0{min-height:0}.min-h-\\[34px\\]{min-height:34px}.w-1\\.5{width:.375rem}.w-10{width:2.5rem}.w-full{width:100%}.w-px{width:1px}.min-w-0{min-width:0}.min-w-\\[122px\\]{min-width:122px}.min-w-\\[30px\\]{min-width:30px}.max-w-\\[1380px\\]{max-width:1380px}.max-w-\\[220px\\]{max-width:220px}.max-w-\\[760px\\]{max-width:760px}.max-w-full{max-width:100%}.flex-1{flex:1 1 0%}.flex-\\[1_1_100\\%\\]{flex:1 1 100%}.flex-\\[1_1_220px\\]{flex:1 1 220px}.flex-\\[1_1_360px\\]{flex:1 1 360px}.basis-full{flex-basis:100%}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-none{list-style-type:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-cols-\\[15px_minmax\\(0\\2c 1fr\\)\\]{grid-template-columns:15px minmax(0,1fr)}.grid-cols-\\[minmax\\(0\\2c \\.9fr\\)_minmax\\(0\\2c 1\\.3fr\\)\\]{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr)}.grid-cols-\\[minmax\\(0\\2c 1\\.4fr\\)_minmax\\(280px\\2c \\.85fr\\)\\]{grid-template-columns:minmax(0,1.4fr) minmax(280px,.85fr)}.grid-cols-\\[minmax\\(0\\2c 1\\.4fr\\)_minmax\\(280px\\2c \\.8fr\\)\\]{grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr)}.grid-cols-\\[minmax\\(0\\2c 128px\\)_minmax\\(0\\2c 1fr\\)_48px\\]{grid-template-columns:minmax(0,128px) minmax(0,1fr) 48px}.grid-cols-\\[repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 220px\\)\\2c 1fr\\)\\)\\]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-3\\.5{gap:.875rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-\\[18px\\]{gap:18px}.gap-\\[3px\\]{gap:3px}.gap-\\[5px\\]{gap:5px}.gap-\\[7px\\]{gap:7px}.gap-\\[9px\\]{gap:9px}.gap-px{gap:1px}.gap-x-2\\.5{-moz-column-gap:.625rem;column-gap:.625rem}.gap-x-\\[18px\\]{-moz-column-gap:18px;column-gap:18px}.gap-y-1{row-gap:.25rem}.gap-y-1\\.5{row-gap:.375rem}.overflow-auto{overflow:auto}.overflow-hidden,.truncate{overflow:hidden}.truncate{text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.rounded-\\[9px\\]{border-radius:9px}.rounded-card{border-radius:10px}.rounded-chip{border-radius:5px}.rounded-full{border-radius:9999px}.rounded-inner{border-radius:7px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-none{border-radius:0}.rounded-r-\\[8px\\]{border-top-right-radius:8px;border-bottom-right-radius:8px}.border{border-width:1px}.border-0{border-width:0}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-l-2{border-left-width:2px}.border-l-\\[3px\\]{border-left-width:3px}.border-r-0{border-right-width:0}.border-t{border-top-width:1px}.border-\\[color-mix\\(in_srgb\\2c var\\(--wb-error\\)_30\\%\\2c transparent\\)\\]{border-color:color-mix(in srgb,var(--wb-error) 30%,transparent)}.border-accent{border-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.border-err{border-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.border-line{border-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.border-line-strong{border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.border-line-strongest{border-color:var(--dsw-alias-border-l3,hsla(0,0%,50%,.32))}.border-transparent{border-color:transparent}.border-warn{border-color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.border-l-err{border-left-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.border-l-line{border-left-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.border-l-line-strong{border-left-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.border-l-warn{border-left-color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.bg-\\[rgba\\(8\\2c 12\\2c 20\\2c \\.5\\)\\]{background-color:rgba(8,12,20,.5)}.bg-accent{background-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.bg-err{background-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.bg-err-soft{background-color:var(--wb-error-bg,rgba(179,52,52,.1))}.bg-inset{background-color:var(--wb-inset,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.08)))}.bg-line{background-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.bg-line-strong{background-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.bg-ok{background-color:var(--wb-ok,var(--laep-ok,var(--dsw-alias-state-success-primary,#167651)))}.bg-paper{background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff))}.bg-transparent{background-color:transparent}.bg-violet{background-color:var(--dsw-alias-state-done-primary,#8b5cf6)}.bg-\\[linear-gradient\\(to_right\\2c transparent\\2c var\\(--wb-paper\\2c rgba\\(0\\2c 0\\2c 0\\2c \\.04\\)\\)\\)\\]{background-image:linear-gradient(to right,transparent,var(--wb-paper,rgba(0,0,0,.04)))}.p-0{padding:0}.p-1\\.5{padding:.375rem}.p-2{padding:.5rem}.p-2\\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-\\[3px\\]{padding:3px}.p-\\[9px\\]{padding:9px}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-\\[18px\\]{padding-left:18px;padding-right:18px}.px-\\[2px\\]{padding-left:2px;padding-right:2px}.px-\\[4vw\\]{padding-left:4vw;padding-right:4vw}.px-\\[7px\\]{padding-left:7px;padding-right:7px}.px-\\[9px\\]{padding-left:9px;padding-right:9px}.px-\\[var\\(--wb-space\\)\\]{padding-left:var(--wb-space);padding-right:var(--wb-space)}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-\\[10px\\]{padding-top:10px;padding-bottom:10px}.py-\\[11px\\]{padding-top:11px;padding-bottom:11px}.py-\\[13px\\]{padding-top:13px;padding-bottom:13px}.py-\\[18px\\]{padding-top:18px;padding-bottom:18px}.py-\\[2px\\]{padding-top:2px;padding-bottom:2px}.py-\\[3px\\]{padding-top:3px;padding-bottom:3px}.py-\\[4vh\\]{padding-top:4vh;padding-bottom:4vh}.py-\\[5px\\]{padding-top:5px;padding-bottom:5px}.py-\\[9px\\]{padding-top:9px;padding-bottom:9px}.pb-1{padding-bottom:.25rem}.pb-1\\.5{padding-bottom:.375rem}.pb-14{padding-bottom:3.5rem}.pb-2{padding-bottom:.5rem}.pb-2\\.5{padding-bottom:.625rem}.pb-\\[7px\\]{padding-bottom:7px}.pb-\\[9px\\]{padding-bottom:9px}.pl-2\\.5{padding-left:.625rem}.pl-\\[18px\\]{padding-left:18px}.pt-1{padding-top:.25rem}.pt-1\\.5{padding-top:.375rem}.pt-2{padding-top:.5rem}.pt-5{padding-top:1.25rem}.pt-\\[5px\\]{padding-top:5px}.text-left{text-align:left}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,monospace}.text-\\[11px\\]{font-size:11px}.text-\\[12px\\]{font-size:12px}.text-\\[13px\\]{font-size:13px}.text-\\[14px\\]{font-size:14px}.text-\\[18px\\]{font-size:18px}.text-\\[25px\\]{font-size:25px}.text-\\[clamp\\(20px\\2c 2\\.5vw\\2c 26px\\)\\]{font-size:clamp(20px,2.5vw,26px)}.text-body{font-size:13px;line-height:1.6}.text-meta{font-size:12px;line-height:1.5}.text-section{font-size:14px;line-height:1.4}.font-\\[650\\],.text-section{font-weight:650}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\\[1\\.25\\]{line-height:1.25}.leading-\\[1\\.26\\]{line-height:1.26}.leading-\\[1\\.2\\]{line-height:1.2}.leading-\\[1\\.4\\]{line-height:1.4}.leading-\\[1\\.55\\]{line-height:1.55}.leading-\\[1\\.6\\]{line-height:1.6}.leading-\\[1\\.7\\]{line-height:1.7}.tracking-\\[-0\\.02em\\]{letter-spacing:-.02em}.tracking-\\[-0\\.5px\\]{letter-spacing:-.5px}.tracking-\\[0\\.01em\\]{letter-spacing:.01em}.tracking-\\[0\\.2px\\]{letter-spacing:.2px}.text-accent{color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.text-caption{color:var(--wb-muted,var(--laep-fg3,var(--dsw-alias-label-tertiary,#667387)))}.text-err{color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.text-inherit{color:inherit}.text-ink{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.text-link{color:var(--wb-accent,var(--laep-link,var(--dsw-alias-link,#315cc9)))}.text-muted{color:var(--wb-muted,var(--dsw-alias-label-secondary,#576479))}.text-ok{color:var(--wb-ok,var(--laep-ok,var(--dsw-alias-state-success-primary,#167651)))}.text-warn{color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.underline{text-decoration-line:underline}.shadow-\\[0_24px_64px_rgba\\(0\\2c 0\\2c 0\\2c \\.35\\)\\]{--tw-shadow:0 24px 64px rgba(0,0,0,.35);--tw-shadow-colored:0 24px 64px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-\\[var\\(--wb-shadow-card\\2c none\\)\\]{--tw-shadow-color:var(--wb-shadow-card,none);--tw-shadow:var(--tw-shadow-colored)}.shadow-\\[var\\(--wb-shadow-popover\\)\\]{--tw-shadow-color:var(--wb-shadow-popover);--tw-shadow:var(--tw-shadow-colored)}.outline{outline-style:solid}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition-\\[background-color\\2c color\\2c border-color\\]{transition-property:background-color,color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[background-color\\2c color\\2c box-shadow\\]{transition-property:background-color,color,box-shadow;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[color\\2c border-color\\]{transition-property:color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[width\\]{transition-property:width;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-\\[120ms\\]{transition-duration:.12s}.\\[font\\:inherit\\]{font:inherit}.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}.\\[scrollbar-gutter\\:stable\\]{scrollbar-gutter:stable}.open\\:bg-hover[open]{background-color:var(--wb-hover,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.1)))}.open\\:text-ink[open]{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.hover\\:bg-hover:hover{background-color:var(--wb-hover,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.1)))}.hover\\:text-ink:hover{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.aria-\\[current\\]\\:border-accent[aria-current]{border-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.aria-\\[current\\]\\:bg-paper[aria-current],.aria-\\[pressed\\=true\\]\\:bg-paper[aria-pressed=true]{background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff))}.aria-\\[current\\]\\:font-semibold[aria-current],.aria-\\[pressed\\=true\\]\\:font-semibold[aria-pressed=true]{font-weight:600}.aria-\\[current\\]\\:text-ink[aria-current],.aria-\\[pressed\\=true\\]\\:text-ink[aria-pressed=true]{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.aria-\\[current\\]\\:shadow-\\[var\\(--wb-shadow-seg\\)\\][aria-current],.aria-\\[pressed\\=true\\]\\:shadow-\\[var\\(--wb-shadow-seg\\)\\][aria-pressed=true]{--tw-shadow-color:var(--wb-shadow-seg);--tw-shadow:var(--tw-shadow-colored)}.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden::-webkit-details-marker{display:none}";
+        var generated_default = "*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }body{--laep-fg3:color-mix(in srgb,var(--dsw-alias-label-tertiary) 72%,var(--dsw-alias-label-primary));--laep-link:color-mix(in srgb,var(--dsw-alias-link) 80%,var(--dsw-alias-label-primary));--laep-accent:color-mix(in srgb,var(--dsw-alias-state-business-primary) 75%,var(--dsw-alias-label-primary));--laep-ok:color-mix(in srgb,var(--dsw-alias-state-success-primary) 60%,var(--dsw-alias-label-primary));--laep-warn:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary));--laep-err:color-mix(in srgb,var(--dsw-alias-state-error-primary) 70%,var(--dsw-alias-label-primary));--laep-idle:var(--dsw-alias-label-secondary);--laep-placeholder:color-mix(in srgb,var(--dsw-alias-label-tertiary) 72%,var(--dsw-alias-label-primary))}body[data-ds-dark-theme]{--laep-fg3:var(--dsw-alias-label-tertiary);--laep-link:var(--dsw-alias-link);--laep-accent:var(--dsw-alias-state-business-primary);--laep-ok:var(--dsw-alias-state-success-primary);--laep-warn:var(--dsw-alias-state-warn-primary);--laep-err:var(--dsw-alias-state-error-primary);--laep-idle:var(--dsw-alias-label-tertiary);--laep-placeholder:var(--dsw-alias-label-secondary)}.laep-panel input::-moz-placeholder{color:var(--laep-placeholder,var(--dsw-alias-label-tertiary,#7a818c));opacity:1}.laep-panel input::placeholder{color:var(--laep-placeholder,var(--dsw-alias-label-tertiary,#7a818c));opacity:1}.laep-create-dialog :is(button,summary,a,input,textarea,select):focus-visible,.laep-workbench :is(button,summary,a,input,textarea,select):focus-visible{outline:2px solid var(--wb-accent);outline-offset:2px}.laep-workbench *,.laep-workbench :after,.laep-workbench :before{box-sizing:border-box}.laep-workbench button,.laep-workbench select,.laep-workbench summary{touch-action:manipulation}@media (prefers-reduced-motion:reduce){.laep-create-dialog *,.laep-workbench *{transition:none!important;animation:none!important}}.laep-workbench{--wb-bg:#f5f7fa;--wb-inset:#eef2f6;--wb-ink:var(--dsw-alias-label-primary,#172133);--wb-muted:var(--dsw-alias-label-secondary,#556277);--wb-line:color-mix(in srgb,var(--wb-ink) 11%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 18%,transparent);--wb-hover:color-mix(in srgb,var(--wb-ink) 5%,transparent);--wb-skeleton:color-mix(in srgb,var(--wb-ink) 8%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#2c5cc5);--wb-accent-bg:color-mix(in srgb,var(--wb-accent) 11%,var(--wb-paper));--wb-attention:#9a580d;--wb-attention-bg:color-mix(in srgb,var(--wb-attention) 11%,var(--wb-paper));--wb-error:#b33434;--wb-error-bg:color-mix(in srgb,var(--wb-error) 10%,var(--wb-paper));--wb-ok:#15734e;--wb-ok-bg:color-mix(in srgb,var(--wb-ok) 11%,var(--wb-paper));--wb-shadow-card:0 1px 2px rgba(15,23,42,.04);--wb-shadow-popover:0 8px 24px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.06);--wb-shadow-seg:0 1px 2px rgba(15,23,42,.08);--wb-space:clamp(16px,2.7vw,36px);display:flex;flex-direction:column;container-type:inline-size;position:relative;height:100%;min-width:0;color:var(--wb-ink);background:var(--wb-bg);font:13px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,Segoe UI,sans-serif}body[data-ds-dark-theme] .laep-workbench{--wb-bg:#16181e;--wb-paper:#1e2129;--wb-inset:#171a21;--wb-ink:var(--dsw-alias-label-primary,#edf0f6);--wb-muted:var(--dsw-alias-label-secondary,#9da7b8);--wb-line:color-mix(in srgb,var(--wb-ink) 10%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 18%,transparent);--wb-hover:color-mix(in srgb,var(--wb-ink) 6%,transparent);--wb-skeleton:color-mix(in srgb,var(--wb-ink) 9%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#7aa2ff);--wb-accent-bg:color-mix(in srgb,var(--wb-accent) 16%,var(--wb-paper));--wb-attention:#f0b963;--wb-attention-bg:color-mix(in srgb,var(--wb-attention) 13%,var(--wb-paper));--wb-error:#f28482;--wb-error-bg:color-mix(in srgb,var(--wb-error) 13%,var(--wb-paper));--wb-ok:#5cc995;--wb-ok-bg:color-mix(in srgb,var(--wb-ok) 13%,var(--wb-paper));--wb-shadow-card:0 1px 2px rgba(0,0,0,.24);--wb-shadow-popover:0 12px 32px rgba(0,0,0,.48),0 0 0 1px var(--wb-line-strong);--wb-shadow-seg:0 1px 2px rgba(0,0,0,.34)}.laep-create-dialog{--wb-ink:var(--dsw-alias-label-primary,#172133);--wb-paper:var(--dsw-alias-bg-layer-2,#fff);--wb-inset:#f2f4f8;--wb-muted:var(--dsw-alias-label-secondary,#556277);--wb-line:color-mix(in srgb,var(--wb-ink) 12%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 20%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#2c5cc5);--wb-error:#b33434;font:13px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,Segoe UI,sans-serif;color:var(--wb-ink);background:var(--wb-paper);border:1px solid var(--wb-line-strong);border-radius:13px;box-shadow:0 20px 56px rgba(10,16,28,.28);box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:90dvh;padding:0;overflow:hidden}body[data-ds-dark-theme] .laep-create-dialog{--wb-ink:var(--dsw-alias-label-primary,#edf0f6);--wb-paper:var(--dsw-alias-bg-layer-2,#1e2129);--wb-inset:#16181e;--wb-muted:var(--dsw-alias-label-secondary,#9da7b8);--wb-line:color-mix(in srgb,var(--wb-ink) 11%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 20%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#7aa2ff);--wb-error:#f28482;box-shadow:0 24px 64px rgba(0,0,0,.62)}.laep-create-dialog *,.laep-create-dialog :after,.laep-create-dialog :before{box-sizing:border-box}.laep-create-dialog::backdrop{background:rgba(8,12,22,.56);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}.laep-focus:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#6f9dff);outline-offset:2px;border-radius:4px}.laep-hover{transition:background-color .12s ease-out,border-color .12s ease-out}.laep-hover:hover{background-color:var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.12))}.laep-hover:active{background-color:var(--dsw-alias-interactive-bg-active,hsla(0,0%,50%,.2))}.laep-pulse{animation:laep-pulse 1.4s ease-in-out infinite}@keyframes laep-pulse{0%,to{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}.laep-input{box-sizing:border-box;width:100%;border-radius:7px;border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));padding:.375rem .625rem;color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));line-height:1.45;box-shadow:none;transition:border-color .12s ease-out,background-color .12s ease-out}.laep-input:focus{border-color:var(--wb-accent)}.laep-select{box-sizing:border-box;max-width:100%;border-radius:7px;border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));font:inherit;font-size:13px;line-height:1.45;padding:5px 9px;transition:border-color .12s ease-out,background-color .12s ease-out}.laep-select:hover{border-color:color-mix(in srgb,var(--wb-ink) 28%,transparent)}.laep-select:focus-visible{border-color:var(--wb-accent)}.laep-btn{display:inline-flex;cursor:pointer;align-items:center;justify-content:center;border-radius:7px;border-width:1px;font:inherit;font-size:12px;padding:5px 12px;transition:background-color .12s ease-out,border-color .12s ease-out,color .12s ease-out}.laep-btn-primary{border-color:transparent;background-color:var(--dsw-alias-button-info-fill,#315cc9);font-weight:600;color:var(--dsw-alias-label-on-color,#fff)}.laep-btn-outline{border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:transparent;font-weight:500;color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.laep-btn-danger{color:var(--wb-error,#ad3734);border-color:color-mix(in srgb,var(--wb-error,#ad3734) 45%,transparent);background:color-mix(in srgb,var(--wb-error,#ad3734) 11%,transparent);font-weight:600}.laep-btn-text{border-color:transparent;background-color:transparent;color:var(--wb-accent,var(--laep-link,var(--dsw-alias-link,#315cc9)));padding:4px 6px}.laep-btn-text,.laep-pill{font-weight:500}.laep-pill{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:9999px;padding:2px .5rem;font-size:11px;line-height:1.4;color:var(--tone,var(--wb-muted));background:color-mix(in srgb,var(--tone) 13%,transparent);border:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}.laep-pill-neutral{color:var(--wb-muted);background:var(--wb-inset);border-color:var(--wb-line)}.laep-chip{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:9999px;padding:2px .5rem;font-size:11px;font-weight:600;line-height:1.4;letter-spacing:.2px;color:var(--tone,var(--wb-muted));background:color-mix(in srgb,var(--tone) 12%,transparent);border:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}.laep-chip-md{padding:3px .625rem;font-size:12px;line-height:1.5}.laep-chip-neutral{color:var(--wb-muted);background:var(--wb-inset);border-color:var(--wb-line)}.laep-dot{display:inline-block;flex-shrink:0;border-radius:9999px;background:var(--tone,currentColor)}.laep-node{border-radius:7px;border-width:1px;border-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));padding:9px 11px;min-width:130px;flex:1 1 130px}.laep-brand-glyph{display:grid;gap:3px;width:17px}.laep-brand-glyph i{display:block;height:2.5px;border-radius:1.5px;background:var(--wb-accent)}.laep-brand-glyph i:nth-child(2){width:74%;opacity:.82}.laep-brand-glyph i:nth-child(3){width:48%;opacity:.64}.laep-skeleton-bar{background:linear-gradient(90deg,var(--wb-skeleton,hsla(0,0%,50%,.1)) 25%,color-mix(in srgb,var(--wb-ink,#888) 14%,transparent) 50%,var(--wb-skeleton,hsla(0,0%,50%,.1)) 75%);background-size:220% 100%;animation:laep-shimmer 1.5s ease-in-out infinite}@keyframes laep-shimmer{0%{background-position:100% 0}to{background-position:-100% 0}}.laep-toast{border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));position:absolute;z-index:6;bottom:16px;right:var(--wb-space);max-width:min(460px,calc(100% - 32px));padding:10px 14px;border-left:3px solid var(--wb-accent);border-radius:9px;box-shadow:var(--wb-shadow-popover);white-space:pre-wrap;overflow-wrap:anywhere;animation:laep-toast-in .15s ease-out}@keyframes laep-toast-in{0%{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@container (max-width: 860px){.laep-inbox-grid{grid-template-columns:1fr}}@container (max-width: 680px){.laep-run-grid{grid-template-columns:1fr}.laep-run-options{max-height:210px}.laep-toolbar{gap:10px}.laep-primary-nav button{padding-inline:8px}}@container (max-width: 560px){.laep-toolbar{flex-wrap:wrap;min-height:0;padding-block:8px;row-gap:6px}.laep-toolbar-actions{order:0}.laep-primary-nav{order:1;flex-basis:100%}}@container (max-width: 440px){.laep-sheet{padding:14px}.laep-record{margin-inline:-6px;padding-inline:6px;width:calc(100% + 12px)}}.laep-plain-button,.laep-record,.laep-run-option{color:inherit;border:0;background:transparent;font:inherit;cursor:pointer}.laep-toolbar{padding:0 var(--wb-space);min-height:54px;display:flex;align-items:center;gap:20px;flex:0 0 auto;background:var(--wb-paper);border-bottom:1px solid var(--wb-line);z-index:2}.laep-toolbar-actions{margin-inline-start:auto;display:flex;align-items:center;gap:8px}.laep-primary-nav{display:flex;align-items:center;min-width:0;gap:4px}.laep-primary-nav button{padding:6px 11px;border-radius:7px;border:0;background:transparent;font:inherit;cursor:pointer;white-space:nowrap;color:var(--wb-muted);font-weight:500;transition:background-color .12s ease-out,color .12s ease-out}.laep-primary-nav button:hover{background:var(--wb-hover);color:var(--wb-ink)}.laep-primary-nav button[aria-current]{color:var(--wb-ink);background:var(--wb-accent-bg);font-weight:600}.laep-sheet{min-width:0;padding:18px 20px;background:var(--wb-paper);border:1px solid var(--wb-line);border-radius:11px;box-shadow:var(--wb-shadow-card)}.laep-sheet h2{font-size:15px;line-height:1.4;margin:0;font-weight:600}.laep-sheet-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}.laep-muted{color:var(--wb-muted)}.laep-inbox-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;align-items:start}.laep-inbox-side{display:grid;gap:16px}.laep-queue-tab strong{font-size:11px;margin-inline-start:5px;font-variant-numeric:tabular-nums;color:var(--wb-muted);font-weight:600}.laep-queue-tab[data-alert=true] strong{color:var(--wb-attention)}.laep-queue-tab[data-alert=error] strong{color:var(--wb-error)}.laep-record{display:flex;align-items:center;gap:12px;width:calc(100% + 20px);margin-inline:-10px;padding:11px 10px;border-radius:8px;text-align:start;border-top:1px solid var(--wb-line);transition:background-color .12s ease-out}.laep-record:first-of-type{border-top-color:var(--wb-line)}button.laep-record:hover{background:var(--wb-hover)}.laep-record-icon{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--wb-attention);background:var(--wb-attention-bg);border:1px solid color-mix(in srgb,currentColor 22%,transparent);font-size:13px;font-weight:700}.laep-record-icon[data-tone=failed]{color:var(--wb-error);background:var(--wb-error-bg)}.laep-record-icon[data-tone=active]{color:var(--wb-accent);background:var(--wb-accent-bg)}.laep-record-copy{display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}.laep-record-title{color:var(--wb-ink);font-weight:600;line-height:1.42}.laep-record-meta{color:var(--wb-muted);font-size:12px;line-height:1.45}.laep-record-action{flex:0 0 auto;text-align:end;color:var(--wb-accent);font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;transition:background-color .12s ease-out}button.laep-record:hover .laep-record-action{background:var(--wb-accent-bg)}.laep-side-footer{border-top:1px solid var(--wb-line);margin-top:4px;padding-top:10px}.laep-record-trailing{color:var(--wb-muted);font-size:15px;flex-shrink:0}.laep-inbox-empty{min-height:148px;display:grid;place-content:center;justify-items:center;gap:6px;padding:20px 12px;text-align:center;color:var(--wb-muted);border-top:1px solid var(--wb-line)}.laep-inbox-empty strong{color:var(--wb-ink);font-size:14px}.laep-metric-row{padding-block:10px}.laep-metric-row strong{font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;letter-spacing:-.01em}.laep-delivery-row{flex-wrap:wrap;cursor:default}.laep-delivery-row a{color:var(--wb-accent);text-decoration:none;font-size:12px}.laep-delivery-row a:hover{text-decoration:underline}.laep-run-list .laep-select{width:100%;margin-bottom:10px}.laep-run-options{max-height:min(68vh,620px);overflow-y:auto;display:grid;gap:3px}.laep-run-option{display:grid;gap:5px;border-radius:8px;padding:9px 10px;width:100%;text-align:start;border:1px solid transparent;transition:background-color .12s ease-out,border-color .12s ease-out}.laep-run-option:hover{background:var(--wb-hover)}.laep-run-option[aria-current]{background:var(--wb-accent-bg);border-color:color-mix(in srgb,var(--wb-accent) 32%,transparent)}.laep-run-option .laep-record-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}.laep-run-detail .laep-run-title{font-size:20px;line-height:1.35;font-weight:700;margin:6px 0 4px;overflow-wrap:anywhere;letter-spacing:-.015em}.laep-run-next{border-inline-start:3px solid var(--wb-accent);border-radius:0 9px 9px 0;padding:12px 14px;background:var(--wb-inset);border-top:1px solid var(--wb-line);border-right:1px solid var(--wb-line);border-bottom:1px solid var(--wb-line);overflow-wrap:anywhere}.laep-run-next[data-status=paused],.laep-run-next[data-status=waiting_human]{border-inline-start-color:var(--wb-attention);background:var(--wb-attention-bg)}.laep-run-next[data-status=failed]{border-inline-start-color:var(--wb-error);background:var(--wb-error-bg)}.laep-run-next[data-status=succeeded]{border-inline-start-color:var(--wb-ok);background:var(--wb-ok-bg)}.laep-run-next .laep-run-actions:empty{display:none}.laep-run-next .laep-run-actions{margin-bottom:0}.laep-run-output{white-space:pre-wrap;margin-block-start:6px;color:var(--wb-ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.laep-run-menu{justify-content:flex-start;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--wb-line)}.laep-inline-actions,.laep-run-menu .laep-disclosure{margin-block:0}.laep-inline-actions[open]{flex-basis:100%}.laep-inline-actions>div{margin-top:8px}.laep-run-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}.laep-progress{display:grid;gap:6px;color:var(--wb-muted);font-size:12px;margin-block:14px}.laep-progress-track{width:100%;height:6px;border-radius:999px;background:var(--wb-inset);border:1px solid var(--wb-line);overflow:hidden}.laep-progress-fill{height:100%;border-radius:999px;background:var(--wb-accent);transition:width .22s ease-out}.laep-progress-fill[data-status=succeeded]{background:var(--wb-ok)}.laep-progress-fill[data-status=paused],.laep-progress-fill[data-status=waiting_human]{background:var(--wb-attention)}.laep-progress-fill[data-status=failed]{background:var(--wb-error)}.laep-disclosure{margin-block:12px}.laep-disclosure summary{cursor:pointer;color:var(--wb-muted);font-weight:500;padding:3px 0;transition:color .12s ease-out}.laep-disclosure summary:hover{color:var(--wb-ink)}.laep-detail-stack{display:grid;gap:16px}.laep-dag-surface{background:var(--wb-inset);border:1px solid var(--wb-line);border-radius:9px;padding:10px 12px}.laep-dag-node{transition:background-color .14s ease-out,border-color .14s ease-out,box-shadow .14s ease-out}.laep-dag-node:hover{border-color:var(--wb-line-strong)!important;box-shadow:0 2px 8px rgba(15,23,42,.08)}.laep-patch-heading{border-top:0;padding-top:0;margin-inline:0;width:100%;padding-inline:0}.laep-patch-gate{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:0;list-style:none}.laep-patch-gate li{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:7px;font-size:12px;font-weight:500;color:var(--wb-attention);background:var(--wb-attention-bg);border:1px solid color-mix(in srgb,var(--wb-attention) 25%,transparent)}.laep-patch-gate li[data-complete=true]{color:var(--wb-ok);background:var(--wb-ok-bg);border-color:color-mix(in srgb,var(--wb-ok) 25%,transparent)}.laep-checkpoint-hint{margin:4px 0 8px}.laep-patch-content{padding-block:8px}.laep-patch-identifiers{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:8px 0 0}.laep-patch-identifiers dt{color:var(--wb-muted);font-size:12px}.laep-patch-identifiers dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.laep-criteria-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:8px 0 0}.laep-criteria-list dt{font-weight:600;font-size:12px;color:var(--wb-ink)}.laep-criteria-list dd{margin:0;font-size:12px;color:var(--wb-muted);line-height:1.5}.laep-item-status{justify-content:flex-end;gap:6px}.laep-item-status,.laep-list-toolbar{display:flex;align-items:center;flex-wrap:wrap}.laep-list-toolbar{gap:8px}.laep-sheet>.laep-list-toolbar{margin-bottom:14px}.laep-list-toolbar input{flex:1 1 210px;min-width:140px}.laep-list-filters{margin-block:0}.laep-list-filters[open]{flex-basis:100%}.laep-list-filters .laep-list-toolbar{margin-top:8px}.laep-list-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--wb-line);padding-top:12px;margin-top:4px;color:var(--wb-muted);font-variant-numeric:tabular-nums}.laep-issue-back{margin-bottom:10px;padding:2px 0;color:var(--wb-accent);font-weight:500;display:inline-flex;align-items:center;gap:4px}.laep-issue-back:hover{text-decoration:underline}.laep-issue-header{margin-bottom:16px}.laep-issue-header .laep-issue-title{margin-bottom:10px}.laep-issue-title{font-size:clamp(20px,2.5vw,26px);line-height:1.26;margin:0;font-weight:700;overflow-wrap:anywhere;letter-spacing:-.02em}.laep-create-form{display:flex;flex-direction:column;max-height:90dvh}.laep-create-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px 14px;border-bottom:1px solid var(--wb-line);flex:0 0 auto}.laep-create-head h2{margin:0;font-size:17px;font-weight:650}.laep-create-close{background:transparent;border:0;color:var(--wb-muted);cursor:pointer;width:28px;height:28px;border-radius:6px;font-size:16px;display:inline-flex;align-items:center;justify-content:center}.laep-create-close:hover{background:var(--wb-line);color:var(--wb-ink)}.laep-create-body{flex:1 1 auto;overflow-y:auto;padding:16px 22px}.laep-create-form label>.laep-select{display:block;width:100%;box-sizing:border-box}.laep-create-form textarea{resize:vertical;min-height:76px}.laep-create-form :is(input,textarea)::-moz-placeholder{color:var(--wb-muted);opacity:1}.laep-create-form :is(input,textarea)::placeholder{color:var(--wb-muted);opacity:1}.laep-create-fields{display:flex;flex-wrap:wrap;gap:4px 10px}.laep-create-fields>*{flex:1 1 112px;min-width:0}.laep-create-start{display:flex;align-items:center;gap:7px;margin:10px 0;cursor:pointer}.laep-create-start input{accent-color:var(--wb-accent)}.laep-create-advanced{border-top:1px solid var(--wb-line);padding-top:10px;margin-top:10px}.laep-create-actions{flex:0 0 auto;display:flex;justify-content:flex-end;gap:8px;background:var(--wb-paper);border-top:1px solid var(--wb-line);padding:12px 22px}.laep-create-error{color:var(--wb-error);margin-block:8px;overflow-wrap:anywhere;font-size:12px}.laep-delivery-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(680px,100%);max-width:100%;height:100%;max-height:100%;overflow:auto;background:var(--wb-paper);color:var(--wb-ink);padding:16px;border:1px solid var(--wb-line)}.laep-delivery-drawer::backdrop{background:rgba(0,0,0,.35)}.laep-delivery-drawer-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--wb-line)}.laep-delivery-drawer-header h2{margin:0;font-weight:650}.laep-stage-report{display:grid;gap:8px;padding-block:8px;overflow-wrap:anywhere}.laep-stage-report h4{margin:0;font-weight:650}.laep-stage-report ul{margin-block:4px;padding-inline-start:20px;list-style:disc}.laep-report-markdown{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--wb-muted);background:var(--wb-paper);padding:10px;border:1px solid var(--wb-line)}.laep-workbench{--wb-bg:#f2f5f5;--wb-inset:#eaf0ef;--wb-paper:#fff;--wb-accent:#146963;font-size:14px}body[data-ds-dark-theme] .laep-workbench{--wb-bg:#141b1d;--wb-inset:#172124;--wb-paper:#1c2629;--wb-accent:#73cec0}.laep-workbench .laep-toolbar{background:var(--wb-paper);padding-inline:var(--wb-space)}.laep-workspace-layout{display:flex;flex:1;min-height:0}.laep-workspace-main{flex:1;min-width:0;overflow:auto;scrollbar-gutter:stable}.laep-page-frame{max-width:1440px;margin-inline:auto;padding:24px var(--wb-space) 56px}.laep-page-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--wb-line)}.laep-workspace-rail{display:none;width:194px;flex:0 0 194px;overflow:auto;padding:18px 12px;border-right:1px solid var(--wb-line);background:var(--wb-paper)}.laep-workspace-rail section+section{margin-top:18px}.laep-workspace-rail h2{margin:0 10px 5px;color:var(--wb-muted);font-size:11px;font-weight:650}.laep-workspace-rail button{display:block;width:100%;text-align:start;color:var(--wb-muted);border:0;border-inline-start:2px solid transparent;border-radius:6px;background:transparent;font:inherit;cursor:pointer;padding:8px 10px}.laep-workspace-rail button:hover{color:var(--wb-ink);background:var(--wb-hover)}.laep-workspace-rail button[aria-current]{border-inline-start-color:var(--wb-accent);color:var(--wb-accent);background:var(--wb-accent-bg);font-weight:650}.laep-sheet{border-radius:12px}.laep-sheet-header{padding-bottom:11px;border-bottom:1px solid var(--wb-line)}.laep-review-columns{display:grid;gap:12px;align-items:start}.laep-review-columns>section{min-width:0;padding:12px;background:var(--wb-inset);border-radius:8px}.laep-review-columns h3{margin:0 0 8px}.laep-review-files{max-height:26rem;overflow:auto}.laep-download{display:inline-flex;align-items:center;min-height:32px;padding:4px 10px;border:1px solid var(--wb-line-strong);border-radius:6px;background:var(--wb-paper);color:var(--wb-accent);text-decoration:none;font-weight:650}.laep-download:hover{background:var(--wb-accent-bg)}@container (min-width: 980px){.laep-workspace-rail{display:block}.laep-workbench .laep-mobile-operations,.laep-workbench .laep-mobile-sections,.laep-workbench .laep-primary-nav{display:none}}@container (min-width: 760px){.laep-review-columns{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}.laep-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-top:12px;color:var(--wb-muted)}.laep-pagination span{font-variant-numeric:tabular-nums}.laep-paged-list{margin-top:12px}.laep-paged-list>button{display:block;width:100%}.laep-review-files{overflow-wrap:anywhere}.laep-workbench .laep-btn-primary{background:var(--wb-accent);color:#fff}body[data-ds-dark-theme] .laep-workbench .laep-btn-primary{color:#142022}.pointer-events-none{pointer-events:none}.\\!visible{visibility:visible!important}.visible{visibility:visible}.collapse{visibility:collapse}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0}.bottom-0{bottom:0}.bottom-2\\.5{bottom:.625rem}.left-\\[7px\\]{left:7px}.right-0{right:0}.top-0{top:0}.top-2\\.5{top:.625rem}.top-\\[calc\\(100\\%\\+6px\\)\\]{top:calc(100% + 6px)}.z-10{z-index:10}.z-\\[1\\]{z-index:1}.col-span-full{grid-column:1/-1}.m-0{margin:0}.m-5{margin:1.25rem}.mx-\\[7px\\]{margin-left:7px;margin-right:7px}.my-1{margin-top:.25rem;margin-bottom:.25rem}.my-1\\.5{margin-top:.375rem;margin-bottom:.375rem}.my-2{margin-top:.5rem;margin-bottom:.5rem}.my-2\\.5{margin-top:.625rem;margin-bottom:.625rem}.my-3{margin-top:.75rem;margin-bottom:.75rem}.-mb-px{margin-bottom:-1px}.-mt-1{margin-top:-.25rem}.mb-0{margin-bottom:0}.mb-1{margin-bottom:.25rem}.mb-1\\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-2\\.5{margin-bottom:.625rem}.mb-3{margin-bottom:.75rem}.mb-3\\.5{margin-bottom:.875rem}.mb-4{margin-bottom:1rem}.mb-\\[18px\\]{margin-bottom:18px}.mb-\\[7px\\]{margin-bottom:7px}.mb-\\[9px\\]{margin-bottom:9px}.ml-1{margin-left:.25rem}.ml-1\\.5{margin-left:.375rem}.ml-2{margin-left:.5rem}.ml-\\[7px\\]{margin-left:7px}.ml-\\[var\\(--depth-indent\\)\\]{margin-left:var(--depth-indent)}.mr-2{margin-right:.5rem}.ms-auto{margin-inline-start:auto}.mt-0\\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\\.5{margin-top:.375rem}.mt-2{margin-top:.5rem}.mt-2\\.5{margin-top:.625rem}.mt-3{margin-top:.75rem}.mt-\\[3px\\]{margin-top:3px}.mt-\\[5px\\]{margin-top:5px}.mt-\\[7px\\]{margin-top:7px}.mt-\\[9px\\]{margin-top:9px}.mt-px{margin-top:1px}.box-border{box-sizing:border-box}.line-clamp-1{-webkit-line-clamp:1}.line-clamp-1,.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical}.line-clamp-2{-webkit-line-clamp:2}.block{display:block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\\.5{height:.375rem}.h-\\[28px\\]{height:28px}.h-full{height:100%}.max-h-\\[260px\\]{max-height:260px}.max-h-\\[360px\\]{max-height:360px}.min-h-\\[34px\\]{min-height:34px}.w-1\\.5{width:.375rem}.w-10{width:2.5rem}.w-full{width:100%}.w-px{width:1px}.min-w-0{min-width:0}.min-w-\\[122px\\]{min-width:122px}.min-w-\\[30px\\]{min-width:30px}.max-w-\\[220px\\]{max-width:220px}.max-w-\\[760px\\]{max-width:760px}.max-w-full{max-width:100%}.flex-1{flex:1 1 0%}.flex-\\[1_1_100\\%\\]{flex:1 1 100%}.flex-\\[1_1_220px\\]{flex:1 1 220px}.flex-\\[1_1_360px\\]{flex:1 1 360px}.basis-full{flex-basis:100%}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-none{list-style-type:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-cols-\\[15px_minmax\\(0\\2c 1fr\\)\\]{grid-template-columns:15px minmax(0,1fr)}.grid-cols-\\[minmax\\(0\\2c \\.9fr\\)_minmax\\(0\\2c 1\\.3fr\\)\\]{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr)}.grid-cols-\\[minmax\\(0\\2c 1\\.4fr\\)_minmax\\(280px\\2c \\.85fr\\)\\]{grid-template-columns:minmax(0,1.4fr) minmax(280px,.85fr)}.grid-cols-\\[minmax\\(0\\2c 1\\.4fr\\)_minmax\\(280px\\2c \\.8fr\\)\\]{grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr)}.grid-cols-\\[minmax\\(0\\2c 128px\\)_minmax\\(0\\2c 1fr\\)_48px\\]{grid-template-columns:minmax(0,128px) minmax(0,1fr) 48px}.grid-cols-\\[repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 220px\\)\\2c 1fr\\)\\)\\]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-3\\.5{gap:.875rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-\\[18px\\]{gap:18px}.gap-\\[3px\\]{gap:3px}.gap-\\[5px\\]{gap:5px}.gap-\\[7px\\]{gap:7px}.gap-\\[9px\\]{gap:9px}.gap-px{gap:1px}.gap-x-2\\.5{-moz-column-gap:.625rem;column-gap:.625rem}.gap-x-\\[18px\\]{-moz-column-gap:18px;column-gap:18px}.gap-y-1{row-gap:.25rem}.gap-y-1\\.5{row-gap:.375rem}.overflow-auto{overflow:auto}.overflow-hidden,.truncate{overflow:hidden}.truncate{text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.rounded-\\[9px\\]{border-radius:9px}.rounded-card{border-radius:10px}.rounded-chip{border-radius:5px}.rounded-full{border-radius:9999px}.rounded-inner{border-radius:7px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-none{border-radius:0}.rounded-r-\\[8px\\]{border-top-right-radius:8px;border-bottom-right-radius:8px}.border{border-width:1px}.border-0{border-width:0}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-l-2{border-left-width:2px}.border-l-\\[3px\\]{border-left-width:3px}.border-r-0{border-right-width:0}.border-t{border-top-width:1px}.border-\\[color-mix\\(in_srgb\\2c var\\(--wb-error\\)_30\\%\\2c transparent\\)\\]{border-color:color-mix(in srgb,var(--wb-error) 30%,transparent)}.border-accent{border-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.border-err{border-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.border-line{border-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.border-line-strong{border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.border-line-strongest{border-color:var(--dsw-alias-border-l3,hsla(0,0%,50%,.32))}.border-transparent{border-color:transparent}.border-warn{border-color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.border-l-err{border-left-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.border-l-line{border-left-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.border-l-line-strong{border-left-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.border-l-warn{border-left-color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.bg-accent{background-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.bg-err{background-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.bg-err-soft{background-color:var(--wb-error-bg,rgba(179,52,52,.1))}.bg-inset{background-color:var(--wb-inset,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.08)))}.bg-line{background-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.bg-line-strong{background-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.bg-ok{background-color:var(--wb-ok,var(--laep-ok,var(--dsw-alias-state-success-primary,#167651)))}.bg-paper{background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff))}.bg-transparent{background-color:transparent}.bg-violet{background-color:var(--dsw-alias-state-done-primary,#8b5cf6)}.bg-\\[linear-gradient\\(to_right\\2c transparent\\2c var\\(--wb-paper\\2c rgba\\(0\\2c 0\\2c 0\\2c \\.04\\)\\)\\)\\]{background-image:linear-gradient(to right,transparent,var(--wb-paper,rgba(0,0,0,.04)))}.p-0{padding:0}.p-1\\.5{padding:.375rem}.p-2{padding:.5rem}.p-2\\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-\\[3px\\]{padding:3px}.p-\\[9px\\]{padding:9px}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-\\[18px\\]{padding-left:18px;padding-right:18px}.px-\\[2px\\]{padding-left:2px;padding-right:2px}.px-\\[7px\\]{padding-left:7px;padding-right:7px}.px-\\[9px\\]{padding-left:9px;padding-right:9px}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-\\[10px\\]{padding-top:10px;padding-bottom:10px}.py-\\[11px\\]{padding-top:11px;padding-bottom:11px}.py-\\[13px\\]{padding-top:13px;padding-bottom:13px}.py-\\[18px\\]{padding-top:18px;padding-bottom:18px}.py-\\[2px\\]{padding-top:2px;padding-bottom:2px}.py-\\[3px\\]{padding-top:3px;padding-bottom:3px}.py-\\[5px\\]{padding-top:5px;padding-bottom:5px}.py-\\[9px\\]{padding-top:9px;padding-bottom:9px}.pb-1{padding-bottom:.25rem}.pb-1\\.5{padding-bottom:.375rem}.pb-2{padding-bottom:.5rem}.pb-2\\.5{padding-bottom:.625rem}.pb-\\[7px\\]{padding-bottom:7px}.pb-\\[9px\\]{padding-bottom:9px}.pl-2\\.5{padding-left:.625rem}.pl-\\[18px\\]{padding-left:18px}.pt-1{padding-top:.25rem}.pt-1\\.5{padding-top:.375rem}.pt-2{padding-top:.5rem}.pt-\\[5px\\]{padding-top:5px}.text-left{text-align:left}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,monospace}.text-\\[11px\\]{font-size:11px}.text-\\[12px\\]{font-size:12px}.text-\\[13px\\]{font-size:13px}.text-\\[14px\\]{font-size:14px}.text-\\[18px\\]{font-size:18px}.text-\\[25px\\]{font-size:25px}.text-\\[clamp\\(22px\\2c 2\\.8vw\\2c 32px\\)\\]{font-size:clamp(22px,2.8vw,32px)}.text-body{font-size:13px;line-height:1.6}.text-meta{font-size:12px;line-height:1.5}.text-section{font-size:14px;line-height:1.4}.font-\\[650\\],.text-section{font-weight:650}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\\[1\\.25\\]{line-height:1.25}.leading-\\[1\\.26\\]{line-height:1.26}.leading-\\[1\\.2\\]{line-height:1.2}.leading-\\[1\\.4\\]{line-height:1.4}.leading-\\[1\\.55\\]{line-height:1.55}.leading-\\[1\\.6\\]{line-height:1.6}.leading-\\[1\\.7\\]{line-height:1.7}.tracking-\\[-0\\.02em\\]{letter-spacing:-.02em}.tracking-\\[-0\\.5px\\]{letter-spacing:-.5px}.tracking-\\[0\\.01em\\]{letter-spacing:.01em}.tracking-\\[0\\.2px\\]{letter-spacing:.2px}.text-accent{color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.text-caption{color:var(--wb-muted,var(--laep-fg3,var(--dsw-alias-label-tertiary,#667387)))}.text-err{color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.text-inherit{color:inherit}.text-ink{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.text-link{color:var(--wb-accent,var(--laep-link,var(--dsw-alias-link,#315cc9)))}.text-muted{color:var(--wb-muted,var(--dsw-alias-label-secondary,#576479))}.text-ok{color:var(--wb-ok,var(--laep-ok,var(--dsw-alias-state-success-primary,#167651)))}.text-warn{color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.shadow-\\[var\\(--wb-shadow-card\\2c none\\)\\]{--tw-shadow-color:var(--wb-shadow-card,none);--tw-shadow:var(--tw-shadow-colored)}.shadow-\\[var\\(--wb-shadow-popover\\)\\]{--tw-shadow-color:var(--wb-shadow-popover);--tw-shadow:var(--tw-shadow-colored)}.outline{outline-style:solid}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition-\\[background-color\\2c color\\2c border-color\\]{transition-property:background-color,color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[background-color\\2c color\\2c box-shadow\\]{transition-property:background-color,color,box-shadow;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[color\\2c border-color\\]{transition-property:color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[width\\]{transition-property:width;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-\\[120ms\\]{transition-duration:.12s}.\\[font\\:inherit\\]{font:inherit}.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}.open\\:bg-hover[open]{background-color:var(--wb-hover,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.1)))}.open\\:text-ink[open]{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.hover\\:bg-hover:hover{background-color:var(--wb-hover,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.1)))}.hover\\:text-ink:hover{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.aria-\\[current\\]\\:border-accent[aria-current]{border-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.aria-\\[current\\]\\:bg-paper[aria-current],.aria-\\[pressed\\=true\\]\\:bg-paper[aria-pressed=true]{background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff))}.aria-\\[current\\]\\:font-semibold[aria-current],.aria-\\[pressed\\=true\\]\\:font-semibold[aria-pressed=true]{font-weight:600}.aria-\\[current\\]\\:text-ink[aria-current],.aria-\\[pressed\\=true\\]\\:text-ink[aria-pressed=true]{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.aria-\\[current\\]\\:shadow-\\[var\\(--wb-shadow-seg\\)\\][aria-current],.aria-\\[pressed\\=true\\]\\:shadow-\\[var\\(--wb-shadow-seg\\)\\][aria-pressed=true]{--tw-shadow-color:var(--wb-shadow-seg);--tw-shadow:var(--tw-shadow-colored)}.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden::-webkit-details-marker{display:none}";
 
         // client-src/tailwind-styles.jsx
         function TailwindStyles() {
@@ -5808,8 +5547,8 @@ window.__ModuleLoader__.load({
           schedules: Schedules,
           sessions: Sessions
         };
-        function App({ ctx }) {
-          return /* @__PURE__ */ import_react29.default.createElement(HostProvider, { ctx }, /* @__PURE__ */ import_react29.default.createElement(LanguageProvider, null, /* @__PURE__ */ import_react29.default.createElement(DiffViewerProvider, null, /* @__PURE__ */ import_react29.default.createElement(WorkspaceProvider, null, /* @__PURE__ */ import_react29.default.createElement(WorkspaceShell, null)))));
+        function App() {
+          return /* @__PURE__ */ import_react29.default.createElement(HostProvider, null, /* @__PURE__ */ import_react29.default.createElement(LanguageProvider, null, /* @__PURE__ */ import_react29.default.createElement(WorkspaceProvider, null, /* @__PURE__ */ import_react29.default.createElement(WorkspaceShell, null))));
         }
         function WorkspaceShell() {
           const {
@@ -5922,7 +5661,7 @@ window.__ModuleLoader__.load({
             },
             /* @__PURE__ */ import_react29.default.createElement("span", { "aria-hidden": "true" }, "＋"),
             t("newWorkItem")
-          ))), /* @__PURE__ */ import_react29.default.createElement("main", { ref: main, className: "flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]" }, /* @__PURE__ */ import_react29.default.createElement("div", { className: "w-full max-w-[1380px] mx-auto pt-5 pb-14 px-[var(--wb-space)]" }, /* @__PURE__ */ import_react29.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react29.default.createElement("div", { className: "flex items-center gap-3 flex-wrap mb-[18px]" }, /* @__PURE__ */ import_react29.default.createElement("h1", { className: "text-[clamp(20px,2.5vw,26px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]" }, isIssue ? t("detail") : name(current)), /* @__PURE__ */ import_react29.default.createElement("div", { className: "flex items-center gap-2 ms-auto" }, view === "dash" && health && /* @__PURE__ */ import_react29.default.createElement(
+          ))), /* @__PURE__ */ import_react29.default.createElement("div", { className: "laep-workspace-layout" }, /* @__PURE__ */ import_react29.default.createElement(WorkspaceRail, null), /* @__PURE__ */ import_react29.default.createElement("main", { ref: main, className: "laep-workspace-main" }, /* @__PURE__ */ import_react29.default.createElement("div", { className: "laep-page-frame" }, /* @__PURE__ */ import_react29.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react29.default.createElement("div", { className: "laep-page-heading" }, /* @__PURE__ */ import_react29.default.createElement("h1", { className: "text-[clamp(22px,2.8vw,32px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]" }, isIssue ? t("detail") : name(view)), /* @__PURE__ */ import_react29.default.createElement("div", { className: "flex items-center gap-2 ms-auto" }, view === "dash" && health && /* @__PURE__ */ import_react29.default.createElement(
             "span",
             {
               title: t("apiLiveness"),
@@ -5946,7 +5685,7 @@ window.__ModuleLoader__.load({
             },
             /* @__PURE__ */ import_react29.default.createElement("option", { value: "all" }, bi("全部领域", "All domains")),
             packs.map((pack) => /* @__PURE__ */ import_react29.default.createElement("option", { key: pack.id, value: pack.id }, pack.name))
-          ))), failures.length > 0 && /* @__PURE__ */ import_react29.default.createElement("details", { className: "border-l-[3px] border-err rounded-r-[8px] px-3.5 py-2.5 mb-4 bg-err-soft [overflow-wrap:anywhere]" }, /* @__PURE__ */ import_react29.default.createElement("summary", { className: "text-err cursor-pointer font-semibold" }, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react29.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react29.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react29.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react29.default.createElement(OperationsNav, null), /* @__PURE__ */ import_react29.default.createElement("div", { hidden: isIssue }, loading ? /* @__PURE__ */ import_react29.default.createElement(Skeleton, { rows: 5, height: 18 }) : Screen && /* @__PURE__ */ import_react29.default.createElement(Screen, { key: view })), isIssue && /* @__PURE__ */ import_react29.default.createElement(IssueDetail, { key: selectedWorkItem }))), /* @__PURE__ */ import_react29.default.createElement("div", { role: "status", "aria-live": "polite", className: toast ? "laep-toast" : void 0, hidden: !toast }, toast || ""), /* @__PURE__ */ import_react29.default.createElement(DeliverySessionDrawer, null), /* @__PURE__ */ import_react29.default.createElement(CreateWorkItem, null));
+          ))), failures.length > 0 && /* @__PURE__ */ import_react29.default.createElement("details", { className: "border-l-[3px] border-err rounded-r-[8px] px-3.5 py-2.5 mb-4 bg-err-soft [overflow-wrap:anywhere]" }, /* @__PURE__ */ import_react29.default.createElement("summary", { className: "text-err cursor-pointer font-semibold" }, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react29.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react29.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react29.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react29.default.createElement(OperationsNav, null), /* @__PURE__ */ import_react29.default.createElement("div", { hidden: isIssue }, loading ? /* @__PURE__ */ import_react29.default.createElement(Skeleton, { rows: 5, height: 18 }) : Screen && /* @__PURE__ */ import_react29.default.createElement(Screen, { key: view })), isIssue && /* @__PURE__ */ import_react29.default.createElement(IssueDetail, { key: selectedWorkItem })))), /* @__PURE__ */ import_react29.default.createElement("div", { role: "status", "aria-live": "polite", className: toast ? "laep-toast" : void 0, hidden: !toast }, toast || ""), /* @__PURE__ */ import_react29.default.createElement(DeliverySessionDrawer, null), /* @__PURE__ */ import_react29.default.createElement(CreateWorkItem, null));
         }
 
         // client-src/entry.jsx
@@ -5997,7 +5736,7 @@ window.__ModuleLoader__.load({
                     name: "main",
                     key: PANEL_ID
                   },
-                  () => /* @__PURE__ */ import_react30.default.createElement(App, { ctx })
+                  () => /* @__PURE__ */ import_react30.default.createElement(App, null)
                 )
               );
             } catch (err) {

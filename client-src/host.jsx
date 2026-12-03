@@ -19,21 +19,14 @@ function loadPortal() {
     }
 }
 
-export function HostProvider({ ctx, children }) {
+export function HostProvider({ children }) {
     const host = useMemo(
         () => ({
             ...createLaepHostApi(),
             primitives: loadPrimitives(),
             createPortal: loadPortal(),
-            betterSidebarService() {
-                try {
-                    return ctx?.get?.('betterSidebar') ?? null;
-                } catch {
-                    return null;
-                }
-            },
         }),
-        [ctx],
+        [],
     );
 
     return <HostContext.Provider value={host}>{children}</HostContext.Provider>;
