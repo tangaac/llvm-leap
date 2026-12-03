@@ -38,13 +38,13 @@ const VIEWS = {
     sessions: Sessions,
 };
 
-export function App({ ctx }) {
+export function App({ ctx, onBack }) {
     return (
         <HostProvider ctx={ctx}>
             <LanguageProvider>
                 <DiffViewerProvider>
                     <WorkspaceProvider>
-                        <WorkspaceShell />
+                        <WorkspaceShell onBack={onBack} />
                     </WorkspaceProvider>
                 </DiffViewerProvider>
             </LanguageProvider>
@@ -52,14 +52,14 @@ export function App({ ctx }) {
     );
 }
 
-function WorkspaceShell() {
+function WorkspaceShell({ onBack }) {
     const {
         packs,
         activePack,
         setActivePack,
         refreshing,
         failures,
-        data,
+        loadingView,
         view,
         selectedWorkItem,
         issueDetail,
@@ -69,13 +69,10 @@ function WorkspaceShell() {
         setCreating,
         toast,
         health,
-        setView,
     } = useWorkspace();
     const { bi, lang, t, setLanguage } = useLanguage();
     const { current, group, name } = useWorkspaceNavigation();
     const main = useRef(null);
-    const utilities = useRef(null);
-    const loading = refreshing && !failures.length && !Object.keys(data).length;
     const isIssue = view === 'issues' && Boolean(selectedWorkItem);
     const Screen = VIEWS[view];
 
@@ -83,91 +80,37 @@ function WorkspaceShell() {
         if (main.current) main.current.scrollTop = 0;
     }, [view, selectedWorkItem]);
 
-    useEffect(() => {
-        const closeOnOutside = (event) => {
-            const menu = utilities.current;
-            if (menu?.open && !menu.contains(event.target)) menu.open = false;
-        };
-        const closeOnEscape = (event) => {
-            if (event.key === 'Escape' && utilities.current?.open) utilities.current.open = false;
-        };
-        document.addEventListener('pointerdown', closeOnOutside);
-        document.addEventListener('keydown', closeOnEscape);
-        return () => {
-            document.removeEventListener('pointerdown', closeOnOutside);
-            document.removeEventListener('keydown', closeOnEscape);
-        };
-    }, []);
 
     return (
         <div ref={panelRef} className="laep-panel laep-workbench">
             <TailwindStyles />
-            <header className="laep-toolbar">
-                <button
-                    type="button"
-                    className="laep-brand flex items-center gap-2 px-[2px] py-1 text-[14px] font-bold tracking-[0.01em] border-0 bg-transparent text-inherit [font:inherit] cursor-pointer whitespace-nowrap"
-                    onClick={() => setView('dash')}
-                    aria-label={name('dash')}
-                >
-                    <span aria-hidden="true" className="laep-brand-glyph">
-                        <i />
-                        <i />
-                        <i />
-                    </span>
-                    LAEP
-                </button>
-                <WorkspaceNav />
-                <div className="laep-toolbar-actions">
-                    <details ref={utilities} className="relative">
-                        <summary
-                            title={bi('工作台选项', 'Workbench options')}
-                            aria-label={bi('工作台选项', 'Workbench options')}
-                            className="list-none cursor-pointer inline-flex items-center justify-center min-w-[30px] h-[28px] px-[7px] border border-line-strong rounded-inner text-muted bg-transparent transition-[background-color,color,border-color] duration-[120ms] hover:bg-hover hover:text-ink open:bg-hover open:text-ink [&::-webkit-details-marker]:hidden"
-                        >
-                            <svg
-                                width="15"
-                                height="15"
-                                viewBox="0 0 16 16"
-                                fill="currentColor"
-                                aria-hidden="true"
-                            >
-                                <circle cx="3.2" cy="8" r="1.35" />
-                                <circle cx="8" cy="8" r="1.35" />
-                                <circle cx="12.8" cy="8" r="1.35" />
-                            </svg>
-                        </summary>
-                        <div className="absolute z-10 grid gap-1 min-w-[122px] p-1.5 bg-paper border border-line-strong rounded-[9px] shadow-[var(--wb-shadow-popover)] top-[calc(100%+6px)] right-0">
-                            <PrimButton
-                                onClick={() => {
-                                    utilities.current.open = false;
-                                    refresh();
-                                }}
-                                disabled={busy != null || refreshing}
-                            >
-                                {t('refresh')}
-                            </PrimButton>
-                            <PrimButton
-                                onClick={() => {
-                                    utilities.current.open = false;
-                                    setLanguage(lang === 'zh' ? 'en' : 'zh');
-                                }}
-                            >
-                                {lang === 'zh' ? 'English' : '简体中文'}
-                            </PrimButton>
-                        </div>
-                    </details>
-                    <PrimButton
-                        variant={group.id === 'dash' || group.id === 'issues' ? 'primary' : 'outline'}
-                        onClick={() => setCreating(true)}
-                    >
-                        <span aria-hidden="true">＋</span>
-                        {t('newWorkItem')}
+            <header className="laep-header">
+                <div className="laep-toolbar">
+                    <PrimButton variant="text" onClick={onBack}>
+                        <span aria-hidden="true">‹</span> {bi('返回 DSH', 'Back to DSH')}
                     </PrimButton>
+                    <WorkspaceNav />
+                    <div className="laep-toolbar-actions">
+                        <PrimButton
+                            onClick={() => refresh()}
+                            disabled={busy != null || refreshing}
+                        >
+                            {refreshing ? bi('刷新中…', 'Refreshing…') : t('refresh')}
+                        </PrimButton>
+                        <PrimButton onClick={() => setLanguage(lang === 'zh' ? 'en' : 'zh')}>
+                            {lang === 'zh' ? 'English' : '简体中文'}
+                        </PrimButton>
+                        <PrimButton variant="primary" onClick={() => setCreating(true)}>
+                            <span aria-hidden="true">＋</span>
+                            {t('newWorkItem')}
+                        </PrimButton>
+                    </div>
                 </div>
+                <WorkspaceSections />
+                {current === 'operations' && <OperationsNav />}
             </header>
             <main ref={main} className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]">
                 <div className="w-full max-w-[1380px] mx-auto pt-5 pb-14 px-[var(--wb-space)]">
-                    <WorkspaceSections />
                     {(!isIssue || !issueDetail) && (
                         <div className="flex items-center gap-3 flex-wrap mb-[18px]">
                             <h1 className="text-[clamp(20px,2.5vw,26px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]">{isIssue ? t('detail') : name(current)}</h1>
@@ -221,13 +164,12 @@ function WorkspaceShell() {
                                     <li key={failure}>{failure}</li>
                                 ))}
                             </ul>
-                            <PrimButton onClick={() => refresh()}>
+                            <PrimButton onClick={() => refresh()} disabled={busy != null || refreshing}>
                                 {bi('重新加载', 'Reload data')}
                             </PrimButton>
                         </details>
                     )}
-                    {current === 'operations' && <OperationsNav />}
-                    {loading ? (
+                    {loadingView ? (
                         <Skeleton rows={5} height={18} />
                     ) : view === 'issues' ? (
                         <>

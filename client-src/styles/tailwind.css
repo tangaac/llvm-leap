@@ -64,22 +64,22 @@
 @layer components {
     /* 工作台根作用域与 --wb-* 令牌（承接 DSH 宿主 --dsw-alias-*，深浅主题自动跟随） */
     .laep-workbench {
-        --wb-bg: #f5f7fa;
-        --wb-paper: #ffffff;
-        --wb-inset: #eef2f6;
+        --wb-bg: var(--dsw-alias-bg-base, #f7f8fa);
+        --wb-paper: var(--dsw-alias-bg-layer-1, #ffffff);
+        --wb-inset: var(--dsw-alias-interactive-bg-hover, #eef2f6);
         --wb-ink: var(--dsw-alias-label-primary, #172133);
         --wb-muted: var(--dsw-alias-label-secondary, #556277);
         --wb-line: color-mix(in srgb, var(--wb-ink) 11%, transparent);
         --wb-line-strong: color-mix(in srgb, var(--wb-ink) 18%, transparent);
-        --wb-hover: color-mix(in srgb, var(--wb-ink) 5%, transparent);
+        --wb-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, .10));
         --wb-skeleton: color-mix(in srgb, var(--wb-ink) 8%, transparent);
         --wb-accent: var(--dsw-alias-state-business-primary, #2c5cc5);
         --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 11%, var(--wb-paper));
-        --wb-attention: #9a580d;
+        --wb-attention: var(--dsw-alias-state-warn-primary, #9a580d);
         --wb-attention-bg: color-mix(in srgb, var(--wb-attention) 11%, var(--wb-paper));
-        --wb-error: #b33434;
+        --wb-error: var(--dsw-alias-state-error-primary, #b33434);
         --wb-error-bg: color-mix(in srgb, var(--wb-error) 10%, var(--wb-paper));
-        --wb-ok: #15734e;
+        --wb-ok: var(--dsw-alias-state-success-primary, #15734e);
         --wb-ok-bg: color-mix(in srgb, var(--wb-ok) 11%, var(--wb-paper));
         --wb-shadow-card: 0 1px 2px rgba(15, 23, 42, .04);
         --wb-shadow-popover: 0 8px 24px rgba(15, 23, 42, .12), 0 1px 3px rgba(15, 23, 42, .06);
@@ -93,25 +93,27 @@
         min-width: 0;
         color: var(--wb-ink);
         background: var(--wb-bg);
-        font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 1.55;
     }
     body[data-ds-dark-theme] .laep-workbench {
-        --wb-bg: #16181e;
-        --wb-paper: #1e2129;
-        --wb-inset: #171a21;
+        --wb-bg: var(--dsw-alias-bg-base, #16181e);
+        --wb-paper: var(--dsw-alias-bg-layer-1, #1e2129);
+        --wb-inset: var(--dsw-alias-interactive-bg-hover, #171a21);
         --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
         --wb-muted: var(--dsw-alias-label-secondary, #9da7b8);
         --wb-line: color-mix(in srgb, var(--wb-ink) 10%, transparent);
         --wb-line-strong: color-mix(in srgb, var(--wb-ink) 18%, transparent);
-        --wb-hover: color-mix(in srgb, var(--wb-ink) 6%, transparent);
+
         --wb-skeleton: color-mix(in srgb, var(--wb-ink) 9%, transparent);
         --wb-accent: var(--dsw-alias-state-business-primary, #7aa2ff);
         --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 16%, var(--wb-paper));
-        --wb-attention: #f0b963;
+        --wb-attention: var(--dsw-alias-state-warn-primary, #f0b963);
         --wb-attention-bg: color-mix(in srgb, var(--wb-attention) 13%, var(--wb-paper));
-        --wb-error: #f28482;
+        --wb-error: var(--dsw-alias-state-error-primary, #f28482);
         --wb-error-bg: color-mix(in srgb, var(--wb-error) 13%, var(--wb-paper));
-        --wb-ok: #5cc995;
+        --wb-ok: var(--dsw-alias-state-success-primary, #5cc995);
         --wb-ok-bg: color-mix(in srgb, var(--wb-ok) 13%, var(--wb-paper));
         --wb-shadow-card: 0 1px 2px rgba(0, 0, 0, .24);
         --wb-shadow-popover: 0 12px 32px rgba(0, 0, 0, .48), 0 0 0 1px var(--wb-line-strong);
@@ -122,13 +124,15 @@
     .laep-create-dialog {
         --wb-ink: var(--dsw-alias-label-primary, #172133);
         --wb-paper: var(--dsw-alias-bg-layer-2, #ffffff);
-        --wb-inset: #f2f4f8;
+        --wb-inset: var(--dsw-alias-interactive-bg-hover, #f2f4f8);
         --wb-muted: var(--dsw-alias-label-secondary, #556277);
         --wb-line: color-mix(in srgb, var(--wb-ink) 12%, transparent);
         --wb-line-strong: color-mix(in srgb, var(--wb-ink) 20%, transparent);
         --wb-accent: var(--dsw-alias-state-business-primary, #2c5cc5);
-        --wb-error: #b33434;
-        font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+        --wb-error: var(--dsw-alias-state-error-primary, #b33434);
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 1.55;
         color: var(--wb-ink);
         background: var(--wb-paper);
         border: 1px solid var(--wb-line-strong);
@@ -143,12 +147,12 @@
     body[data-ds-dark-theme] .laep-create-dialog {
         --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
         --wb-paper: var(--dsw-alias-bg-layer-2, #1e2129);
-        --wb-inset: #16181e;
+        --wb-inset: var(--dsw-alias-interactive-bg-hover, #16181e);
         --wb-muted: var(--dsw-alias-label-secondary, #9da7b8);
         --wb-line: color-mix(in srgb, var(--wb-ink) 11%, transparent);
         --wb-line-strong: color-mix(in srgb, var(--wb-ink) 20%, transparent);
         --wb-accent: var(--dsw-alias-state-business-primary, #7aa2ff);
-        --wb-error: #f28482;
+        --wb-error: var(--dsw-alias-state-error-primary, #f28482);
         box-shadow: 0 24px 64px rgba(0, 0, 0, .62);
     }
     .laep-create-dialog *, .laep-create-dialog *::before, .laep-create-dialog *::after {
@@ -258,10 +262,6 @@
     }
 
     /* ---- 品牌字形（nth-child 选择器） ---- */
-    .laep-brand-glyph { display: grid; gap: 3px; width: 17px; }
-    .laep-brand-glyph i { display: block; height: 2.5px; border-radius: 1.5px; background: var(--wb-accent); }
-    .laep-brand-glyph i:nth-child(2) { width: 74%; opacity: .82; }
-    .laep-brand-glyph i:nth-child(3) { width: 48%; opacity: .64; }
 
     /* ---- 骨架屏微动效 ---- */
     .laep-skeleton-bar {
@@ -307,13 +307,6 @@
     @container (max-width: 680px) {
         .laep-run-grid { grid-template-columns: 1fr; }
         .laep-run-options { max-height: 210px; }
-        .laep-toolbar { gap: 10px; }
-        .laep-primary-nav button { padding-inline: 8px; }
-    }
-    @container (max-width: 560px) {
-        .laep-toolbar { flex-wrap: wrap; min-height: 0; padding-block: 8px; row-gap: 6px; }
-        .laep-toolbar-actions { order: 0; }
-        .laep-primary-nav { order: 1; flex-basis: 100%; }
     }
     @container (max-width: 440px) {
         .laep-sheet { padding: 14px; }
@@ -334,27 +327,31 @@
         cursor: pointer;
     }
 
-    /* 顶部主工具栏（hook：@container 680/560） */
-    .laep-toolbar {
-        padding: 0 var(--wb-space);
-        min-height: 54px;
-        display: flex;
-        align-items: center;
-        gap: 20px;
+    .laep-header {
         flex: 0 0 auto;
         background: var(--wb-paper);
         border-bottom: 1px solid var(--wb-line);
         z-index: 2;
+    }
+    .laep-toolbar {
+        padding-inline: max(var(--wb-space), var(--dsh-frame-leading-clearance, 0px)) var(--wb-space);
+        min-height: 54px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding-block: 6px;
     }
     .laep-toolbar-actions {
         margin-inline-start: auto;
         display: flex;
         align-items: center;
         gap: 8px;
+        flex-wrap: wrap;
     }
 
     /* 一级导航（顶栏胶囊；hook：@container 680/560，整体保留为组件类） */
-    .laep-primary-nav { display: flex; align-items: center; min-width: 0; gap: 4px; }
+    .laep-primary-nav { display: flex; align-items: center; min-width: 0; gap: 4px; flex-wrap: wrap; }
     .laep-primary-nav button {
         padding: 6px 11px;
         border-radius: 7px;
@@ -369,12 +366,16 @@
     }
     .laep-primary-nav button:hover { background: var(--wb-hover); color: var(--wb-ink); }
     .laep-primary-nav button[aria-current] {
-        color: var(--wb-ink);
+        color: var(--wb-accent);
         background: var(--wb-accent-bg);
         font-weight: 600;
     }
 
-    /* 工作台选项菜单（菜单本体/摘要已工具类化） */
+    @container (max-width: 650px) {
+        .laep-toolbar { gap: 6px 10px; }
+        .laep-primary-nav { order: 1; flex-basis: 100%; }
+        .laep-primary-nav button { padding-inline: 8px; }
+    }
 
     /* 核心卡片容器（统一全站画布节奏；hook：@container 440） */
     .laep-sheet {

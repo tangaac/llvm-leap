@@ -54,7 +54,9 @@ function WorkspaceNav() {
                     key={id}
                     type="button"
                     aria-current={group.id === id ? 'page' : undefined}
-                    onClick={() => navigate(id)}
+                    onClick={() => {
+                        if (group.id !== id) navigate(id);
+                    }}
                 >
                     {bi(...label)}
                 </button>
@@ -69,7 +71,7 @@ function WorkspaceSections() {
     if (group.views.length < 2) return null;
     return (
         <nav
-            className="flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line"
+            className="flex flex-wrap gap-x-[18px] gap-y-1 px-[var(--wb-space)] border-t border-line"
             aria-label={bi(...group.label)}
         >
             {group.views.map((id) => (
@@ -78,7 +80,7 @@ function WorkspaceSections() {
                     type="button"
                     aria-current={current === id ? 'page' : undefined}
                     onClick={() => navigate(id)}
-                    className="border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap pt-2 px-[2px] pb-[9px] -mb-px border-b-2 rounded-none text-muted font-medium transition-[color,border-color] duration-[120ms] hover:text-ink aria-[current]:text-ink aria-[current]:border-accent aria-[current]:font-semibold"
+                    className="border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap pt-2 px-[2px] pb-2 border-b-2 border-transparent rounded-none text-muted font-medium transition-[color,border-color] duration-[120ms] hover:text-ink aria-[current]:text-ink aria-[current]:border-accent aria-[current]:font-semibold"
                 >
                     {name(id)}
                 </button>
@@ -92,7 +94,7 @@ function OperationsNav() {
     const { name } = useWorkspaceNavigation();
     return (
         <nav
-            className="inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full"
+            className="inline-flex items-center flex-wrap gap-0.5 p-[3px] mx-[var(--wb-space)] my-2 bg-inset border border-line rounded-lg max-w-full"
             aria-label={name('operations')}
         >
             {OPERATIONS.map((id) => (

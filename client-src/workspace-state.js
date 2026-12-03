@@ -25,7 +25,7 @@ function WorkspaceProvider({ children }) {
     const { bi, t } = useLanguage();
     const panelRef = useRef(null);
     const narrow = useNarrow(panelRef);
-    const [view, setView] = useState('dash');
+    const [view, setActiveView] = useState('dash');
     const [activePack, setActivePack] = useState('all');
     const [selectedWorkItem, setSelectedWorkItem] = useState(null);
     const [issueTarget, setIssueTarget] = useState(null);
@@ -55,11 +55,19 @@ function WorkspaceProvider({ children }) {
 
     const onError = useCallback((error) => say(String(error?.message ?? error)), [say]);
 
-    const { data, failures, refresh, refreshing, setAutomation } = useWorkspaceData(view);
+    const { data, failures, loadingView, refresh, refreshing, setAutomation } = useWorkspaceData(view);
     const runCache = useAbortableCache(runPath, onError);
     const patchCache = useAbortableCache(patchPath, onError);
     const issueLoader = useAbortableValue(say);
     const sessionLoader = useAbortableValue(say);
+
+    const setView = useCallback(
+        (nextView) => {
+            sessionLoader.abort();
+            setActiveView(nextView);
+        },
+        [sessionLoader.abort],
+    );
 
     const act = useCallback(
         async (label, fn) => {
@@ -82,7 +90,7 @@ function WorkspaceProvider({ children }) {
     const openRun = useCallback((id) => {
         setFocusRun(id);
         setView('runs');
-    }, []);
+    }, [setView]);
 
     const reloadRun = useCallback(
         (id) => runCache.load(id, { force: true, silent: true }),
@@ -125,7 +133,7 @@ function WorkspaceProvider({ children }) {
                 setIssueError(!detail);
             }
         },
-        [patchCache.abortAll, issueLoader.load, bi],
+        [patchCache.abortAll, issueLoader.load, bi, setView],
     );
 
     const openSession = useCallback(
@@ -134,7 +142,7 @@ function WorkspaceProvider({ children }) {
             if (!detail) return;
             setSelectedSession(row);
             setSessionReturn(back);
-            setView('sessions');
+            setActiveView('sessions');
         },
         [sessionLoader.load],
     );
@@ -267,6 +275,7 @@ function WorkspaceProvider({ children }) {
             setBusy,
             toast,
             failures,
+            loadingView,
             refreshing,
             // 全局命令
             refresh,
@@ -296,6 +305,7 @@ function WorkspaceProvider({ children }) {
             filteredRuns,
             narrow,
             view,
+            setView,
             selectedWorkItem,
             issueTarget,
             issueLoading,
@@ -316,6 +326,7 @@ function WorkspaceProvider({ children }) {
             busy,
             toast,
             failures,
+            loadingView,
             refreshing,
             refresh,
             setAutomation,
