@@ -1,11 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as issueFixV2Contract from './releases/llvm.issue-fix.v2/contract.js';
-import * as issueFixV3Contract from './releases/llvm.issue-fix.v3/contract.js';
 import * as issueFixV4Contract from './releases/llvm.issue-fix.v4/contract.js';
-import * as issueFixV2Policy from './releases/llvm.issue-fix.v2/dsh-policy.js';
-import * as issueFixV3Policy from './releases/llvm.issue-fix.v3/dsh-policy.js';
 import * as issueFixV4Policy from './releases/llvm.issue-fix.v4/dsh-policy.js';
 import { verifyLlvmPatch } from './verifier.js';
 
@@ -31,24 +27,9 @@ export const llvmPack = {
         'Domain pack for upstream LLVM / LoongArch compiler engineering: fixed-role issue-fix DAGs, CMake/Ninja/lit verification gates, and internal GitLab MR delivery.',
     workflows: loadWorkflows(),
     releases: {
-        'llvm.issue-fix.v2': {
-            id: 'llvm.issue-fix.v2',
-            workflow_id: 'llvm.issue-fix',
-            workflow_version: 2,
-            rootUrl: new URL('./releases/llvm.issue-fix.v2/', import.meta.url),
-            contract: issueFixV2Contract,
-            policy: issueFixV2Policy,
-            buildCapable: false,
-        },
-        'llvm.issue-fix.v3': {
-            id: 'llvm.issue-fix.v3',
-            workflow_id: 'llvm.issue-fix',
-            workflow_version: 3,
-            rootUrl: new URL('./releases/llvm.issue-fix.v3/', import.meta.url),
-            contract: issueFixV3Contract,
-            policy: issueFixV3Policy,
-            buildCapable: false,
-        },
+        // 破坏性更新（2026-12-03）：llvm.issue-fix v2/v3 已删除，唯一固定角色
+        // 发布是 v4（实现角色自带构建/测试 gate，ADR-004）。存量 v2/v3 Run 钉的
+        // 契约不再可用，推进时按设计报 CONFLICT。
         'llvm.issue-fix.v4': {
             id: 'llvm.issue-fix.v4',
             workflow_id: 'llvm.issue-fix',
