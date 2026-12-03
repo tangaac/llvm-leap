@@ -58,7 +58,7 @@ function WorkspaceProvider({ children }) {
 
     const onError = useCallback((error) => say(String(error?.message ?? error)), [say]);
 
-    const { data, failures, refresh, refreshing, setAutomation } = useWorkspaceData(view);
+    const { data, failures, loadingView, refresh, refreshing, setAutomation } = useWorkspaceData(view);
     const runCache = useAbortableCache(runPath, onError);
     const patchCache = useAbortableCache(patchPath, onError);
     const issueLoader = useAbortableValue(say);
@@ -78,9 +78,10 @@ function WorkspaceProvider({ children }) {
 
     const setView = useCallback((next) => {
         if (currentIssue.current) closeWorkItem();
+        sessionLoader.abort();
         if (next !== view) queueReturn.current = null;
         setPage(next);
-    }, [closeWorkItem, view]);
+    }, [closeWorkItem, sessionLoader.abort, view]);
 
     const act = useCallback(
         async (label, fn) => {
@@ -315,6 +316,7 @@ function WorkspaceProvider({ children }) {
             setBusy,
             toast,
             failures,
+            loadingView,
             refreshing,
             // 全局命令
             refresh,
@@ -370,6 +372,7 @@ function WorkspaceProvider({ children }) {
             busy,
             toast,
             failures,
+            loadingView,
             refreshing,
             refresh,
             setAutomation,

@@ -72,7 +72,7 @@ const CATALOG_TTL = 120_000;
 function useWorkspaceData(view) {
     const { api, directoryBase } = useHost();
     const [data, setData] = useState({});
-    const [failures, setFailures] = useState([]);
+    const [failuresByView, setFailuresByView] = useState({});
     const [refreshing, setRefreshing] = useState(true);
     const request = useRef(null);
     const catalogFetchedAt = useRef(new Map());
@@ -119,7 +119,7 @@ function useWorkspaceData(view) {
                     }
                 });
                 setData((previous) => ({ ...previous, ...updated }));
-                setFailures(errors);
+                setFailuresByView((previous) => ({ ...previous, [activeView]: errors }));
                 if (request.current === controller) {
                     setRefreshing(false);
                     request.current = null;
@@ -172,7 +172,9 @@ function useWorkspaceData(view) {
         [],
     );
 
-    return { data, failures, refresh, refreshing, setAutomation };
+    const failures = failuresByView[view] ?? [];
+    const loadingView = failuresByView[view] === undefined;
+    return { data, failures, loadingView, refresh, refreshing, setAutomation };
 }
 
 // 通用按键缓存的可取消详情加载器（runs / patchsets 复用）。

@@ -40,19 +40,19 @@ const VIEWS = {
     sessions: Sessions,
 };
 
-export function App() {
+export function App({ onBack }) {
     return (
         <HostProvider>
             <LanguageProvider>
                 <WorkspaceProvider>
-                    <WorkspaceShell />
+                    <WorkspaceShell onBack={onBack} />
                 </WorkspaceProvider>
             </LanguageProvider>
         </HostProvider>
     );
 }
 
-function WorkspaceShell() {
+function WorkspaceShell({ onBack }) {
     const {
         narrow,
         packs,
@@ -113,6 +113,15 @@ function WorkspaceShell() {
         <div ref={panelRef} className="laep-panel laep-workbench" data-narrow={narrow}>
             <TailwindStyles />
             <header className="laep-toolbar">
+                {onBack && (
+                    <PrimButton
+                        variant="text"
+                        onClick={onBack}
+                        title={bi('返回 DSH 会话', 'Back to DSH')}
+                    >
+                        <span aria-hidden="true">‹</span> {bi('返回 DSH', 'Back to DSH')}
+                    </PrimButton>
+                )}
                 <button
                     type="button"
                     className="laep-brand flex items-center gap-2 px-[2px] py-1 text-[14px] font-bold tracking-[0.01em] border-0 bg-transparent text-inherit [font:inherit] cursor-pointer whitespace-nowrap"
