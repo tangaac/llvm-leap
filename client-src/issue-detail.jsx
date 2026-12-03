@@ -15,21 +15,25 @@ import {
 import { useLanguage } from './language.jsx';
 import { T } from './styles.js';
 import { useHost } from './host.jsx';
-import { TaskGraph } from './task-graph.jsx';
-import { patchForRun, RunBrief } from './runs.jsx';
+import { patchForRun, RunBrief, RunDetails } from './runs.jsx';
 import { CheckpointActions } from './checkpoint.jsx';
 import { PatchCard } from './patch-review.jsx';
 import { SessionRunTree } from './sessions.jsx';
 import { isMockTitle, stripMockPrefix, groupTimelineEvents } from './format.js';
 
-function IssueHeader({ w, onBack }) {
+function IssueHeader({ w, onBack, backLabel, onRefresh }) {
     const { bi, t, fmtTime, relTime, kindLabel } = useLanguage();
     const isMock = isMockTitle(w.title);
     const title = stripMockPrefix(w.title);
     return (
         <section className="laep-sheet laep-issue-header">
-            <button className="laep-plain-button laep-issue-back" type="button" onClick={onBack}>
-                ‹ {bi('工单列表', 'Work items')}
+            <button
+                className="laep-plain-button laep-issue-back"
+                type="button"
+                data-detail-back
+                onClick={onBack}
+            >
+                ‹ {backLabel}
             </button>
 
             <div className="flex gap-2.5 items-start flex-wrap">
@@ -42,6 +46,7 @@ function IssueHeader({ w, onBack }) {
                         {isMock && <Pill s={bi('模拟数据', 'Mock data')} color={T.fg3} />}
                     </div>
                 </div>
+                <PrimButton variant="text" onClick={onRefresh}>{bi('刷新详情', 'Refresh details')}</PrimButton>
             </div>
             {w.description && (
                 <details className="laep-disclosure">
@@ -53,9 +58,7 @@ function IssueHeader({ w, onBack }) {
                 </details>
             )}
 
-            <div
-                className="flex gap-2.5 items-center flex-wrap mt-2 text-meta text-caption"
-            >
+            <div className="flex gap-2.5 items-center flex-wrap mt-2 text-meta text-caption">
                 <span>{`${t('updated')}: ${relTime(w.updated_at)}`}</span>
                 {w.subsystem_tags?.length > 0 && (
                     <span className="inline-flex gap-[5px] flex-wrap">
@@ -88,8 +91,8 @@ function IssueHeader({ w, onBack }) {
 }
 
 function IssueOverviewTab({ w, newestRuns, refreshIssue, onPatch, activePatch, patchReady }) {
-    const { allWfs, busy, act, openRun, openTaskSession, selectedTask } = useWorkspace();
-    const { bi, fmtTime } = useLanguage();
+    const { allWfs, busy, act, openRun } = useWorkspace();
+    const { bi } = useLanguage();
     const { api } = useHost();
     const [choice, setChoice] = useState('');
     const latest = newestRuns[0];
@@ -134,20 +137,6 @@ function IssueOverviewTab({ w, newestRuns, refreshIssue, onPatch, activePatch, p
                                 </PrimButton>
                             )}
                         </div>
-                        <details
-                            className="laep-disclosure"
-                            open={selectedTask?.run_id === latest.id || undefined}
-                        >
-                            <summary>
-                                {bi('任务依赖与证据', 'Task dependencies & evidence')}
-                            </summary>
-                            <TaskGraph
-                                key={latest.id}
-                                run={latest}
-                                openSession={openTaskSession}
-                                inspectedTask={selectedTask}
-                            />
-                        </details>
                     </>
                 ) : chosen ? (
                     <div className="laep-run-actions">
@@ -195,45 +184,35 @@ function IssueOverviewTab({ w, newestRuns, refreshIssue, onPatch, activePatch, p
                     </EmptyState>
                 )}
             </section>
-            {newestRuns.length > 1 && (
-                <section className="laep-sheet">
-                    <details className="laep-disclosure">
-                        <summary>
-                            {bi('历史运行', 'Previous runs')} ({newestRuns.length - 1})
-                        </summary>
-                        {newestRuns.slice(1).map((run) => (
-                            <button
-                                type="button"
-                                key={run.id}
-                                className="laep-record"
-                                onClick={() => openRun(run.id)}
-                            >
-                                <span className="laep-record-copy">
-                                    <span>
-                                        {run.workflow_id}@{run.workflow_version}
-                                    </span>
-                                    <span className="laep-record-meta">
-                                        {fmtTime(run.created_at)}
-                                    </span>
-                                </span>
-                                <Pill s={run.status} />
-                            </button>
-                        ))}
-                    </details>
-                </section>
-            )}
         </div>
     );
 }
 
-function IssueChangesTab({ w, patches, selectedPatch, checkpoint, gate, onReturn, onDone }) {
+function IssueChangesTab({ w, patches, selectedPatch, checkpoint, gate, onSelectPatch, onDone }) {
     const { bi, t } = useLanguage();
     return (
         <section className="laep-sheet">
-            {onReturn && (
-                <PrimButton variant="text" onClick={onReturn}>
-                    ‹ {bi('返回运行', 'Back to run')}
-                </PrimButton>
+            {(patches.length > 1 || (!selectedPatch && patches.length > 0)) && (
+                <label className="flex gap-2 items-center flex-wrap mb-3">
+                    {bi('补丁版本', 'Patch version')}
+                    <select
+                        className="laep-select"
+                        value={selectedPatch?.id ?? ''}
+                        onChange={(event) => onSelectPatch(event.target.value)}
+                    >
+                        {!selectedPatch && (
+                            <option value="">{bi('选择补丁', 'Select a patch')}</option>
+                        )}
+                        {patches.toReversed().map((patch) => (
+                            <option key={patch.id} value={patch.id}>
+                                {[`#${patch.sequence}`, patch.head_commit_sha?.slice(0, 8)]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                {patch.id !== patches.at(-1)?.id && ` · ${bi('历史版本', 'Previous version')}`}
+                            </option>
+                        ))}
+                    </select>
+                </label>
             )}
             {w.workspace_path && (
                 <WorkspacePath path={w.workspace_path} branch={selectedPatch?.branch} />
@@ -244,48 +223,46 @@ function IssueChangesTab({ w, patches, selectedPatch, checkpoint, gate, onReturn
                     patch={selectedPatch}
                     workspacePath={w.workspace_path}
                     selected
+                    inlineReview
+                    checkpointActions={
+                        checkpoint ? (
+                            <div className="laep-run-next" data-status="waiting_human">
+                                <strong>{bi('维护者检查点', 'Maintainer checkpoint')}</strong>
+                                <p className="laep-checkpoint-hint laep-muted">
+                                    {gate?.ready
+                                        ? bi(
+                                              '质量门已通过，可以完成此检查点。',
+                                              'The gate passed. You can complete this checkpoint.',
+                                          )
+                                        : bi(
+                                              '补丁通过上方质量门后，即可在此完成检查点。',
+                                              'Complete this checkpoint here once the patch passes the gate above.',
+                                          )}
+                                </p>
+                                {gate?.ready ? (
+                                    <CheckpointActions task={checkpoint} onDone={onDone} />
+                                ) : (
+                                    <details className="laep-disclosure">
+                                        <summary>{bi('否决检查点', 'Reject checkpoint')}</summary>
+                                        <CheckpointActions
+                                            task={checkpoint}
+                                            canPass={false}
+                                            onDone={onDone}
+                                        />
+                                    </details>
+                                )}
+                            </div>
+                        ) : null
+                    }
                 />
             )}
-            {checkpoint && (
-                <div className="laep-run-next" data-status="waiting_human">
-                    <strong>{bi('维护者检查点', 'Maintainer checkpoint')}</strong>
-                    <p className="laep-checkpoint-hint laep-muted">
-                        {gate?.ready
-                            ? bi(
-                                  '质量门已通过，可以完成此检查点。',
-                                  'The gate passed. You can complete this checkpoint.',
-                              )
-                            : bi(
-                                  '补丁通过上方质量门后，即可在此完成检查点。',
-                                  'Complete this checkpoint here once the patch passes the gate above.',
-                              )}
-                    </p>
-                    {gate?.ready ? (
-                        <CheckpointActions task={checkpoint} onDone={onDone} />
-                    ) : (
-                        <details className="laep-disclosure">
-                            <summary>{bi('否决检查点', 'Reject checkpoint')}</summary>
-                            <CheckpointActions task={checkpoint} canPass={false} onDone={onDone} />
-                        </details>
-                    )}
-                </div>
+            {!selectedPatch && (
+                <EmptyState>
+                    {patches.length
+                        ? bi('此运行没有关联补丁。', 'This run has no linked patch.')
+                        : t('noChanges')}
+                </EmptyState>
             )}
-            {patches.length > (selectedPatch ? 1 : 0) && (
-                <details className="laep-disclosure">
-                    <summary>
-                        {bi('其他补丁', 'Other patches')} (
-                        {patches.length - (selectedPatch ? 1 : 0)})
-                    </summary>
-                    {patches
-                        .filter((patch) => patch.id !== selectedPatch?.id)
-                        .slice()
-                        .reverse()
-                        .map((p) => (
-                            <PatchCard key={p.id} patch={p} workspacePath={w.workspace_path} />
-                        ))}
-                </details>
-            )}
-            {!patches.length && <EmptyState>{t('noChanges')}</EmptyState>}
         </section>
     );
 }
@@ -300,7 +277,6 @@ function IssueSessionsTab({ newestRuns, sessionsForIssue }) {
     return (
         <section className="laep-sheet">
             <Section title={t('conversations')} count={sessionsForIssue.length}>
-
                 <p className="text-meta text-caption mb-2">
                     {bi('按工作流运行和任务步骤归档', 'Grouped by workflow run and task step')}
                 </p>
@@ -342,7 +318,6 @@ function IssueHistoryTab({ w, tasks }) {
                     title={bi('活动时间线', 'Activity timeline')}
                     count={timelineEvents.length}
                     extra={
-
                         <span className="text-meta text-caption">
                             {`${events.length} ${bi('个事件', 'events')}`}
                         </span>
@@ -356,10 +331,55 @@ function IssueHistoryTab({ w, tasks }) {
                     {audits.length ? (
                         audits.map((entry) => <AuditRow key={entry.id} entry={entry} />)
                     ) : (
-                        <EmptyState>{bi('暂无相关审计操作。', 'No related audit actions.')}</EmptyState>
+                        <EmptyState>
+                            {bi('暂无相关审计操作。', 'No related audit actions.')}
+                        </EmptyState>
                     )}
                 </Section>
             </section>
+        </div>
+    );
+}
+
+function IssueRunTab({ runs, activeRun, onSelect, onPatch, refreshIssue, patch, patchReady }) {
+    const { bi, fmtTime } = useLanguage();
+    const { runTasks, loadRun, reloadRun } = useWorkspace();
+    const id = activeRun?.id;
+    const updatedAt = activeRun?.updated_at;
+    const cachedRun = id ? runTasks[id] : null;
+    useEffect(() => {
+        if (id) loadRun(id, { force: Boolean(cachedRun && cachedRun.updated_at !== updatedAt) });
+    }, [id, updatedAt, loadRun]);
+
+    if (!activeRun) return <EmptyState>{bi('暂无运行。', 'No runs yet.')}</EmptyState>;
+    return (
+        <div className="laep-detail-stack">
+            {runs.length > 1 && (
+                <label className="flex gap-2 items-center flex-wrap">
+                    {bi('选择运行', 'Select run')}
+                    <select
+                        className="laep-select"
+                        value={id}
+                        onChange={(event) => onSelect(event.target.value)}
+                    >
+                        {runs.map((run) => (
+                            <option key={run.id} value={run.id}>
+                                {run.workflow_id} · {fmtTime(run.created_at)}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
+            <RunDetails
+                key={id}
+                run={cachedRun && cachedRun.updated_at === updatedAt ? cachedRun : activeRun}
+                patch={patch}
+                patchReady={patchReady}
+                onPatch={onPatch}
+                reload={async () => {
+                    await Promise.all([refreshIssue(), reloadRun(id)]);
+                }}
+            />
         </div>
     );
 }
@@ -374,59 +394,73 @@ function IssueDetail() {
         setIssueDetail,
         loadPatch,
         patchDetails,
-        setSelectedWorkItem,
+        closeWorkItem,
         openWorkItem,
-        openRun,
         reloadRun,
+        reloadPatch,
+        act,
+        view,
     } = useWorkspace();
     const { bi, t } = useLanguage();
     const { api } = useHost();
-    const [section, setSection] = useState(issueTarget?.section ?? 'overview');
-    const [preferredPatch, setPreferredPatch] = useState(issueTarget?.patchId ?? null);
+    const section = issueTarget?.section ?? 'overview';
+    const preferredPatch = issueTarget?.patchId;
+    const runId = issueTarget?.runId;
+    const go = (next, patchId = null, nextRunId = runId) =>
+        openWorkItem(selectedWorkItem, next, patchId, nextRunId);
+    const backLabel =
+        {
+            issues: bi('返回工单队列', 'Back to work items'),
+            runs: bi('返回运行队列', 'Back to runs'),
+            review: bi('返回待审查队列', 'Back to review queue'),
+            dash: bi('返回待办', 'Back to inbox'),
+            automations: bi('返回自动化', 'Back to automations'),
+        }[view] ?? bi('返回列表', 'Back to list');
 
-    useEffect(() => {
-        setSection(issueTarget?.section ?? 'overview');
-        setPreferredPatch(issueTarget?.patchId ?? null);
-    }, [issueTarget]);
-
-    const latestRun = w?.runs?.at(-1);
-    const patchesForItem = w?.patchsets ?? [];
-    const activePatch = patchForRun(patchesForItem, latestRun);
-    const targetRun = w?.runs?.find((run) => run.id === issueTarget?.runId);
-    const selectedPatch =
-        section === 'changes'
-            ? (patchesForItem.find((patch) => patch.id === preferredPatch) ??
-              (issueTarget?.runId ? patchForRun(patchesForItem, targetRun) : patchesForItem.at(-1)))
-            : null;
-    const autoPatchId = selectedPatch?.id;
-    const patchRun = targetRun ?? latestRun;
-    const pinnedPatch = patchForRun(patchesForItem, patchRun);
+    const runs = (w?.runs ?? []).toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+    const latestRun = runs[0];
+    const patches = w?.patchsets ?? [];
+    const activePatch = patchForRun(patches, latestRun);
+    const targetRun = runs.find((run) => run.id === runId);
+    const selectedRun = targetRun ?? latestRun;
+    const selectedRunPatch = patchForRun(patches, selectedRun);
+    const selectedPatch = preferredPatch
+        ? patches.find((patch) => patch.id === preferredPatch)
+        : (selectedRunPatch ?? (!runId ? patches.at(-1) : null));
+    const patchRun =
+        runs.find((run) => run.id === selectedPatch?.run_id) ??
+        runs.find((run) => run.patchset_id === selectedPatch?.id && selectedPatch);
     const checkpoint =
         patchRun?.status === 'waiting_human' &&
         patchRun.tasks?.find(
             (task) =>
                 task.task_type === 'human_checkpoint' &&
                 task.status === 'waiting_human' &&
-                pinnedPatch?.id === selectedPatch?.id &&
-                (!task.patchset_id || task.patchset_id === selectedPatch?.id),
+                (task.patchset_id ?? patchForRun(patches, patchRun)?.id) === selectedPatch?.id,
         );
-    const gatePatchId = latestRun?.status === 'waiting_human' ? activePatch?.id : null;
-
+    const detailPatchId =
+        section === 'changes'
+            ? selectedPatch?.id
+            : section === 'runs' && selectedRun?.status === 'waiting_human'
+              ? selectedRunPatch?.id
+              : section === 'overview' && latestRun?.status === 'waiting_human'
+                ? activePatch?.id
+                : null;
     useEffect(() => {
-        if (!autoPatchId) return;
-        loadPatch(autoPatchId);
-    }, [autoPatchId, loadPatch]);
+        if (detailPatchId) loadPatch(detailPatchId);
+    }, [detailPatchId, loadPatch]);
 
-    useEffect(() => {
-        if (gatePatchId) loadPatch(gatePatchId);
-    }, [gatePatchId, loadPatch]);
-
-    if (!w || w.id !== selectedWorkItem) {
+    if (!w || w.id !== selectedWorkItem)
         return (
             <section className="laep-sheet">
-                <PrimButton variant="text" onClick={() => setSelectedWorkItem(null)}>
-                    ‹ {bi('工单列表', 'Work items')}
-                </PrimButton>
+                <button
+                    className="laep-plain-button laep-issue-back"
+                    type="button"
+                    data-detail-back
+                    onClick={closeWorkItem}
+                >
+                    ‹ {backLabel}
+                </button>
                 <EmptyState>
                     {issueLoading || !issueError
                         ? bi('正在读取工单…', 'Loading work item…')
@@ -435,12 +469,9 @@ function IssueDetail() {
                 {issueError && (
                     <PrimButton
                         onClick={() =>
-                            openWorkItem(
-                                selectedWorkItem,
-                                section,
-                                preferredPatch,
-                                issueTarget?.runId,
-                            )
+                            openWorkItem(selectedWorkItem, section, preferredPatch, runId, {
+                                reload: true,
+                            })
                         }
                     >
                         {bi('重试加载', 'Try loading again')}
@@ -448,63 +479,58 @@ function IssueDetail() {
                 )}
             </section>
         );
-    }
-
-    const newestRuns = (w.runs ?? [])
-        .slice()
-        .sort((a, b) => Date.parse(b.created_at ?? 0) - Date.parse(a.created_at ?? 0));
-    const tasks = w.tasks ?? [];
-    const patches = w.patchsets ?? [];
-    const sessionsForIssue = w.sessions ?? [];
 
     const refreshIssue = async () => {
         const detail = await api(`work-items/${w.id}`);
         setIssueDetail((current) => (current?.id === detail.id ? detail : current));
         return detail;
     };
-
-    const completeCheckpoint = async () => {
-        await refreshIssue();
-        if (patchRun?.id) await reloadRun(patchRun.id);
-        setSection('overview');
-    };
-
-    const openPatch = (id) => {
-        setPreferredPatch(id || activePatch?.id || null);
-        setSection('changes');
-    };
-
+    const openPatch = (id, fromRun = selectedRun) =>
+        go('changes', id || patchForRun(patches, fromRun)?.id, fromRun?.id);
     const tabs = [
         ['overview', bi('进展', 'Progress')],
-        ['changes', bi('代码与质量', 'Code & quality')],
+        ['runs', bi('运行', 'Runs')],
+        ['changes', bi('补丁与审查', 'Patch & review')],
         ['sessions', bi('会话', 'Sessions')],
         ['history', t('history')],
     ];
 
     return (
-
         <div className="flex flex-col gap-3">
-            <IssueHeader
-                w={w}
-                onBack={() => {
-                    setSelectedWorkItem(null);
-                    setIssueDetail(null);
-                }}
-            />
+            <IssueHeader w={w} onBack={closeWorkItem} backLabel={backLabel}
+                onRefresh={() => act('work-item:refresh', async () => {
+                    await Promise.all([
+                        refreshIssue(),
+                        detailPatchId && reloadPatch(detailPatchId),
+                        section === 'runs' && selectedRun && reloadRun(selectedRun.id),
+                    ]);
+                    return { summary: bi('已刷新工单详情', 'Work item details refreshed') };
+                })} />
             <TabBar
                 tabs={tabs}
                 active={section}
-                onChange={setSection}
+                onChange={(next) => go(next, preferredPatch)}
                 label={bi('工单详情分区', 'Work item detail sections')}
             />
             {section === 'overview' && (
                 <IssueOverviewTab
                     w={w}
-                    newestRuns={newestRuns}
+                    newestRuns={runs}
                     refreshIssue={refreshIssue}
-                    onPatch={openPatch}
                     activePatch={activePatch}
-                    patchReady={activePatch && patchDetails[activePatch.id]?.gate?.ready}
+                    onPatch={(id) => openPatch(id, latestRun)}
+                    patchReady={patchDetails[activePatch?.id]?.gate?.ready}
+                />
+            )}
+            {section === 'runs' && (
+                <IssueRunTab
+                    runs={runs}
+                    activeRun={selectedRun}
+                    onSelect={(id) => go('runs', null, id)}
+                    onPatch={openPatch}
+                    refreshIssue={refreshIssue}
+                    patch={selectedRunPatch}
+                    patchReady={patchDetails[selectedRunPatch?.id]?.gate?.ready}
                 />
             )}
             {section === 'changes' && (
@@ -513,15 +539,20 @@ function IssueDetail() {
                     patches={patches}
                     selectedPatch={selectedPatch}
                     checkpoint={checkpoint}
-                    gate={selectedPatch && patchDetails[selectedPatch.id]?.gate}
-                    onDone={completeCheckpoint}
-                    onReturn={issueTarget?.runId ? () => openRun(issueTarget.runId) : null}
+                    gate={patchDetails[selectedPatch?.id]?.gate}
+                    onSelectPatch={(id) =>
+                        go('changes', id, patches.find((p) => p.id === id)?.run_id ?? null)
+                    }
+                    onDone={async () => {
+                        await refreshIssue();
+                        if (patchRun?.id) await reloadRun(patchRun.id);
+                    }}
                 />
             )}
             {section === 'sessions' && (
-                <IssueSessionsTab newestRuns={newestRuns} sessionsForIssue={sessionsForIssue} />
+                <IssueSessionsTab newestRuns={runs} sessionsForIssue={w.sessions ?? []} />
             )}
-            {section === 'history' && <IssueHistoryTab w={w} tasks={tasks} />}
+            {section === 'history' && <IssueHistoryTab w={w} tasks={w.tasks ?? []} />}
         </div>
     );
 }

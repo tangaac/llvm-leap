@@ -30,7 +30,9 @@ Set `LAEP_LLVM_CHECKOUT` to choose the local LLVM checkout. LAEP fetches GitHub 
 
 The GitLab settings page stores URL, project path, target branch and a masked Personal Access Token. Supply the token through `GITLAB_TOKEN` or `~/.laep-gitlab-token` (mode `0600`). The current integration reads accessible projects and Merge Requests; GitLab Webhook management and remote writes are not part of this runtime.
 
-## Workflow execution
+## Automation and workflow execution
+
+Create and inspect automations in the operator console. Definitions select a manual, cron or event trigger and a guarded Agent, registered script or workflow action. See [Automation setup and examples](platform/README.md#automations) for the DSH dispatcher and API.
 
 - Workflows are versioned and immutable after publication. A Run pins its workflow definition and execution contract.
 - A WorkItem can have multiple Runs. Each Task attempt gets a unique lease and isolated workspace.

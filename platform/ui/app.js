@@ -1,9 +1,9 @@
 import { readApi } from './api.js';
 import { createLocale } from './i18n.js';
-import { agents, observe, schedules, sessions } from './operations.js';
+import { agents, automations, observe, schedules, sessions } from './operations.js';
 import { issueDetail, issues, overview, patchDetail, patches, runDetail, runs } from './workspace.js';
 
-const pages = { overview, issues, runs, patches, sessions, agents, observe, schedules };
+const pages = { overview, issues, runs, patches, sessions, agents, automations, observe, schedules };
 const main = document.querySelector('#page');
 const title = document.querySelector('#page-title');
 const feedback = document.querySelector('#feedback');
@@ -13,6 +13,10 @@ const refresh = document.querySelector('#refresh');
 const filters = { query: '', status: '' };
 let locale = createLocale(localStorage.getItem('laep-lang'));
 let request;
+let unmountPage;
+let renderedHash;
+const scrollPositions = new Map();
+history.scrollRestoration = 'manual';
 
 const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(mode, persist = false) {
@@ -33,7 +37,10 @@ themeButton.addEventListener('click', () => {
 });
 
 function locationState() {
-    const [name, ...encodedParts] = location.hash.slice(1).split('/');
+    const [path, query] = location.hash.slice(1).split('?');
+    const [name, ...encodedParts] = path.split('/');
+    const from = new URLSearchParams(query).get('from');
+    const origin = /^(issues|runs(?:\/(waiting_human|running))?|patches|overview|automations)$/.test(from ?? '') ? from : null;
     const page = Object.hasOwn(pages, name) ? name : 'overview';
     const parts = encodedParts.map((part) => {
         try {
@@ -43,11 +50,11 @@ function locationState() {
         }
     });
     if (page === 'issues' && parts[0])
-        return { page, parts, heading: 'issueDetail', render: issueDetail };
-    if (page === 'runs' && parts[0])
-        return { page, parts, heading: 'runDetail', render: runDetail };
+        return { page: origin?.split('/')[0] ?? page, parts, heading: 'issueDetail', render: issueDetail, origin };
+    if (page === 'runs' && parts[0] && !['waiting_human', 'running'].includes(parts[0]))
+        return { page, parts, heading: 'issueDetail', render: runDetail, origin: 'runs' };
     if (page === 'patches' && parts[0])
-        return { page, parts, heading: 'diff', render: patchDetail };
+        return { page, parts, heading: 'issueDetail', render: patchDetail, origin: 'patches' };
     return { page, parts, heading: page, render: pages[page] };
 }
 
@@ -78,10 +85,15 @@ function notify(message, error = false) {
 }
 
 async function renderPage({ focus = false } = {}) {
+    if (renderedHash !== undefined && main.getAttribute('aria-busy') !== 'true')
+        scrollPositions.set(renderedHash, window.scrollY);
     request?.abort();
+    unmountPage?.();
+    unmountPage = null;
     const controller = new AbortController();
     request = controller;
     const state = locationState();
+    const hash = location.hash || '#overview';
     translateChrome(state);
     if (focus) title.focus();
     notify('');
@@ -96,12 +108,16 @@ async function renderPage({ focus = false } = {}) {
             api: (path) => readApi(path, controller.signal),
             locale,
             parts: state.parts,
+            origin: state.origin,
             filters,
             notify,
+            reload: () => renderPage(),
         });
         if (controller.signal.aborted) return;
         main.innerHTML = typeof result === 'string' ? result : result.html;
-        if (typeof result !== 'string') result.mount?.(main);
+        renderedHash = hash;
+        window.scrollTo(0, scrollPositions.get(hash) ?? 0);
+        if (typeof result !== 'string') unmountPage = result.mount?.(main);
     } catch (error) {
         if (controller.signal.aborted) return;
         main.replaceChildren();

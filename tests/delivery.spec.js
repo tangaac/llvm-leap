@@ -12,7 +12,7 @@ import { configureLaepHome, getRuntime } from '../platform/runtime.js';
 let home, store, registry, service;
 
 // 推进一个 v4 run 直到 publish_mr 就绪（triage→implement→review 全部成功）。
-// 直接走 claim/finish，绕过 agent 执行器 —— 证据绑定与 release 契约校验仍在。
+// 直接走 claim/finish，绕过 agent 执行器 —— 保留证据绑定和输入验证。
 // v4（ADR-004）：验证折叠进实现任务，gate 证据与 PatchSet 同事务绑定。
 async function driveToPublishMr(item, run, tasks) {
     const [triage, impl, review, publishMr] = tasks;

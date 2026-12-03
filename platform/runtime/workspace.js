@@ -337,12 +337,12 @@ export class LocalGitWorktreeWorkspace {
         });
     }
 
-    withAttemptCheckout(workItem, task, patch, use, { mainCheckout, repoPath } = {}) {
+    withAttemptCheckout(workItem, task, patch, use, { mainCheckout, repoPath, signal } = {}) {
         const repo = this.#repoFor({
             mainCheckout: mainCheckout ?? workItem?.repo_config?.repo_path,
             repoPath,
         });
-        return withTaskWorkspace(repo, workItem, task, patch, use);
+        return withTaskWorkspace(repo, workItem, task, patch, use, { signal });
     }
 
     capturePatch(workspacePath, runId, { mainCheckout, repoPath } = {}) {

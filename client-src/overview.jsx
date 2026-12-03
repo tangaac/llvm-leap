@@ -150,7 +150,7 @@ function Overview() {
 }
 
 function RunRecord({ run }) {
-    const { itemTitle, openRun } = useWorkspace();
+    const { itemTitle, openRun, openWorkItem } = useWorkspace();
     const { bi, relTime } = useLanguage();
     const currentTask = (run.tasks ?? []).find((task) => task.status === run.status);
     const paused = run.status === 'paused';
@@ -171,8 +171,14 @@ function RunRecord({ run }) {
         running: bi('查看执行进度', 'View progress'),
     }[run.status];
 
+    const open = () => {
+        const patchId = currentTask?.patchset_id ?? run.patchset_id;
+        if (currentTask?.task_type === 'human_checkpoint' && patchId)
+            return openWorkItem(run.work_item_id, 'changes', patchId, run.id);
+        return openRun(run.id, run.work_item_id);
+    };
     return (
-        <button type="button" className="laep-record" onClick={() => openRun(run.id)}>
+        <button type="button" className="laep-record" onClick={open}>
             <span className="laep-record-icon" data-tone={tone} aria-hidden="true">
                 {tone === 'active' ? '›' : paused ? 'Ⅱ' : '!'}
             </span>

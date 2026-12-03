@@ -11,8 +11,8 @@ import { validateDefinition } from '../platform/domain/workflow.js';
 import { patchsetGate } from '../platform/domain/review.js';
 import { dshExecutor } from '../platform/runtime/dsh-executor.js';
 import { KnowledgeService } from '../platform/application/knowledge.js';
-import * as v4policy from '../platform/packs/llvm/releases/llvm.issue-fix.v4/dsh-policy.js';
-import { buildTestTools } from '../platform/packs/llvm/releases/llvm.issue-fix.v4/dsh-tools.js';
+import * as llvmPolicy from '../platform/packs/llvm/agent-profiles/dsh-policy.js';
+import { buildTestTools } from '../platform/packs/llvm/agent-profiles/dsh-tools.js';
 import { writeFileSync, chmodSync, mkdirSync, symlinkSync } from 'node:fs';
 
 let home, store, registry, service;
@@ -28,7 +28,7 @@ test('workflow registry loads versioned issue-fix and review DAGs', () => {
     const pilot = registry.get('llvm.issue-fix', 4);
     assert.equal(pilot.tasks.length, 5);
     assert.throws(() => registry.register({ ...pilot, name: 'overwrite' }), { code: 'CONFLICT' });
-    assert.throws(() => registry.register({ ...pilot, version: 5 }), /through Git/);
+    assert.equal(registry.register({ ...pilot, id: 'llvm.editable-recipe' }).tasks.length, 5);
 });
 test('workflow v4 folds verification into implementation and keeps delivery before the maintainer checkpoint', () => {
     const v4 = registry.get('llvm.issue-fix', 4);
@@ -41,18 +41,15 @@ test('workflow v4 folds verification into implementation and keeps delivery befo
         'maintainer',
     ]);
     assert.deepEqual(v4.tasks.find((t) => t.id === 'maintainer').depends_on, ['publish_mr']);
-    const release = registry.release('llvm.issue-fix', 4);
-    assert.match(release.digest, /^[a-f0-9]{64}$/);
-    assert.equal(release.roles.delivery.role, 'delivery_automation');
-    assert.deepEqual(release.roles.delivery.inputs, []);
-    assert.equal(release.buildCapable, true);
+    assert.equal(v4.tasks.find((t) => t.id === 'publish_mr').role, 'delivery_automation');
+    assert.equal(v4.tasks.find((t) => t.id === 'implement').requires_build_gate, true);
+    assert.equal(v4.tasks.find((t) => t.id === 'implement').agent_profile, 'llvm.implementation');
 });
-test('released fixed-role prompt evidence redacts secrets and pins its source', async () => {
+test('agent profile prompt evidence redacts secrets and records its source', async () => {
     const { installRolePolicies } = await import(
-        '../platform/packs/llvm/releases/llvm.issue-fix.v4/dsh-policy.js'
+        '../platform/packs/llvm/agent-profiles/dsh-policy.js'
     );
     // 让 rolePoliciesAvailable 认为当前执行上下文已装载角色策略（最小 fake scope）。
-    // v4 是唯一固定角色发布（破坏性更新后），其 gate 与 bind 都落在 v4 模块。
     await installRolePolicies(
         {
             inject: async (_seams, fn) =>
@@ -68,7 +65,7 @@ test('released fixed-role prompt evidence redacts secrets and pins its source', 
         },
         {},
     );
-    const release = registry.release('llvm.issue-fix', 4);
+    const profile = registry.packs.agentProfile('llvm.triage');
     const secret = 'fixture-evidence-secret-xyz';
     const workItem = {
         title: 'Evidence redaction',
@@ -123,13 +120,13 @@ test('released fixed-role prompt evidence redacts secrets and pins its source', 
         role: 'llvm_tech_lead',
         task,
         workItem,
-        context: { release, run: { id: 'run_x', tasks: [] }, artifacts: {} },
+        context: { profile, run: { id: 'run_x', tasks: [] }, artifacts: {} },
     });
     assert.equal(out.status, 'succeeded');
     const ev = out.execution_evidence;
-    assert.match(ev.contract_sha256, /^[a-f0-9]{64}$/);
-    assert.equal(ev.preset, 'laep-issue-fix-v4-triage');
-    assert.match(ev.prompt.path, /llvm\.issue-fix\.v4\/$/);
+    assert.match(ev.profile_sha256, /^[a-f0-9]{64}$/);
+    assert.equal(ev.preset, 'laep-llvm-triage');
+    assert.match(ev.prompt.path, /llvm\/agent-profiles\/$/);
     assert.match(ev.prompt.text, /api_key=\[redacted\]/);
     assert.doesNotMatch(ev.prompt.text, new RegExp(secret));
 });
@@ -642,20 +639,20 @@ test('workflow v4 folds verification into implementation with gate evidence', ()
         ['triage', 'implement', 'review', 'publish_mr', 'maintainer'],
     );
     assert.deepEqual(v4.tasks.find((t) => t.id === 'review').depends_on, ['implement']);
-    const release = registry.release('llvm.issue-fix', 4);
-    assert.match(release.digest, /^[a-f0-9]{64}$/);
-    assert.deepEqual(release.roles.implementation.tools, [
+    const profile = registry.packs.agentProfile('llvm.implementation');
+    assert.match(profile.digest, /^[a-f0-9]{64}$/);
+    assert.deepEqual(profile.tools, [
         'laep_list_source',
         'laep_read_source',
         'laep_write_source',
         'laep_build_test',
     ]);
-    assert.match(release.roles.implementation.preset, /^laep-issue-fix-v4-/);
+    assert.equal(profile.preset, 'laep-llvm-implementation');
     assert.equal(v4.tasks.some((t) => t.type === 'verification'), false);
 });
 
 test('v4 attempt store marks gate stale when write counter does not match', () => {
-    const attempt = v4policy.createAttempt();
+    const attempt = llvmPolicy.createAttempt();
     assert.equal(attempt.gate(), null);
     attempt.record({
         step: 'gate',
@@ -669,7 +666,7 @@ test('v4 attempt store marks gate stale when write counter does not match', () =
 });
 
 test('v4 attempt store accepts a gate aligned with the write counter', () => {
-    const attempt = v4policy.createAttempt();
+    const attempt = llvmPolicy.createAttempt();
     attempt.recordWrite();
     attempt.recordWrite();
     attempt.record({
@@ -688,7 +685,7 @@ test('laep_build_test refuses unknown steps, escaped paths and disabled builds',
     const prevTarget = process.env.LAEP_LIT_TARGET;
     const prevBuilds = process.env.LAEP_ENABLE_AGENT_BUILDS;
     process.env.LAEP_LIT_TARGET = 'check-llvm-codegen-loongarch';
-    const attempt = v4policy.createAttempt();
+    const attempt = llvmPolicy.createAttempt();
     const tools = buildTestTools('/tmp/laep-nonexistent-workspace', attempt);
     const tool = tools.find((t) => t.name === 'laep_build_test');
     process.env.LAEP_ENABLE_AGENT_BUILDS = '0';
@@ -735,7 +732,7 @@ exit 0
     fake('ninja', 'ninja-fake-output');
     fake('cmake', 'cmake-fake-output');
     fake('llvm-lit', 'lit-fake-output');
-    const attempt = v4policy.createAttempt();
+    const attempt = llvmPolicy.createAttempt();
     const tool = buildTestTools(workspace, attempt).find((t) => t.name === 'laep_build_test');
     const prevBuilds2 = process.env.LAEP_ENABLE_AGENT_BUILDS;
     const prevPath = process.env.PATH;
@@ -766,18 +763,18 @@ exit 0
 });
 
 test('v4 executor fails completed output without a passing gate and attaches evidence on pass', async () => {
-    const release = registry.release('llvm.issue-fix', 4);
+    const profile = registry.packs.agentProfile('llvm.implementation');
     // v4 角色策略需已装配，rolePoliciesAvailable 才会放行（installations>0）。
     const v4Scope = {
         agentPresets: {
             register: async () => () => {},
-            presetForSession: () => 'laep-issue-fix-v4-implementation',
+            presetForSession: () => 'laep-llvm-implementation',
         },
         effect: () => {},
         tools: { guard: () => {} },
         on: () => {},
     };
-    await v4policy.installRolePolicies({ inject: async (_seams, fn) => fn(v4Scope) }, {});
+    await llvmPolicy.installRolePolicies({ inject: async (_seams, fn) => fn(v4Scope) }, {});
     const fakeExec = {
         agent: {
             session: { id: 'fake-v4-session' },
@@ -831,7 +828,7 @@ test('v4 executor fails completed output without a passing gate and attaches evi
             role: 'loongarch_backend_engineer',
             task,
             workItem,
-            context: { release, workspacePath: '/tmp/laep-v4-ws', artifacts },
+            context: { profile, workspacePath: '/tmp/laep-v4-ws', artifacts },
         });
         assert.equal(noGate.status, 'failed');
         assert.match(noGate.summary, /without a passing laep_build_test gate/);
@@ -846,7 +843,7 @@ test('v4 executor fails completed output without a passing gate and attaches evi
             role: 'loongarch_backend_engineer',
             task,
             workItem,
-            context: { release, workspacePath: '/tmp/laep-v4-ws', artifacts },
+            context: { profile, workspacePath: '/tmp/laep-v4-ws', artifacts },
         });
         // runAgent 内部没有调用 attempt.record，直接返回 → 无 gate，同样失败；
         // stale 场景由 attempt store 单元测试覆盖，这里只验证缺 gate 拒绝路径。
@@ -884,7 +881,7 @@ test('v4 executor fails completed output without a passing gate and attaches evi
             role: 'loongarch_backend_engineer',
             task,
             workItem,
-            context: { release, workspacePath: '/tmp/laep-v4-ws', artifacts },
+            context: { profile, workspacePath: '/tmp/laep-v4-ws', artifacts },
         });
         assert.equal(pass.status, 'succeeded');
         assert.equal(pass.build_gate.status, 'passed');
@@ -912,7 +909,7 @@ test('v4 executor fails completed output without a passing gate and attaches evi
             role: 'loongarch_backend_engineer',
             task,
             workItem,
-            context: { release, workspacePath: '/tmp/laep-v4-ws', artifacts },
+            context: { profile, workspacePath: '/tmp/laep-v4-ws', artifacts },
         });
         assert.equal(staleAfterWrite.status, 'failed');
         assert.match(staleAfterWrite.summary, /Source files changed after the last passing/);
@@ -927,7 +924,7 @@ test('v4 executor fails completed output without a passing gate and attaches evi
             role: 'loongarch_backend_engineer',
             task,
             workItem,
-            context: { release, workspacePath: '/tmp/laep-v4-ws', artifacts },
+            context: { profile, workspacePath: '/tmp/laep-v4-ws', artifacts },
         });
         assert.equal(disabled.status, 'waiting_human');
         assert.match(disabled.summary, /LAEP_ENABLE_AGENT_BUILDS/);

@@ -1,14 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import {
-    EmptyState,
-    Evidence,
-    Pill,
-    PrimButton,
-    Skeleton,
-    Timeline,
-    UsageMeter,
-} from './components.jsx';
+import { EmptyState, Evidence, Pill, PrimButton, Timeline, UsageMeter } from './components.jsx';
 import { useLanguage } from './language.jsx';
 import { TaskGraph } from './task-graph.jsx';
 import { CheckpointActions, RunActionBar } from './checkpoint.jsx';
@@ -121,12 +113,12 @@ function RunBrief({ run, onDone, onPatch, onEvidence, expandedControls = false, 
                     )}
                 </div>
                 <div className="laep-run-actions">
-                    {needsPatch && patchReady !== true && onPatch && (
+                    {needsPatch && onPatch && (
                         <PrimButton variant="primary" onClick={() => onPatch(task.patchset_id)}>
                             {bi('查看补丁与审批', 'Open patch and approval')}
                         </PrimButton>
                     )}
-                    {canDecide && (!needsPatch || patchReady === true) && (
+                    {canDecide && (!needsPatch || (!onPatch && patchReady === true)) && (
                         <CheckpointActions task={task} onDone={onDone} />
                     )}
                     {onEvidence && !terminal && task && (
@@ -149,23 +141,11 @@ function RunBrief({ run, onDone, onPatch, onEvidence, expandedControls = false, 
     );
 }
 
-function RunDetails({ run, detail, reload, isLoading, failed }) {
-    const { itemTitle, openWorkItem, openTaskSession, cc, loadPatch, patchDetails } =
-        useWorkspace();
+function RunDetails({ run: data, reload, onPatch, patch, patchReady }) {
+    const { openTaskSession, selectedTask } = useWorkspace();
     const { bi, t, fmtTime } = useLanguage();
     const [tab, setTab] = useState('steps');
-    const data = detail ?? run;
     const tasks = data.tasks ?? [];
-    const latest = patchForRun(cc?.patchsets ?? [], data);
-    const checkpoint = tasks.find(
-        (task) => task.status === 'waiting_human' && task.task_type === 'human_checkpoint',
-    );
-    const gateId = checkpoint && (checkpoint.patchset_id || latest?.id);
-    useEffect(() => {
-        if (gateId) loadPatch(gateId);
-    }, [gateId, loadPatch]);
-    const openPatch = (patchId) =>
-        openWorkItem(data.work_item_id, 'changes', patchId || latest?.id, data.id);
 
     return (
         <section className="laep-sheet laep-run-detail">
@@ -175,7 +155,6 @@ function RunDetails({ run, detail, reload, isLoading, failed }) {
                 </span>
                 <Pill s={data.status} />
             </div>
-            <h2 className="laep-run-title">{stripMockPrefix(itemTitle(data.work_item_id))}</h2>
             <div className="laep-record-meta">
                 {fmtTime(data.created_at)}
                 {elapsedOf(data) != null && ` · ${formatElapsed(elapsedOf(data))}`}
@@ -183,16 +162,13 @@ function RunDetails({ run, detail, reload, isLoading, failed }) {
             <RunBrief
                 run={data}
                 onDone={reload}
-                onPatch={openPatch}
-                patchReady={gateId && patchDetails[gateId]?.gate?.ready}
+                onPatch={onPatch}
+                patchReady={patchReady}
                 onEvidence={() => setTab('evidence')}
             />
             <div className="laep-run-actions laep-run-menu">
-                <PrimButton variant="text" onClick={() => openWorkItem(data.work_item_id)}>
-                    {bi('打开工单', 'Open work item')}
-                </PrimButton>
-                {latest && (!checkpoint || patchDetails[gateId]?.gate?.ready) && (
-                    <PrimButton variant="text" onClick={() => openPatch(latest.id)}>
+                {patch && (
+                    <PrimButton variant="text" onClick={() => onPatch(patch.id)}>
                         {bi('查看补丁', 'Open patch')}
                     </PrimButton>
                 )}
@@ -221,142 +197,91 @@ function RunDetails({ run, detail, reload, isLoading, failed }) {
                     </button>
                 ))}
             </div>
-            {isLoading && !detail && (tab !== 'steps' || !tasks.length) && (
-                <Skeleton rows={3} height={15} />
-            )}
-            {failed && !detail && (
-                <div className="laep-fetch-error">
-                    {bi('运行详情加载失败', 'Run details could not be loaded')}
-                    <PrimButton variant="text" onClick={reload}>
-                        {bi('重新加载', 'Reload')}
-                    </PrimButton>
-                </div>
-            )}
             {tab === 'steps' &&
                 tasks.map((task) => (
                     <div className="laep-record" key={task.id}>
-                        <span className="laep-record-copy">{task.title}</span>
+                        <span className="laep-record-copy">
+                            <strong>{task.title}</strong>
+                            {(task.error || task.output?.summary) && (
+                                <span className="laep-record-meta line-clamp-2">
+                                    {task.error || task.output.summary}
+                                </span>
+                            )}
+                        </span>
                         <Pill s={task.status} />
+                        {task.session_id && (
+                            <PrimButton variant="text" onClick={() => openTaskSession(task)}>
+                                {t('conversation')}
+                            </PrimButton>
+                        )}
                     </div>
                 ))}
-            {tab === 'evidence' && detail && (
+            {tab === 'evidence' && (
                 <>
                     <UsageMeter usage={sumTasksUsage(tasks)} />
-                    <TaskGraph run={detail} openSession={openTaskSession} />
-                    <Evidence
-                        label={bi('固定版本执行契约', 'Pinned execution contract')}
-                        value={detail.execution_contract ?? detail.definition}
+                    <TaskGraph
+                        run={data}
+                        openSession={openTaskSession}
+                        inspectedTask={selectedTask}
                     />
+                    <Evidence label={bi('工作流配置', 'Workflow recipe')} value={data.definition} />
                 </>
             )}
-            {tab === 'history' && detail && (
-                <Timeline events={detail.events ?? []} tasks={tasks} empty={t('noHistory')} />
+            {tab === 'history' && (
+                <Timeline events={data.events ?? []} tasks={tasks} empty={t('noHistory')} />
             )}
         </section>
     );
 }
 
 function Runs() {
-    const { runs, runTasks, itemTitle, focusRun, setFocusRun, loadRun, reloadRun } = useWorkspace();
+    const { runs, itemTitle, openRun } = useWorkspace();
     const { bi, relTime } = useLanguage();
     const [status, setStatus] = useState('all');
-    const [load, setLoad] = useState(null);
     const allowed = STATUS_FILTERS.find(([id]) => id === status)?.[2];
     const visible = runs.filter((run) => !allowed || allowed.includes(run.status));
-    const activeId =
-        (status === 'all' && focusRun) ||
-        visible.find((run) => run.id === focusRun)?.id ||
-        visible[0]?.id;
-    const selected = activeId ? runTasks[activeId] : null;
-    const active = visible.find((run) => run.id === activeId) ?? selected;
-    const updateTime = active?.updated_at;
-    const isStale = Boolean(selected && updateTime && selected.updated_at !== updateTime);
-
-    useEffect(() => {
-        if (!activeId) return undefined;
-        let ignore = false;
-        setLoad(null);
-        loadRun(activeId, { force: isStale }).then((result) => {
-            if (!ignore) setLoad({ id: activeId, failed: !result });
-        });
-        return () => {
-            ignore = true;
-        };
-    }, [activeId, updateTime, isStale, loadRun]);
-
-    const reload = async () => {
-        setLoad(null);
-        const result = await reloadRun(activeId);
-        setLoad({ id: activeId, failed: !result });
-    };
 
     return (
-        <div className="laep-run-grid">
-            <section className="laep-sheet laep-run-list">
-                <select
-                    className="laep-select"
-                    aria-label={bi('按运行状态筛选', 'Filter runs by status')}
-                    value={status}
-                    onChange={(event) => {
-                        setStatus(event.target.value);
-                        setFocusRun(null);
-                    }}
-                >
-                    {STATUS_FILTERS.map(([id, label]) => (
-                        <option key={id} value={id}>
-                            {bi(...label)}
-                        </option>
-                    ))}
-                </select>
-                <div className="laep-run-options">
-                    {visible.map((run) => (
-                        <button
-                            type="button"
-                            className="laep-run-option"
-                            key={run.id}
-                            aria-current={active?.id === run.id ? 'true' : undefined}
-                            onClick={() => setFocusRun(run.id)}
-                        >
-                            <span className="laep-record-title">
-                                {stripMockPrefix(itemTitle(run.work_item_id))}
-                            </span>
-                            <span className="laep-record-meta">
-                                <Pill s={run.status} />
-                                {relTime(run.created_at)}
-                            </span>
-                        </button>
-                    ))}
-                    {!visible.length && (
-                        <EmptyState>
-                            {bi('没有符合条件的运行。', 'No runs match this filter.')}
-                        </EmptyState>
-                    )}
-                </div>
-            </section>
-            {active ? (
-                <RunDetails
-                    key={active.id}
-                    run={active}
-                    detail={selected}
-                    reload={reload}
-                    isLoading={load?.id !== activeId}
-                    failed={load?.id === activeId && load.failed}
-                />
-            ) : (
-                <section className="laep-sheet">
-                    {activeId && load?.id !== activeId ? (
-                        <Skeleton />
-                    ) : (
-                        <EmptyState>
-                            {activeId && load?.failed
-                                ? bi('此运行暂不可用。', 'This run is unavailable.')
-                                : bi('选择一条运行查看进展。', 'Select a run to see progress.')}
-                        </EmptyState>
-                    )}
-                </section>
-            )}
-        </div>
+        <section className="laep-sheet">
+            <select
+                className="laep-select"
+                aria-label={bi('按运行状态筛选', 'Filter runs by status')}
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+            >
+                {STATUS_FILTERS.map(([id, label]) => (
+                    <option key={id} value={id}>
+                        {bi(...label)}
+                    </option>
+                ))}
+            </select>
+            <div className="laep-run-options">
+                {visible.map((run) => {
+                    const next = nextTask(run.tasks ?? []);
+                    return <button
+                        type="button"
+                        className="laep-run-option"
+                        key={run.id}
+                        onClick={() => openRun(run.id, run.work_item_id)}
+                    >
+                        <span className="laep-record-title">
+                            {stripMockPrefix(itemTitle(run.work_item_id))}
+                        </span>
+                        <span className="laep-record-meta">
+                            <Pill s={run.status} />
+                            {next?.title ?? run.workflow_id} · {relTime(run.created_at)}
+                        </span>
+                        {next?.error && <span className="laep-record-meta line-clamp-1">{next.error}</span>}
+                    </button>;
+                })}
+                {!visible.length && (
+                    <EmptyState>
+                        {bi('没有符合条件的运行。', 'No runs match this filter.')}
+                    </EmptyState>
+                )}
+            </div>
+        </section>
     );
 }
 
-export { patchForRun, RunBrief, Runs };
+export { patchForRun, RunBrief, RunDetails, Runs };

@@ -85,7 +85,7 @@ test('Phase 1 & 4: PackRegistry loads generic + llvm packs and supports custom p
     const genericGov = packs.governanceForWorkflow('repo.issue-fix', 1);
     assert.equal(genericGov.pack_id, 'generic');
     assert.equal(genericGov.require_patchset_approval, true);
-    assert.equal(genericGov.implementation_includes_verification_gate, true);
+    assert.equal(packs.get('generic').workflows[0].tasks.find((t) => t.type === 'implementation').requires_build_gate, true);
 
     const customReg = new PackRegistry([packs.get('generic')]);
     customReg.register({

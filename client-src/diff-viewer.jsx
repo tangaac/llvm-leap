@@ -128,7 +128,7 @@ const META_LINE =
 const HUNK_LINE = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
 
 // 把 unified diff 拆成带行号的行，行号来自 @@ hunk 头。
-function annotate(lines) {
+export function annotate(lines) {
     let oldNo = 0;
     let newNo = 0;
     return lines.map((line) => {
@@ -145,7 +145,7 @@ function annotate(lines) {
     });
 }
 
-function diffFiles(diff, metadataLabel) {
+export function diffFiles(diff, metadataLabel) {
     const files = [];
     let current;
     for (const line of String(diff ?? '').split('\n')) {

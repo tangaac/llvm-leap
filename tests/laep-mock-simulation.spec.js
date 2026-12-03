@@ -14,15 +14,16 @@ test('full mock lifecycle uses isolated LAEP state and completes exact PatchSet 
         const report = await runMockSimulation({ home });
         assert.equal(report.run_status, 'succeeded');
         assert.equal(report.workflow_version, 4);
-        assert.match(report.execution_contract_sha256, /^[a-f0-9]{64}$/);
+        assert.deepEqual(report.agent_profiles, ['llvm.triage', 'llvm.implementation', 'llvm.independent_review']);
         const restarted = new PlatformService(new JsonStore(home), new WorkflowRegistry());
         const original = await restarted.getRun(report.run_id);
         const retried = await restarted.retryRun(original.id);
-        assert.deepEqual(retried.run.execution_contract, original.execution_contract);
+        assert.equal(retried.run.workflow_version, original.workflow_version);
         for (const type of ['triage', 'implementation', 'independent_review']) {
             const task = original.tasks.find((row) => row.task_type === type);
             const evidence = task.attempts.at(-1).output.execution_evidence;
-            assert.equal(evidence.contract_sha256, report.execution_contract_sha256);
+            assert.equal(evidence.profile_id, task.agent_profile);
+            assert.match(evidence.profile_sha256, /^[a-f0-9]{64}$/);
             assert.equal(evidence.observed_model, null);
         }
         assert.equal(report.no_network, true);
@@ -54,7 +55,7 @@ test('full mock lifecycle uses isolated LAEP state and completes exact PatchSet 
     }
 });
 
-test('pilot rejects invalid triage output and reuses the pinned contract on a new attempt', async () => {
+test('pilot rejects invalid triage output and records its agent profile on a new attempt', async () => {
     const { WorkflowRunner } = await import('../platform/application/runner.js');
     const { dshExecutor } = await import('../platform/runtime/dsh-executor.js');
     const home = mkdtempSync(path.join(tmpdir(), 'laep-v2-invalid-'));
@@ -68,15 +69,15 @@ test('pilot rejects invalid triage output and reuses the pinned contract on a ne
             description: 'Synthetic api_key=example-sentinel-secret',
         });
         const v1Run = await service.startRun(item.id, 'llvm.issue-fix', 1);
-        assert.equal(v1Run.run.execution_contract, undefined);
         const { run } = await service.startRun(item.id, 'llvm.issue-fix', 4);
+        const profile = registry.packs.agentProfile('llvm.triage');
         const runTask = dshExecutor(
             {},
             {
                 policiesAvailable: () => true,
                 runAgent: async ({ round, prompt, promptSource }) => {
                     assert.equal(prompt.includes('example-sentinel-secret'), false);
-                    assert.equal(promptSource.version, run.execution_contract.digest);
+                    assert.equal(promptSource.version, profile.digest);
                     return {
                         ok: true,
                         sessionId: 'fixture-attempt-' + round,
@@ -109,8 +110,8 @@ test('pilot rejects invalid triage output and reuses the pinned contract on a ne
             ['fixture-attempt-1', 'fixture-attempt-2'],
         );
         assert.deepEqual(
-            attempts.map((attempt) => attempt.output.execution_evidence.contract_sha256),
-            [run.execution_contract.digest, run.execution_contract.digest],
+            attempts.map((attempt) => attempt.output.execution_evidence.profile_sha256),
+            [profile.digest, profile.digest],
         );
         assert.deepEqual(
             attempts.map((attempt) => attempt.output.status),
@@ -121,7 +122,6 @@ test('pilot rejects invalid triage output and reuses the pinned contract on a ne
         await service.cancelRun(v1Run.run.id);
         const v1Retry = await service.retryRun(v1Run.run.id);
         assert.equal(v1Retry.run.workflow_version, 1);
-        assert.equal(v1Retry.run.execution_contract, undefined);
     } finally {
         rmSync(home, { recursive: true, force: true });
     }

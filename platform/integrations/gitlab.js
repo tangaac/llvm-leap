@@ -1,7 +1,10 @@
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const runGit = promisify(execFile);
 
 const tokenFile = () => path.join(homedir(), '.laep-gitlab-token');
 const defaults = {
@@ -119,7 +122,7 @@ function gitlabPushConfig(store) {
     if (!token) throw new Error('GitLab access token is not configured.');
     const url = new URL(config.gitlabUrl);
     return {
-        // token 只进 execFileSync 的参数（不回显 stdout/stderr 之外的日志）
+        // Do not report command arguments: the remote URL contains the credential.
         remote: `${url.protocol}//oauth2:${encodeURIComponent(token)}@${url.host}/${config.gitlabProject}.git`,
         targetBranch: config.gitlabTargetBranch,
     };
@@ -138,7 +141,7 @@ export function pushBranch(store, { worktree, branch, headCommitSha }) {
             throw new Error('invalid PatchSet head commit for delivery push');
         return String(headCommitSha);
     })();
-    execFileSync(
+    return runGit(
         'git',
         [
             '-C',
@@ -149,8 +152,10 @@ export function pushBranch(store, { worktree, branch, headCommitSha }) {
             ...(headCommitSha ? [] : ['--force-with-lease']),
         ],
         { encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 },
+    ).then(
+        () => ({ pushed: branch, head: headCommitSha ?? null }),
+        (error) => { throw new Error(`GitLab branch push failed (${error.code ?? error.signal ?? 'git error'})`); },
     );
-    return { pushed: branch, head: headCommitSha ?? null };
 }
 
 export async function createMergeRequest(store, { branch, title, body }) {
@@ -167,11 +172,10 @@ export async function createMergeRequest(store, { branch, title, body }) {
 
 // 同分支已开放 MR（create MR 幂等：崩溃重试后采纳，不重复开）。
 export async function findOpenMergeRequestByBranch(store, branch) {
-    const mrs = await request(
-        store,
-        'GET',
-        `/merge_requests?source_branch=${encodeURIComponent(branch)}&state=opened&per_page=20`,
-    );
+    const { targetBranch } = gitlabPushConfig(store);
+    const params = new URLSearchParams({ source_branch: branch, target_branch: targetBranch,
+        state: 'opened', per_page: '20' });
+    const mrs = await request(store, 'GET', `/merge_requests?${params}`);
     const mr = (mrs ?? [])[0];
     return mr ? { iid: mr.iid, url: mr.web_url, branch } : null;
 }

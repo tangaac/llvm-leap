@@ -788,3 +788,77 @@
         font-size: 12px;
     }
 }
+
+@layer components {
+    .laep-delivery-drawer {
+        position: fixed;
+        inset: 0 0 0 auto;
+        margin: 0;
+        width: min(680px, 100%);
+        max-width: 100%;
+        height: 100%;
+        max-height: 100%;
+        overflow: auto;
+        background: var(--wb-paper);
+        color: var(--wb-ink);
+        padding: 16px;
+        border: 1px solid var(--wb-line);
+    }
+
+    .laep-delivery-drawer::backdrop { background: rgb(0 0 0 / .35); }
+
+    .laep-delivery-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--wb-line);
+    }
+
+    .laep-delivery-drawer-header h2,
+    .laep-inline-review h3 {
+        margin: 0;
+        font-weight: 650;
+    }
+
+    .laep-inline-review {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 16px;
+        margin: 12px 0;
+    }
+
+    .laep-inline-review h3 { margin-bottom: 8px; }
+
+    .laep-inline-diff {
+        max-height: 64vh;
+        overflow: auto;
+        border: 1px solid var(--wb-line);
+        border-radius: 6px;
+        background: var(--wb-paper);
+    }
+
+    .laep-inline-diff-row {
+        display: grid;
+        grid-template-columns: 4ch 4ch 1fr;
+        min-width: max-content;
+        font: 12px/1.6 ui-monospace, monospace;
+        padding-inline: 8px;
+        white-space: pre;
+    }
+
+    .laep-inline-diff-row > span { color: var(--wb-muted); }
+    .laep-inline-diff-row[data-kind='add'] { background: color-mix(in srgb, var(--wb-ok) 13%, transparent); }
+    .laep-inline-diff-row[data-kind='del'] { background: color-mix(in srgb, var(--wb-error) 13%, transparent); }
+    .laep-inline-diff-row[data-kind='hunk'] { color: var(--wb-accent); }
+    .laep-inline-diff-row[data-highlight='true'] { outline: 2px solid var(--wb-accent); outline-offset: -2px; }
+
+    .laep-workbench[data-narrow='true'] .laep-inline-review { grid-template-columns: minmax(0, 1fr); }
+
+    @media (max-width: 760px) {
+        .laep-inline-review { grid-template-columns: minmax(0, 1fr); }
+    }
+}

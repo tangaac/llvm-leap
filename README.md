@@ -1,6 +1,6 @@
 # LAEP — LLVM AI Engineering Platform
 
-LAEP is the repository's single workflow and operator platform for LLVM engineering work. It provides WorkItems, versioned Workflows, leased Task attempts, isolated workspaces, immutable PatchSets, review gates, persistent schedules and an Outbox.
+LAEP runs configurable automations for LLVM engineering. Manual, cron and authenticated event triggers queue persistent runs. Actions run a guarded Agent profile, a registered script, or a workflow recipe. WorkItems, PatchSets, verification and maintainer decisions are tracked in the operator console.
 
 The embedded DSH workspace is built from `client-src/` into `client.js`. A standalone bilingual console uses the same HTTP API and application services.
 
@@ -36,7 +36,7 @@ GitHub upstream access is read-only. The GitLab panel reads project and Merge Re
 
 - DSH tools and HTTP routes share `platform/application/service.js` and the LAEP store.
 - Agent execution uses DSH Harness context. HTTP routes do not execute Agents.
-- A Workflow schedule creates a WorkItem and Run. For unattended execution, a DSH Schedule Task can call `laep_run_next_scheduled_task`.
+- In **Automations**, configure a trigger and action, then queue a run to try it. The LAEP worker runs scripts. DSH processes Agent and workflow actions through `laep_dispatch_automation`. See [Setup and examples](platform/README.md#automations).
 - Each Task attempt has its own lease and isolated worktree. Late results cannot replace a newer attempt or a cancelled Run.
 - Reviews, verification evidence and maintainer approval bind to the same immutable PatchSet.
 

@@ -89,7 +89,7 @@ function CheckpointActions({ task, onDone, canPass = true }) {
 
 // 统一的 Workflow Run 生命周期操作栏（供运行列表与工单详情复用，确保状态门控与取消确认一致）。
 function RunActionBar({ run, onDone, emphasizePrimary = false, mode = 'all' }) {
-    const { act, busy, reloadRun, openRun, view } = useWorkspace();
+    const { act, busy, reloadRun, openRun } = useWorkspace();
     const { api } = useHost();
     const { bi, t } = useLanguage();
     const canPause =
@@ -110,9 +110,10 @@ function RunActionBar({ run, onDone, emphasizePrimary = false, mode = 'all' }) {
     const runCmd = (action, summary) =>
         act(`run:${action}:${run.id}`, async () => {
             const result = await api(`runs/${run.id}/${action}`, { body: {} });
-            if (action === 'retry' && view === 'runs' && result?.run?.id) openRun(result.run.id);
-            else if (onDone) await onDone();
+            if (onDone) await onDone();
             else await reloadRun(run.id);
+            if (action === 'retry' && result?.run?.id)
+                await openRun(result.run.id, result.run.work_item_id ?? run.work_item_id);
             return { summary };
         });
 

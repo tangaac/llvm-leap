@@ -8,7 +8,6 @@ export const DEFAULT_GOVERNANCE = Object.freeze({
     require_patchset_approval: false,
     enforce_runner_completion: false,
     default_check_type: 'verification',
-    implementation_gate_versions: [],
     requires_patch_task_types: ['verification', 'independent_review', 'delivery'],
 });
 
@@ -27,7 +26,7 @@ export function validatePack(pack) {
 export class PackRegistry {
     #packs = new Map();
     #workflowToPack = new Map();
-    #releases = new Map();
+    #agentProfiles = new Map();
     #verifierProfiles = new Map();
 
     constructor(initialPacks = []) {
@@ -40,12 +39,9 @@ export class PackRegistry {
         for (const wf of pack.workflows ?? []) {
             this.#workflowToPack.set(wf.id, pack.id);
         }
-        for (const [releaseId, entry] of Object.entries(pack.releases ?? {})) {
-            this.#releases.set(releaseId, {
-                id: releaseId,
-                pack_id: pack.id,
-                ...entry,
-            });
+        for (const [profileId, profile] of Object.entries(pack.agentProfiles ?? {})) {
+            assert(!this.#agentProfiles.has(profileId), `duplicate agent profile ${profileId}`);
+            this.#agentProfiles.set(profileId, { ...profile, id: profileId, pack_id: pack.id });
         }
         for (const [profileId, profile] of Object.entries(pack.verifierProfiles ?? {})) {
             this.#verifierProfiles.set(profileId, {
@@ -73,7 +69,7 @@ export class PackRegistry {
             version: pack.version ?? '1.0.0',
             description: pack.description ?? '',
             workflows: workflowIds,
-            releases: Object.keys(pack.releases ?? {}),
+            agent_profiles: Object.keys(pack.agentProfiles ?? {}),
             roles: (pack.roles ?? []).map((r) => ({ ...r, pack_id: pack.id })),
             verifier_profiles: Object.values(pack.verifierProfiles ?? {}).map(
                 ({ verifyPatch: _fn, ...rest }) => rest,
@@ -97,23 +93,15 @@ export class PackRegistry {
         const override = pack.governance?.workflow_overrides?.[workflowId] ?? null;
         const merged = override ? { ...base, ...override } : base;
         delete merged.workflow_overrides;
-        const hasImplGate =
-            Array.isArray(merged.implementation_gate_versions) &&
-            version != null &&
-            merged.implementation_gate_versions.includes(Number(version));
-        return {
-            ...merged,
-            pack_id: pack.id,
-            implementation_includes_verification_gate: hasImplGate,
-        };
+        return { ...merged, pack_id: pack.id };
     }
 
-    releaseEntry(releaseId) {
-        return this.#releases.get(releaseId) ?? null;
+    agentProfile(id) {
+        return this.#agentProfiles.get(id) ?? null;
     }
 
-    listReleaseEntries() {
-        return [...this.#releases.values()];
+    listAgentProfiles(packId = null) {
+        return [...this.#agentProfiles.values()].filter((profile) => !packId || profile.pack_id === packId);
     }
 
     allWorkflowDefinitions() {

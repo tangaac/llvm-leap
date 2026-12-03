@@ -1,7 +1,7 @@
 {
     "triage": {
         "role": "llvm_tech_lead",
-        "preset": "laep-issue-fix-v4-triage",
+        "preset": "laep-llvm-triage",
         "policy": "read-only",
         "tools": [
             "laep_list_source",
@@ -15,7 +15,7 @@
     },
     "implementation": {
         "role": "loongarch_backend_engineer",
-        "preset": "laep-issue-fix-v4-implementation",
+        "preset": "laep-llvm-implementation",
         "policy": "workspace-write-no-push",
         "tools": [
             "laep_list_source",
@@ -33,7 +33,7 @@
     },
     "independent_review": {
         "role": "independent_reviewer",
-        "preset": "laep-issue-fix-v4-review",
+        "preset": "laep-llvm-independent-review",
         "policy": "read-only",
         "tools": [
             "laep_list_source",
@@ -47,13 +47,5 @@
             "patchset",
             "verification"
         ]
-    },
-    "delivery": {
-        "role": "delivery_automation",
-        "preset": "laep-issue-fix-v4-delivery",
-        "policy": "gitlab-delivery",
-        "tools": [],
-        "prompt": [],
-        "inputs": []
     }
 }

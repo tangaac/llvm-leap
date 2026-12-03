@@ -2,9 +2,9 @@ import { sourceTools, buildTestTools } from './dsh-tools.js';
 
 const active = new Map();
 let installations = 0;
-const presetPrefix = 'laep-issue-fix-v4-';
+const presetPrefix = 'laep-llvm-';
 
-// 尝试级构建证据存储（v4：实现角色自证，流程变更见 ADR-004）。写入计数器让
+// 尝试级构建证据存储。写入计数器让
 // gate 证据可检测“最后一次源码编辑之后是否仍有效”；构建条目由平台捕获，
 // 模型无法伪造退出码。
 export function createAttempt() {
@@ -38,8 +38,8 @@ export function createAttempt() {
     };
 }
 
-export function bindRoleSession(sessionId, role, workspace, attempt = null) {
-    const session = { role, workspace, attempt, configured: false };
+export function bindRoleSession(sessionId, role, workspace, attempt = null, signal) {
+    const session = { role, workspace, attempt, signal, configured: false };
     active.set(sessionId, session);
     return {
         configured: () => session.configured,
@@ -48,7 +48,7 @@ export function bindRoleSession(sessionId, role, workspace, attempt = null) {
 }
 
 // DSH's agent/created event is serial and runs before the inbox opens. Mount
-// an empty preset, mask global tools, and register only the contracted tools.
+// an empty preset, mask global tools, and register only the tools allowed by the profile.
 // The execution guard also covers tools contributed by another Host extension.
 export function installRolePolicies(ctx, roles) {
     ctx.inject(['agentPresets'], async (scope) => {
@@ -85,7 +85,7 @@ export function installRolePolicies(ctx, roles) {
                 ? [
                       ...sourceTools(session.workspace, session.attempt),
                       ...(session.role.tools.includes('laep_build_test')
-                          ? buildTestTools(session.workspace, session.attempt)
+                          ? buildTestTools(session.workspace, session.attempt, session.signal)
                           : []),
                   ].filter((tool) => session.role.tools.includes(tool.name))
                 : [];

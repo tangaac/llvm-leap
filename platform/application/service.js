@@ -1,12 +1,15 @@
-import { makeWorkItem, makeRun, makeTask, makePatchSet, assert, now, id } from '../domain/model.js';
+import { makeRun, makeTask, makePatchSet, assert, now, id } from '../domain/model.js';
 import { deriveRunStatus, assertTaskTransition } from '../domain/workflow.js';
 import { submitReview, createApproval, patchsetGate } from '../domain/review.js';
 import { emit, enqueue, audit } from './store.js';
+import { createWorkItemInState } from './work-items.js';
+import { automationLeaseIsLive, ownsAutomationTask } from '../domain/automation-lease.js';
 import { defaultPackRegistry } from '../packs/registry.js';
 const clearLease = (task) => {
     task.lease_id = null;
     task.lease_owner = null;
     task.lease_expires_at = null;
+    delete task.automation_claim;
 };
 
 // Outbox 事件 → 投递视图（工具/API 输出；不暴露 payload 原文里的 MR 描述全文）。
@@ -205,48 +208,7 @@ export class PlatformService {
         this.registry = registry;
     }
     async createWorkItem(input) {
-        return this.store.transaction((s) => {
-            if (input.dedupe_key) {
-                const old = Object.values(s.work_items).find(
-                    (x) => x.dedupe_key === input.dedupe_key,
-                );
-                if (old) return old;
-            }
-            // 第二道护栏（2026-12-01 工单 #244525 重复建单复盘）：dedupe_key
-            // 命名空间在 pipeline 同步/调度/API 三条路径互不相交，同一上游 issue
-            // 曾从不同路径重复建单。同一 source_ref 只允许一个活跃工单，后到者
-            // 复用既有工单（dedupe_key 不同也收敛），并留审计。
-            if (input.source_ref?.system && input.source_ref?.id) {
-                const sameSource = Object.values(s.work_items).find(
-                    (x) =>
-                        !['cancelled', 'archived'].includes(x.status) &&
-                        x.source_ref?.system === input.source_ref.system &&
-                        String(x.source_ref?.id) === String(input.source_ref.id),
-                );
-                if (sameSource) {
-                    audit(
-                        s,
-                        input.created_by ?? 'system',
-                        'work_item.dedupe_source_ref',
-                        'work_item',
-                        sameSource.id,
-                        {
-                            source_ref: input.source_ref,
-                            requested_key: input.dedupe_key ?? null,
-                        },
-                    );
-                    return sameSource;
-                }
-            }
-            const w = makeWorkItem(input);
-            s.work_items[w.id] = w;
-            emit(s, 'WorkItemCreated', w.id, { kind: w.kind, title: w.title });
-            audit(s, w.created_by, 'work_item.create', 'work_item', w.id, {
-                kind: w.kind,
-                priority: w.priority,
-            });
-            return w;
-        });
+        return this.store.transaction((state) => createWorkItemInState(state, input));
     }
     #governance(run) {
         if (!run) return defaultPackRegistry().governanceForWorkflow(null, null);
@@ -255,15 +217,36 @@ export class PlatformService {
             return this.registry.governanceFor(run.workflow_id, run.workflow_version);
         return defaultPackRegistry().governanceForWorkflow(run.workflow_id, run.workflow_version);
     }
-    executionRelease(run) {
-        const release = this.registry.release(run.workflow_id, run.workflow_version);
-        assert((release?.digest ?? null) === (run.execution_contract?.digest ?? null),
-            'the pinned execution contract is unavailable; restore its Git release', 'CONFLICT');
-        return release;
+    taskProfile(task, run) {
+        // Older rows can resolve their profile from their recipe when they are resumed.
+        const key = Object.hasOwn(task, 'agent_profile') ? task.agent_profile :
+            this.registry.get(run.workflow_id, run.workflow_version).tasks
+                .find((spec) => spec.id === task.definition_task_id)?.agent_profile;
+        if (!key) return null;
+        const profile = this.registry.packs.agentProfile(key);
+        assert(profile?.role === task.owner_role && profile?.policy === task.tool_policy_id
+            && profile?.task_type === task.task_type,
+            'Task agent profile is unavailable or incompatible', 'CONFLICT');
+        return profile;
     }
-    async startRun(workItemId, workflowId, version = 1, opts = {}, { scheduled = false } = {}) {
+    async startRun(workItemId, workflowId, version = 1, opts = {}, { scheduled = false, automationClaim = null } = {}) {
         return this.store.transaction((s) => {
-            if (opts.idempotency_key && s.idempotency[opts.idempotency_key]) {
+            const automationRun = automationClaim && Object.hasOwn(s.automation_runs, automationClaim.runId)
+                ? s.automation_runs[automationClaim.runId]
+                : null;
+            if (automationClaim) {
+                assert(automationLeaseIsLive(automationRun, Date.now(), automationClaim.leaseId) && automationClaim.leaseId,
+                    'Automation lease expired', 'CONFLICT');
+                if (automationRun.workflow_run_id) {
+                    const existing = s.workflow_runs[automationRun.workflow_run_id];
+                    assert(existing, 'Linked workflow is missing', 'CONFLICT');
+                    return { run: existing, replayed: true };
+                }
+                assert(!Object.values(s.workflow_runs).some((run) => run.work_item_id === workItemId
+                    && ['queued', 'running', 'waiting_human', 'paused'].includes(run.status)),
+                    'Work item already has an active workflow run', 'CONFLICT');
+            }
+            if (!automationClaim && opts.idempotency_key && s.idempotency[opts.idempotency_key]) {
                 const existing = s.workflow_runs[s.idempotency[opts.idempotency_key]];
                 if (existing)
                     return {
@@ -289,17 +272,20 @@ export class PlatformService {
                 verifier_profile:
                     opts.verifier_profile ?? d.verifier_profile ?? pack?.defaultVerifierProfile ?? null,
             });
-            const release = this.registry.release(d.id, d.version);
-            if (release) r.execution_contract = { digest: release.digest, manifest: release.manifest };
             if (opts.parent_run_id) {
                 const parent = s.workflow_runs[opts.parent_run_id];
                 assert(parent && parent.workflow_id === d.id && parent.workflow_version === d.version
-                    && parent.work_item_id === w.id
-                    && parent.execution_contract?.digest === r.execution_contract?.digest,
-                    'retry must reuse the original execution contract', 'CONFLICT');
+                    && parent.work_item_id === w.id,
+                    'retry must reuse the original recipe', 'CONFLICT');
             }
             if (scheduled) r.scheduled_dispatch = true;
             s.workflow_runs[r.id] = r;
+            if (automationRun) {
+                automationRun.workflow_run_id = r.id;
+                r.automation_run_id = automationRun.id;
+                r.dispatch_status = 'ready';
+                r.dispatch_ready_at = now();
+            }
             if (opts.idempotency_key) s.idempotency[opts.idempotency_key] = r.id;
             const taskMap = new Map();
             const patchTaskTypes = governance.requires_patch_task_types ?? [
@@ -347,7 +333,7 @@ export class PlatformService {
                 workflow_id: d.id,
                 version: d.version,
             });
-            enqueue(s, 'workflow.run_requested', r.id, { run_id: r.id }, `run:${r.id}:start`);
+            if (!automationRun) enqueue(s, 'workflow.run_requested', r.id, { run_id: r.id }, `run:${r.id}:start`);
             return { run: r, tasks: Object.values(s.tasks).filter((t) => t.run_id === r.id) };
         });
     }
@@ -358,6 +344,7 @@ export class PlatformService {
             leaseMs = 60 * 60 * 1000,
             isolatedAttempt = false,
             scheduled = false,
+            automationClaim = null,
         } = {},
     ) {
         return this.store.transaction((state) => {
@@ -395,22 +382,33 @@ export class PlatformService {
             }
             const run = state.workflow_runs[runId];
             assert(run, 'run not found', 'NOT_FOUND');
+            const automation = automationClaim && state.automation_runs[automationClaim.runId];
+            if (automationClaim) {
+                assert(automation?.workflow_run_id === runId && automationClaim.leaseId &&
+                    automationLeaseIsLive(automation, time, automationClaim.leaseId),
+                'Automation lease expired', 'CONFLICT');
+            } else if (automationLeaseIsLive(state.automation_runs[run.automation_run_id], time)) {
+                return null;
+            }
             if (
                 ['paused', 'cancelled', 'succeeded', 'failed', 'waiting_human'].includes(run.status)
             )
                 return null;
-            const release = this.executionRelease(run);
             const tasks = allTasks.filter((t) => t.run_id === runId);
             const active = tasks.find((t) => t.status === 'running');
             if (active) {
-                if (Date.parse(active.lease_expires_at) > time) return null;
+                if (Date.parse(active.lease_expires_at) > time && ownsAutomationTask(state, active, time)) return null;
                 // Pre-isolation implementation attempts shared the operator's worktree. Their late
                 // processes may still be writing there, so require an operator decision.
                 const unsafeSharedWorktreeAttempt =
                     active.task_type === 'implementation' && !active.isolated_attempt;
                 const exhausted =
                     active.attempt_count >= Number(active.retry_policy?.max_attempts ?? 2);
-                const status = unsafeSharedWorktreeAttempt ? 'waiting_human' : exhausted ? 'failed' : 'pending';
+                const deliveryInProgress = active.task_type === 'delivery' && state.outbox.some(
+                    (entry) => entry.kind === 'gitlab.create_mr' && entry.payload?.task_id === active.id,
+                );
+                const status = unsafeSharedWorktreeAttempt || deliveryInProgress
+                    ? 'waiting_human' : exhausted ? 'failed' : 'pending';
                 updateTask(state, run, active, status, { error: 'task lease expired' });
                 emit(state, 'TaskLeaseExpired', active.id, {
                     attempt_count: active.attempt_count,
@@ -430,7 +428,11 @@ export class PlatformService {
             if (task.status === 'pending') updateTask(state, run, task, 'ready', {});
             task.lease_id = id('lease');
             task.lease_owner = owner;
-            task.lease_expires_at = new Date(time + leaseMs).toISOString();
+            task.lease_expires_at = automation ? automation.lease.expires_at : new Date(time + leaseMs).toISOString();
+            if (automation) {
+                task.automation_claim = automationClaim;
+                automation.lease.task_id = task.id;
+            }
             task.patchset_id = patch?.id ?? null;
             task.isolated_attempt = isolatedAttempt;
             task.scheduled_claim = scheduled;
@@ -451,8 +453,9 @@ export class PlatformService {
                     patchset_id: patch?.id ?? null,
                 },
             });
+            const profile = this.taskProfile(task, run);
             const artifacts = {};
-            for (const key of release?.roles[task.task_type]?.inputs ?? []) {
+            for (const key of profile?.inputs ?? []) {
                 if (key === 'implementation_plan') {
                     artifacts[key] = dependencies.find((dep) => dep.task_type === 'triage'
                         && dep.status === 'succeeded')?.output?.implementation_plan;
@@ -474,7 +477,7 @@ export class PlatformService {
                         && verify?.status === 'succeeded' && check.task_id === verify.id);
                 }
             }
-            return { ...task, patchset: patch, artifacts, execution_contract_sha256: release?.digest };
+            return { ...task, patchset: patch, artifacts, agent_profile: profile?.id ?? null };
         });
     }
     async transitionTask(taskId, to, result = {}) {
@@ -507,7 +510,8 @@ export class PlatformService {
                 task.status !== 'running' ||
                 !leaseId ||
                 task.lease_id !== leaseId ||
-                !(Date.parse(task.lease_expires_at) > Date.now())
+                !(Date.parse(task.lease_expires_at) > Date.now()) ||
+                !ownsAutomationTask(state, task)
             ) {
                 return { task, run, ignored: true };
             }
@@ -530,11 +534,9 @@ export class PlatformService {
                 );
             const gov = this.#governance(run);
             if (to === 'succeeded' && gov.enforce_runner_completion) {
-                const release = this.executionRelease(run);
-                if (release && task.task_type === 'triage') {
-                    assert(release.contract.validPlan(release.schemas.triage.properties.implementation_plan,
-                        result.output?.implementation_plan), 'triage requires a valid implementation plan');
-                }
+                const profile = this.taskProfile(task, run);
+                if (profile?.validateSuccess)
+                    assert(profile.validateSuccess(result.output), 'Task requires valid structured evidence');
                 if (task.task_type === 'implementation')
                     assert(snapshot, 'implementation requires a PatchSet');
                 if (task.task_type === 'verification')
@@ -765,7 +767,15 @@ export class PlatformService {
             patchsets: Object.values(s.patchsets)
                 .sort((a, b) => b.created_at.localeCompare(a.created_at))
                 .slice(0, 50)
-                .map((p) => ({ ...p, diff: undefined })),
+                .map((p) => ({
+                    ...p,
+                    diff: undefined,
+                    gate: patchsetGate(s, p.id),
+                    awaiting_checkpoint: Object.values(s.tasks).some((task) =>
+                        task.run_id === p.run_id && task.task_type === 'human_checkpoint' &&
+                        task.status === 'waiting_human' &&
+                        (task.patchset_id ?? s.workflow_runs[task.run_id]?.patchset_id) === p.id),
+                })),
             work_items: Object.values(s.work_items)
                 .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
                 .slice(0, 50),
@@ -910,7 +920,6 @@ export class PlatformService {
         assert(r, 'run not found', 'NOT_FOUND');
         const tasks = Object.values(s.tasks).filter((t) => t.run_id === id);
         const definition = this.registry.get(r.workflow_id, r.workflow_version);
-        this.executionRelease(r);
         const events = (s.events ?? [])
             .filter((e) => e.aggregate_id === id || tasks.some((t) => t.id === e.aggregate_id))
             .sort((a, b) => String(a.occurred_at).localeCompare(String(b.occurred_at)));
@@ -1085,8 +1094,14 @@ export class PlatformService {
         title,
         body,
         created_by,
-    }) {
+    }, { taskLeaseId = null } = {}) {
         return this.store.transaction((s) => {
+            const task = s.tasks[task_id];
+            if (task?.automation_claim || taskLeaseId) {
+                assert(task?.lease_id === taskLeaseId && taskLeaseId && task.status === 'running' &&
+                    Date.parse(task.lease_expires_at) > Date.now() && ownsAutomationTask(s, task),
+                'Delivery task lease expired', 'CONFLICT');
+            }
             const patch = s.patchsets[patchset_id];
             assert(patch, 'patchset not found', 'NOT_FOUND');
             if (branch && !String(branch).startsWith('ai/'))

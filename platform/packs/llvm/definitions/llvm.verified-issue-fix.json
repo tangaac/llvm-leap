@@ -1,8 +1,8 @@
 {
     "id": "llvm.issue-fix",
     "version": 4,
-    "name": "LLVM Issue Fix · Verified Implementation + GitLab Delivery",
-    "description": "v3 flow with verification folded into implementation: the implementation agent builds and runs regression tests in its isolated attempt workspace through a whitelisted platform build tool, and the machine-captured gate evidence is bound to the immutable PatchSet before independent review and the outbox-driven GitLab delivery.",
+    "name": "LLVM Issue Fix \u00b7 Verified Implementation + GitLab Delivery",
+    "description": "Editable recipe for verified LLVM implementation, independent review, internal GitLab delivery and maintainer approval.",
     "input_kinds": [
         "bug",
         "feature"
@@ -17,7 +17,8 @@
             "acceptance": [
                 "Reproduction and scope are documented",
                 "A structured implementation plan is produced"
-            ]
+            ],
+            "agent_profile": "llvm.triage"
         },
         {
             "id": "implement",
@@ -32,7 +33,9 @@
                 "Patch is produced",
                 "Build and regression tests pass with platform-captured evidence bound to the PatchSet",
                 "No commit or push is performed"
-            ]
+            ],
+            "agent_profile": "llvm.implementation",
+            "requires_build_gate": true
         },
         {
             "id": "review",
@@ -45,7 +48,8 @@
             "tool_policy": "read-only",
             "acceptance": [
                 "Findings are recorded against immutable PatchSet"
-            ]
+            ],
+            "agent_profile": "llvm.independent_review"
         },
         {
             "id": "publish_mr",
@@ -74,6 +78,5 @@
                 "Human approval is bound to the exact PatchSet"
             ]
         }
-    ],
-    "release": "llvm.issue-fix.v4"
+    ]
 }

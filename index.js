@@ -4,7 +4,9 @@ import { defineLaepTools } from './platform/dsh-tools.js';
 import { laepDispatch } from './platform/web-api.js';
 import {
     configureLaepScheduleDispatch,
+    getRuntime,
     tickLaepScheduler,
+    tickLaepAutomations,
     tickLaepOutbox,
     tickLaepWorktreeAudit,
 } from './platform/runtime.js';
@@ -17,19 +19,13 @@ export const name = 'llvm-issue-workflow';
 export const inject = ['tools', 'subagents', 'webServer', 'llm'];
 
 export function apply(ctx) {
-    // Dynamically install DSH role policies for every published release registered
-    // across all active Domain Packs.
-    const registry = new WorkflowRegistry();
-    for (const entry of registry.packs.listReleaseEntries()) {
-        const release = registry.release(entry.workflow_id, entry.workflow_version);
-        if (release && typeof entry.policy?.installRolePolicies === 'function') {
-            entry.policy.installRolePolicies(ctx, release.roles);
-        } else if (entry.policy) {
-            console.warn(
-                `LAEP release ${entry.workflow_id}@${entry.workflow_version} unavailable; role policies skipped`,
-            );
-        }
+    const groups = new Map();
+    for (const profile of new WorkflowRegistry().packs.listAgentProfiles()) {
+        if (!profile.toolGuard) continue;
+        if (!groups.has(profile.toolGuard)) groups.set(profile.toolGuard, {});
+        groups.get(profile.toolGuard)[profile.id] = profile;
     }
+    for (const [guard, profiles] of groups) guard.installRolePolicies(ctx, profiles);
     // 角色子会话观测（模型/用量，AGENTS §5）：与角色策略同一公共事件 seam，
     // 但不属于钉住的执行契约。presets 缺失时静默降级，读取端标记缺失。
     try {
@@ -76,7 +72,24 @@ export function apply(ctx) {
                 };
             },
         );
+        const dispatcherTask = process.env.LAEP_AUTOMATION_DSH_TASK_ID?.trim();
+        let lastKickoff = 0;
+        let kickingOff = false;
+        const tickAutomations = async () => {
+            await tickLaepAutomations();
+            const schedule = dispatcherTask && safeGetSchedule();
+            if (!schedule?.run || kickingOff || Date.now() - lastKickoff < 30000
+                || !getRuntime().automations.hasAgentWork()) return;
+            kickingOff = true;
+            lastKickoff = Date.now();
+            try {
+                await schedule.run({ id: dispatcherTask });
+            } finally {
+                kickingOff = false;
+            }
+        };
         const timer = setInterval(() => {
+            tickAutomations().catch((err) => console.warn('LAEP automation tick failed:', err));
             tickLaepScheduler().catch((err) => console.warn('LAEP scheduler tick failed:', err));
             tickLaepOutbox().catch((err) => console.warn('LAEP outbox tick failed:', err));
         }, 5000);

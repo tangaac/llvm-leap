@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as issueFixV4Contract from './releases/llvm.issue-fix.v4/contract.js';
-import * as issueFixV4Policy from './releases/llvm.issue-fix.v4/dsh-policy.js';
+import { loadAgentProfiles } from './agent-profiles/index.js';
 import { verifyLlvmPatch } from './verifier.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,22 +23,9 @@ export const llvmPack = {
     name: 'LLVM / LoongArch',
     version: '1.0.0',
     description:
-        'Domain pack for upstream LLVM / LoongArch compiler engineering: fixed-role issue-fix DAGs, CMake/Ninja/lit verification gates, and internal GitLab MR delivery.',
+        'Domain pack for upstream LLVM / LoongArch compiler engineering: configurable agent profiles, CMake/Ninja/lit verification gates, and internal GitLab MR delivery.',
     workflows: loadWorkflows(),
-    releases: {
-        // 破坏性更新（2026-12-03）：llvm.issue-fix v2/v3 已删除，唯一固定角色
-        // 发布是 v4（实现角色自带构建/测试 gate，ADR-004）。存量 v2/v3 Run 钉的
-        // 契约不再可用，推进时按设计报 CONFLICT。
-        'llvm.issue-fix.v4': {
-            id: 'llvm.issue-fix.v4',
-            workflow_id: 'llvm.issue-fix',
-            workflow_version: 4,
-            rootUrl: new URL('./releases/llvm.issue-fix.v4/', import.meta.url),
-            contract: issueFixV4Contract,
-            policy: issueFixV4Policy,
-            buildCapable: true,
-        },
-    },
+    agentProfiles: loadAgentProfiles(),
     roles: loadJson('roles.json'),
     verifierProfiles: {
         'llvm-loongarch-lit': {
@@ -64,7 +50,6 @@ export const llvmPack = {
         require_patchset_approval: true,
         enforce_runner_completion: true,
         default_check_type: 'llvm-test',
-        implementation_gate_versions: [4],
         requires_patch_task_types: ['verification', 'independent_review', 'delivery'],
         workflow_overrides: {
             'llvm.patch-review': {

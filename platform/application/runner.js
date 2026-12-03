@@ -19,19 +19,21 @@ export class WorkflowRunner {
         this.deliver = deliver;
     }
 
-    async advance(runId) {
+    async advance(runId, { automationClaim = null, signal } = {}) {
+        signal?.throwIfAborted();
         const run = await this.service.getRun(runId);
         if (['paused', 'cancelled', 'succeeded', 'failed'].includes(run.status))
             return { run, status: 'not-runnable' };
         const task = await this.service.claimNextTask(runId, {
             isolatedAttempt: this.withWorkspace !== null,
+            automationClaim,
         });
         if (!task) {
             const current = await this.service.getRun(runId);
             return { run: current, status: current.status };
         }
 
-        return this.#runClaim(task);
+        return this.#runClaim(task, signal);
     }
 
     async advanceNextScheduled() {
@@ -43,12 +45,12 @@ export class WorkflowRunner {
         return { run_id: task.run_id, ...(await this.#runClaim(task)) };
     }
 
-    async #runClaim(task) {
+    async #runClaim(task, signal) {
         let outcome;
         try {
             const run = await this.service.getRun(task.run_id);
             const workItem = await this.service.getWorkItem(run.work_item_id);
-            outcome = await this.execute({ task, run, workItem });
+            outcome = await this.execute({ task, run, workItem, signal });
         } catch (error) {
             outcome = {
                 output: {
@@ -58,6 +60,7 @@ export class WorkflowRunner {
                 },
             };
         }
+        signal?.throwIfAborted();
         const { output, snapshot, check, review } = outcome;
         const state = output.status;
         const retryMax = Number(task.retry_policy?.max_attempts ?? 2);
@@ -99,23 +102,25 @@ export class WorkflowRunner {
         };
     }
 
-    async execute({ task, run, workItem }) {
+    async execute({ task, run, workItem, signal }) {
+        signal?.throwIfAborted();
         const patch = task.patchset;
-        const release = this.service.executionRelease(run);
+        const profile = this.service.taskProfile(task, run);
         const waiting = (summary) => ({ output: { status: 'waiting_human', summary } });
         if (task.task_type === 'human_checkpoint') return waiting('等待维护者确认当前工作流。');
         if (task.task_type === 'delivery') {
             if (!this.deliver) return waiting('当前执行环境未配置 GitLab 投递器（ADR-003 outbox handler）。');
             if (!patch) return waiting('当前运行缺少可投递的 PatchSet，请重新执行实施步骤。');
-            return this.deliver({ task, run, workItem, patch });
+            return this.deliver({ task, run, workItem, patch, signal });
         }
         if (task.requires_patch && !patch) {
             return waiting('当前运行缺少可唯一定位的 PatchSet，请重新执行实施步骤。');
         }
         const use = async ({ path, capture, workItem: item } = {}) => {
+            signal?.throwIfAborted();
             if (patch && task.task_type === 'verification') {
                 if (!this.verifier) return waiting('当前执行环境未配置项目验证器。');
-                const check = await this.verifier({ path, patch, task, run, workItem: item ?? workItem });
+                const check = await this.verifier({ path, patch, task, run, workItem: item ?? workItem, signal });
                 if (!check) return waiting('当前执行环境未启用本地验证。');
                 if (
                     !['passed', 'failed'].includes(check.status) ||
@@ -146,18 +151,17 @@ export class WorkflowRunner {
             }
 
             const artifacts = task.artifacts ?? {};
-            if (release?.roles[task.task_type]?.inputs.some((key) => !artifacts[key]))
+            if (profile?.inputs.some((key) => !artifacts[key]))
                 return waiting('缺少当前工作流步骤所需的已验证输入。');
             const { artifacts: _handoff, ...claimedTask } = task;
             let output = await this.harness.runTask({
                 role: task.owner_role,
                 task: claimedTask,
                 workItem: item ?? workItem,
-                context: { run, workspacePath: path, patch, release, artifacts },
+                context: { run, workspacePath: path, patch, profile, artifacts },
             });
-            if (release && task.task_type === 'triage' && output?.status === 'succeeded'
-                && !release.contract.validPlan(release.schemas.triage.properties.implementation_plan,
-                    output.implementation_plan)) {
+            signal?.throwIfAborted();
+            if (profile?.validateSuccess && output?.status === 'succeeded' && !profile.validateSuccess(output)) {
                 output = { ...output, status: 'failed', error: 'Triage did not return a valid implementation plan' };
             }
             if (!taskStates.has(output?.status)) {
@@ -186,7 +190,7 @@ export class WorkflowRunner {
                 try {
                     const snapshot = capture?.();
                     if (snapshot) {
-                        // v4：实现角色自带构建/测试 gate 证据（平台捕获），与
+                        // 实现角色的构建验证证据由平台捕获，与
                         // 捕获的不可变 PatchSet 在同一事务内绑定（ADR-004）。
                         const gate = output.build_gate;
                         const check = gate
@@ -241,9 +245,9 @@ export class WorkflowRunner {
         // from ever pointing back at the source worktree (the historical bug mode).
         if (this.withWorkspace && task.task_type === 'triage') {
             if (!workItem.workspace_path) return use();
-            if (release) return this.withWorkspace(workItem, task, patch, use);
+            if (profile) return this.withWorkspace(workItem, task, patch, use, { signal });
             try {
-                return await this.withWorkspace(workItem, task, patch, use);
+                return await this.withWorkspace(workItem, task, patch, use, { signal });
             } catch (error) {
                 console.warn(
                     `[laep] triage workspace unavailable (${String(error.message ?? error)}); running without a tree`,
@@ -256,7 +260,7 @@ export class WorkflowRunner {
             (task.task_type === 'implementation' ||
                 (patch && ['verification', 'independent_review'].includes(task.task_type)))
         ) {
-            return this.withWorkspace(workItem, task, patch, use);
+            return this.withWorkspace(workItem, task, patch, use, { signal });
         }
         if (patch && task.task_type === 'independent_review')
             return waiting('当前执行环境无法检出待评审的 PatchSet。');

@@ -27,6 +27,8 @@ import { WorkflowRegistry } from './workflows/registry.js';
 import { PlatformService } from './application/service.js';
 import { WorkflowRunner } from './application/runner.js';
 import { PersistentScheduler } from './application/scheduler.js';
+import { AutomationService } from './application/automations.js';
+import { dshExecutor } from './runtime/dsh-executor.js';
 import { OutboxWorker } from './application/outbox.js';
 import { KnowledgeService } from './application/knowledge.js';
 import path from 'node:path';
@@ -88,7 +90,8 @@ export function runnerFor(executor) {
         rt.service,
         { runTask: executor },
         {
-            withWorkspace: async (item, task, patch, use) => {
+            withWorkspace: async (item, task, patch, use, { signal } = {}) => {
+                signal?.throwIfAborted();
                 const implementationDisabled =
                     task.task_type === 'implementation' &&
                     process.env.LAEP_ENABLE_AGENT_WRITES !== '1';
@@ -98,7 +101,7 @@ export function runnerFor(executor) {
                 if (implementationDisabled || verificationDisabled) return use();
                 if (!item.workspace_path) {
                     try {
-                        const provisioned = await provisionLaepWorkspace(item);
+                        const provisioned = await provisionLaepWorkspace(item, { signal });
                         item = { ...item, ...provisioned };
                     } catch (error) {
                         return {
@@ -111,7 +114,7 @@ export function runnerFor(executor) {
                 }
                 const repoPath = item.repo_config?.repo_path ?? runtimeConfig().mainCheckout;
                 return rt.workspaceProvider.withAttemptCheckout(item, task, patch, use, {
-                    mainCheckout: repoPath,
+                    mainCheckout: repoPath, signal,
                 });
             },
             verifier: async (input) => {
@@ -128,6 +131,7 @@ export function runnerFor(executor) {
                     path: input.path,
                     patch: input.patch,
                     step: 'gate',
+                    signal: input.signal,
                     env: { target: runtimeConfig().litTarget },
                 });
             },
@@ -138,7 +142,8 @@ export function runnerFor(executor) {
 
 // P2：工单工作区自动 provision。slug 确定性（workspaceSlug）保证幂等；新建与
 // adopt（provision 崩溃后的落账断档恢复）都经 setWorkItemWorkspace 落账。
-export async function provisionLaepWorkspace(item) {
+export async function provisionLaepWorkspace(item, { signal } = {}) {
+    signal?.throwIfAborted();
     if (item.workspace_path)
         return {
             workspace_path: item.workspace_path,
@@ -150,7 +155,8 @@ export async function provisionLaepWorkspace(item) {
         baseBranch: item.repo_config?.base_branch ?? null,
     });
     const useCustomRepo = Boolean(item.repo_config?.repo_path);
-    if (!useCustomRepo) ensureLaepUpstreamSynced(cfg);
+    if (!useCustomRepo) await ensureLaepUpstreamSynced(cfg, { signal });
+    signal?.throwIfAborted();
     const rt = getRuntime();
     const referenced = [];
     for (const w of Object.values(rt.store.read().work_items ?? {})) {
@@ -191,7 +197,7 @@ async function gitlabCreateMrHandler(payload, { id }) {
     const item = rt.store.read().work_items[payload.work_item_id];
     if (!item?.workspace_path)
         throw new Error(`work item ${payload.work_item_id} has no workspace to push from`);
-    const open = await findOpenMergeRequestByBranch(rt.store, branch).catch(() => null);
+    const open = await findOpenMergeRequestByBranch(rt.store, branch);
     if (open) {
         await rt.service.recordGitlabMrDelivery(id, open);
         return { mr: open, adopted: true };
@@ -202,7 +208,7 @@ async function gitlabCreateMrHandler(payload, { id }) {
         baseCommitSha: payload.base_commit_sha,
         targetBranch: rt.store.read().integrations?.gitlab?.gitlabTargetBranch ?? 'main',
     });
-    pushBranch(rt.store, {
+    await pushBranch(rt.store, {
         worktree: item.workspace_path,
         branch,
         headCommitSha: payload.head_commit_sha,
@@ -238,7 +244,8 @@ function mrBody(workItem, patch, run) {
 // runner 的 delivery 任务执行器（ADR-003）：登记意图 → 立即尝试 drain →
 // 按 final 状态产出任务结果。失败不重试堆叠：意图每 PatchSet 幂等，后台 tick
 // 会继续重试；超限死信后由人工 laep_retry_delivery / HTTP retry 重推。
-async function deliverPatch({ task, run, workItem, patch }) {
+async function deliverPatch({ task, run, workItem, patch, signal }) {
+    signal?.throwIfAborted();
     const rt = getRuntime();
     const event = await rt.service.requestGitlabMr({
         patchset_id: patch.id,
@@ -247,7 +254,8 @@ async function deliverPatch({ task, run, workItem, patch }) {
         branch: patch.branch,
         title: mrTitle(workItem),
         body: mrBody(workItem, patch, run),
-    });
+    }, { taskLeaseId: task.lease_id });
+    signal?.throwIfAborted();
     if (event.status === 'pending' || event.status === 'processing')
         await rt.outbox.drain({ limit: 5 });
     await rt.service.reconcileGitlabDeliveries();
@@ -368,6 +376,10 @@ export function getRuntime() {
         }
         const service = new PlatformService(store, registry);
         const knowledge = new KnowledgeService(store);
+        const automations = new AutomationService(store, {
+            workflows: registry,
+            scripts: new Map([['worktree_audit', { run: auditLaepWorktrees, replaySafe: true }]]),
+        });
         const scheduler = new PersistentScheduler(store, {
             dispatch: (payload) => dispatchScheduled(payload, service),
             latestWorkflowVersion: (id) => registry.latestVersion(id),
@@ -417,6 +429,7 @@ export function getRuntime() {
             registry,
             service,
             knowledge,
+            automations,
             runner: httpRunner(service),
             scheduler,
             outbox,
@@ -434,6 +447,59 @@ export function getRuntime() {
         };
     }
     return RUNTIME;
+}
+
+export async function tickLaepAutomations(exec = null) {
+    const rt = getRuntime();
+    if (!exec) return rt.automations.tick();
+    const execute = (signal) => dshExecutor({ ...exec, signal }, {
+        modelRouter: rt.modelRouter,
+        budgetGuard: rt.budgetGuard,
+        skillRegistry: rt.skills,
+        condenser: rt.condenser,
+    });
+    return rt.automations.tick({
+        scripts: false,
+        signal: exec.signal,
+        agent: async ({ id, action, dispatch_count }, { signal }) => {
+            const profile = rt.registry.packs.agentProfile(action.agent_profile);
+            if (!profile?.toolGuard || profile.policy !== 'read-only' || profile.task_type !== 'triage')
+                throw new Error('Read-only agent profile is unavailable');
+            const workItem = await rt.service.getWorkItem(action.work_item_id);
+            const result = await execute(signal)({
+                role: profile.role,
+                task: { id, title: 'Automation', task_type: profile.task_type,
+                    tool_policy_id: profile.policy, instructions: action.instructions, attempt_count: dispatch_count },
+                workItem,
+                context: { profile, artifacts: {} },
+            });
+            if (result.status === 'succeeded' && profile.validateSuccess?.(result) !== false)
+                return { status: 'completed', result };
+            return { status: 'failed', result, error: result.status === 'succeeded'
+                ? 'Agent did not return valid structured evidence'
+                : result.summary };
+        },
+        workflow: async (run, { signal }) => {
+            const { action } = run;
+            const automationClaim = { runId: run.id, leaseId: run.lease.id };
+            signal.throwIfAborted();
+            const workflowId = run.workflow_run_id ?? (await rt.service.startRun(
+                action.work_item_id, action.workflow_id, action.workflow_version,
+                {},
+                { automationClaim },
+            )).run.id;
+            const current = await rt.service.getRun(workflowId);
+            if (['queued', 'running'].includes(current.status)) {
+                await runnerFor(execute(signal)).advance(workflowId, { automationClaim, signal });
+            }
+            const after = await rt.service.getRun(workflowId);
+            const status = {
+                succeeded: 'completed', failed: 'failed', cancelled: 'cancelled',
+                paused: 'waiting_human', waiting_human: 'waiting_human',
+            }[after.status] ?? 'pending';
+            return { status, workflow_run_id: workflowId };
+        },
+    });
 }
 
 export async function tickLaepScheduler() {

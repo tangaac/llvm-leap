@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
 import { PrimButton, Pill, Evidence, EmptyState, Section } from './components.jsx';
@@ -348,25 +348,9 @@ function SessionTraceDetail({
     );
 }
 
-function Sessions() {
-    const { bi } = useLanguage();
-    const {
-        sessions,
-        wfs,
-        roles,
-        selectedSession,
-        openSession,
-        sessionReturn,
-        sessionDetail,
-        setSessionDetail,
-        say,
-        setView,
-        narrow,
-        setSelectedSession,
-        setSessionReturn,
-    } = useWorkspace();
+function useSessionPagination(sessionDetail, selectedSession, setSessionDetail) {
+    const { say } = useWorkspace();
     const { api } = useHost();
-
     const loadMore = async () => {
         if (!sessionDetail || !selectedSession) return;
         try {
@@ -383,6 +367,59 @@ function Sessions() {
             say(String(error.message ?? error));
         }
     };
+
+    return loadMore;
+}
+
+function DeliverySessionDrawer() {
+    const { bi } = useLanguage();
+    const { deliverySession, drawerDetail, setDrawerDetail, roles, closeDeliverySession, openSessionDrawer } = useWorkspace();
+    const dialog = useRef(null);
+    const isOpen = Boolean(deliverySession);
+    const loadMore = useSessionPagination(drawerDetail, deliverySession?.row, setDrawerDetail);
+    useEffect(() => {
+        if (isOpen && !dialog.current.open) dialog.current.showModal();
+        else if (!isOpen && dialog.current.open) dialog.current.close();
+    }, [isOpen]);
+
+    return <dialog ref={dialog} aria-label={bi('会话详情', 'Session details')} className="laep-delivery-drawer"
+        onClose={closeDeliverySession}>
+        {deliverySession && <>
+            <header className="laep-delivery-drawer-header">
+                <h2>{bi('会话详情', 'Session details')}</h2>
+                <PrimButton onClick={() => dialog.current.close()}>{bi('关闭', 'Close')}</PrimButton>
+            </header>
+            {deliverySession.loading ? <EmptyState>{bi('正在加载会话…', 'Loading session…')}</EmptyState>
+                : deliverySession.failed ? <div>
+                    <EmptyState>{bi('会话加载失败。', 'Could not load the session.')}</EmptyState>
+                    <PrimButton onClick={() => openSessionDrawer(deliverySession.row)}>{bi('重试', 'Retry')}</PrimButton>
+                </div> : <SessionTraceDetail
+                    detail={drawerDetail}
+                    selectedSession={deliverySession.row}
+                    roles={roles}
+                    onLoadMore={loadMore}
+                />}
+        </>}
+    </dialog>;
+}
+
+function Sessions() {
+    const { bi } = useLanguage();
+    const {
+        sessions,
+        wfs,
+        roles,
+        selectedSession,
+        openSession,
+        sessionReturn,
+        sessionDetail,
+        setSessionDetail,
+        setView,
+        narrow,
+        setSelectedSession,
+        setSessionReturn,
+    } = useWorkspace();
+    const loadMore = useSessionPagination(sessionDetail, selectedSession, setSessionDetail);
 
     return (
         <div
@@ -446,4 +483,4 @@ function Sessions() {
     );
 }
 
-export { Sessions, SessionRunTree };
+export { DeliverySessionDrawer, Sessions, SessionRunTree };

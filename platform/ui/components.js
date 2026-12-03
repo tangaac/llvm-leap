@@ -8,6 +8,15 @@ export function route(page, ...parts) {
     return '#' + [page, ...parts.map((part) => encodeURIComponent(part))].join('/');
 }
 
+export function workItemRoute(itemId, section = 'progress', target = null, origin = 'issues') {
+    const path = route('issues', itemId, section, ...(target ? [target] : []));
+    return origin === 'issues' ? path : path + '?from=' + encodeURIComponent(origin);
+}
+
+export function workItemLink(label, ...args) {
+    return `<a class="button" href="${escapeHtml(workItemRoute(...args))}">${escapeHtml(label)}</a>`;
+}
+
 export function link(page, label, ...parts) {
     return `<a class="button" href="${escapeHtml(route(page, ...parts))}">${escapeHtml(label)}</a>`;
 }

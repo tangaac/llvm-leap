@@ -6,12 +6,21 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 // scheduler/outbox and with the env-default home, while web-api.js used the
 // configured home — in standalone-server mode the two entry points could talk
 // to two different stores. getRuntime() makes that divergence impossible.
-import { getRuntime, runnerFor } from './runtime.js';
+import { getRuntime, runnerFor, tickLaepAutomations } from './runtime.js';
 import { dshExecutor } from './runtime/dsh-executor.js';
 const out = (value) => JSON.stringify(value, null, 2);
 const render = (text) => [{ type: 'text', text }];
 export function defineLaepTools() {
     return [
+        defineTool({
+            name: 'laep_dispatch_automation',
+            description: 'Claim one queued LAEP Automation run in this DSH session. Use in a recurring DSH worker task.',
+            parameters: {},
+            output: { schema: { type: 'string' }, render: (args, value) => render(value ?? args) },
+            async execute(_args, exec) {
+                return out(await tickLaepAutomations(exec) ?? { status: 'idle' });
+            },
+        }),
         defineTool({
             name: 'laep_create_work_item',
             description:

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { defineTool } from '@deepseek-ai/dsh-tools';
-import { redactSessionText } from '../../../../runtime/redaction.js';
+import { redactSessionText } from '../../../runtime/redaction.js';
 
 const maxBytes = 256 * 1024;
 const tailMaxChars = 16 * 1024;
@@ -127,7 +127,7 @@ export function sourceTools(workspace, attempt = null) {
     ];
 }
 
-// laep_build_test：白名单构建/测试执行器（v4 实现角色自证，流程 ADR-004）。
+// laep_build_test：白名单构建/测试执行器。
 // 只接受固定形态的 configure/build/lit/gate 四步；命令在本次尝试的隔离工作区
 // 内执行，无网络语义（本地 cmake/ninja/lit），平台侧捕获机器证据（退出码、
 // 时长、输出摘要与脱敏尾部），模型无法伪造 exit code。
@@ -167,7 +167,8 @@ function gateStep(litTarget) {
     };
 }
 
-function runStep(workspace, argv, env, timeoutMs) {
+function runStep(workspace, argv, env, timeoutMs, abort) {
+    abort?.throwIfAborted();
     return new Promise((resolve) => {
         let tail = '';
         let timedOut = false;
@@ -176,6 +177,7 @@ function runStep(workspace, argv, env, timeoutMs) {
         const child = spawn(argv[0], argv.slice(1), {
             cwd: workspace,
             env,
+            detached: true,
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         const append = (chunk) => {
@@ -184,17 +186,25 @@ function runStep(workspace, argv, env, timeoutMs) {
         };
         child.stdout.on('data', append);
         child.stderr.on('data', append);
+        const stop = () => {
+            if (!child.pid) return;
+            try {
+                process.kill(-child.pid, 'SIGKILL');
+            } catch (error) {
+                if (error.code !== 'ESRCH') child.kill('SIGKILL');
+            }
+        };
         const timer = setTimeout(() => {
             timedOut = true;
-            try {
-                child.kill('SIGKILL');
-            } catch {}
+            stop();
         }, timeoutMs);
+        abort?.addEventListener('abort', stop, { once: true });
         child.on('error', (error) => {
             launchError = error.code ?? 'SPAWN_ERROR';
         });
         child.on('close', (code, signal) => {
             clearTimeout(timer);
+            abort?.removeEventListener('abort', stop);
             const lines = tail.split('\n');
             resolve({
                 argv,
@@ -209,7 +219,7 @@ function runStep(workspace, argv, env, timeoutMs) {
     });
 }
 
-export function buildTestTools(workspace, attempt) {
+export function buildTestTools(workspace, attempt, signal) {
     const litTarget = process.env.LAEP_LIT_TARGET;
     if (!litTarget || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(litTarget))
         throw new Error('LAEP_LIT_TARGET is not configured for build-capable roles.');
@@ -241,6 +251,7 @@ export function buildTestTools(workspace, attempt) {
             },
             output,
             execute({ step, path: testPath }) {
+                signal?.throwIfAborted();
                 if (process.env.LAEP_ENABLE_AGENT_BUILDS !== '1')
                     throw new Error('Agent build execution is disabled.');
                 const spec = steps[step];
@@ -268,7 +279,7 @@ export function buildTestTools(workspace, attempt) {
                 };
                 mkdirSync(env.TMPDIR, { recursive: true });
                 return Promise.resolve(
-                    runStep(workspace, spec.argv(workspace, extra ?? testPath), env, spec.timeoutMs),
+                    runStep(workspace, spec.argv(workspace, extra ?? testPath), env, spec.timeoutMs, signal),
                 ).then((record) => {
                     const entry = attempt.record({
                         step,

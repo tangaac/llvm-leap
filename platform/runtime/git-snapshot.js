@@ -1,8 +1,14 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { lstatSync, mkdtempSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+
+const exec = promisify(execFile);
+const worktreeGit = (args, cwd, signal) => exec('git', args, {
+    cwd, signal, encoding: 'utf8', maxBuffer: 12 * 1024 * 1024,
+});
 
 function git(args, cwd, env = process.env) {
     return execFileSync('git', args, {
@@ -109,11 +115,12 @@ function capturePatch(workspace, branch, snapshotId, expectedBase = null) {
 
 // Each attempt owns its checkout. A cancelled or expired DSH writer can keep
 // running without modifying another attempt or the operator's source worktree.
-export async function withTaskWorkspace(mainCheckout, workItem, task, patch, use) {
+export async function withTaskWorkspace(mainCheckout, workItem, task, patch, use, { signal } = {}) {
+    signal?.throwIfAborted();
     const { workspace, branch } = validateWorktree(workItem.workspace_path, mainCheckout);
     const implementation = task.task_type === 'implementation';
     if (implementation && git(['status', '--porcelain'], workspace)) {
-        if (task.execution_contract_sha256)
+        if (task.agent_profile)
             throw new Error('The source worktree must be clean before creating an implementation attempt.');
         // AI-dedicated worktree (ai/ branch, owned by this LAEP attempt): a crashed
         // attempt or a read-only role regression may leave residue. Reset to the
@@ -140,18 +147,25 @@ export async function withTaskWorkspace(mainCheckout, workItem, task, patch, use
     const checkout = path.join(root, 'source');
     let added = false;
     try {
-        git(
-            ['-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', checkout, commit],
-            workspace,
-        );
-        added = true;
+        // An interrupted checkout may have already registered a worktree.
+        try {
+            await worktreeGit(
+                ['-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', checkout, commit],
+                workspace,
+                signal,
+            );
+            added = true;
+        } catch (error) {
+            await worktreeGit(['worktree', 'remove', '--force', checkout], workspace).catch(() => {});
+            throw error;
+        }
         const capture = implementation
             ? () => capturePatch(checkout, branch, `${task.run_id}-${task.lease_id}`, commit)
             : undefined;
         return await use({ path: checkout, capture });
     } finally {
         try {
-            if (added) git(['worktree', 'remove', '--force', checkout], workspace);
+            if (added) await worktreeGit(['worktree', 'remove', '--force', checkout], workspace);
         } finally {
             rmSync(root, { recursive: true, force: true });
         }

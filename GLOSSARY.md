@@ -5,7 +5,8 @@ LAEP 是本仓库唯一的工程工作流平台。产品代码、提交信息和
 ## 领域对象（platform/）
 
 - **WorkItem（工作项）**：LLVM 工程工作的通用入口，例如 bug、feature、补丁评审、性能或研究任务。
-- **Workflow（工作流）**：按版本发布的任务 DAG；已启动的 Run 固定使用创建时的版本。
+- **Automation（自动化）**：触发器与动作的可编辑配置。每次触发产生一条持久化 Automation Run。
+- **Workflow（工作流）**：可作为 Automation 动作运行的任务 DAG。工作流运行记录引用创建时使用的配置版本。
 - **Workflow Run（工作流运行）**：WorkItem 上的一次工作流执行。
 - **Task（任务）**：Run 内的最小执行单元；human checkpoint 由人完成，HTTP 通道不执行 Agent。
 - **Attempt（尝试）**：Task 的一次独立执行，使用独立标识、租约与隔离工作区。

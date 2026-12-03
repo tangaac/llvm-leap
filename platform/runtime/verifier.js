@@ -60,7 +60,8 @@ export const BUILTIN_VERIFIER_PROFILES = Object.freeze({
     },
 });
 
-export function runWhitelistedCommand(command, args, cwd, env, timeoutMs = 10 * 60_000) {
+export function runWhitelistedCommand(command, args, cwd, env, timeoutMs = 10 * 60_000, abort) {
+    abort?.throwIfAborted();
     return new Promise((resolve) => {
         const started = Date.now();
         const child = spawn(command, args, {
@@ -79,8 +80,7 @@ export function runWhitelistedCommand(command, args, cwd, env, timeoutMs = 10 * 
         };
         child.stdout.on('data', collect);
         child.stderr.on('data', collect);
-        const timer = setTimeout(() => {
-            timedOut = true;
+        const stop = () => {
             if (child.pid) {
                 try {
                     process.kill(-child.pid, 'SIGKILL');
@@ -88,12 +88,18 @@ export function runWhitelistedCommand(command, args, cwd, env, timeoutMs = 10 * 
                     if (err.code !== 'ESRCH') child.kill('SIGKILL');
                 }
             }
+        };
+        const timer = setTimeout(() => {
+            timedOut = true;
+            stop();
         }, timeoutMs);
+        abort?.addEventListener('abort', stop, { once: true });
         child.on('error', (err) => {
             launchError = err.code ?? 'SPAWN_ERROR';
         });
         child.on('close', (code, signal) => {
             clearTimeout(timer);
+            abort?.removeEventListener('abort', stop);
             resolve({
                 code,
                 signal,
@@ -154,11 +160,15 @@ function normalizeSteps(profile) {
 
 export async function runVerifierProfile(
     profile,
-    { path: workspacePath, patch = null, step = 'gate', run = runWhitelistedCommand, env: extraEnv = {} } = {},
+    { path: workspacePath, patch = null, step = 'gate', run = runWhitelistedCommand, env: extraEnv = {}, signal } = {},
 ) {
     assert(profile, 'verifier profile is required');
+    const execute = (...args) => {
+        signal?.throwIfAborted();
+        return signal ? run(...args, signal) : run(...args);
+    };
     if (typeof profile.verifyPatch === 'function' && patch && step === 'gate') {
-        return profile.verifyPatch({ path: workspacePath, patch }, { target: extraEnv.target ?? process.env.LAEP_LIT_TARGET ?? 'check-llvm-codegen-loongarch', run });
+        return profile.verifyPatch({ path: workspacePath, patch }, { target: extraEnv.target ?? process.env.LAEP_LIT_TARGET ?? 'check-llvm-codegen-loongarch', run: execute });
     }
     const stepsMap = normalizeSteps(profile);
     const stepSpec = stepsMap[step];
@@ -202,7 +212,7 @@ export async function runVerifierProfile(
     const evidence = [];
     let failure = null;
     for (const item of commands) {
-        const res = await run(item.command, item.args, workspacePath, env, item.timeoutMs);
+        const res = await execute(item.command, item.args, workspacePath, env, item.timeoutMs);
         evidence.push({
             step: item.name,
             command: res.command,

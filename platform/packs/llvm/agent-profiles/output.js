@@ -36,8 +36,8 @@ export function validPlan(schema, plan) {
     );
 }
 
-export function renderPrompt(release, role, task, item, context, redact) {
-    const files = ['shared.md', ...role.prompt];
+export function renderPrompt(profile, task, item, context, redact) {
+    const files = ['shared.md', ...profile.prompt];
     const data = {
         issue: {
             title: item.title,
@@ -47,17 +47,18 @@ export function renderPrompt(release, role, task, item, context, redact) {
         },
         task: { type: task.task_type, acceptance_criteria: task.acceptance_criteria },
         workspace: context.workspacePath ? 'isolated attempt checkout' : 'unavailable',
-        artifacts: Object.fromEntries(role.inputs.map((key) => [key, context.artifacts[key]])),
+        artifacts: Object.fromEntries(profile.inputs.map((key) => [key, context.artifacts[key]])),
     };
     return {
         prompt: [
-            ...files.map((file) => release.assets[file].trim()),
+            ...files.map((file) => profile.assets[file].trim()),
+            ...(task.instructions ? ['Operator task instructions:\n' + task.instructions] : []),
             'Input data (JSON):',
             JSON.stringify(redact(data), null, 2),
         ].join('\n\n'),
         promptSource: {
-            path: `platform/packs/llvm/releases/${release.manifest.id}/`,
-            version: release.digest,
+            path: profile.path,
+            version: profile.digest,
             files,
         },
     };

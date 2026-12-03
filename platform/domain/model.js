@@ -123,6 +123,8 @@ export function makeTask(run, s) {
         output_artifacts: [],
         acceptance_criteria: s.acceptance ?? [],
         tool_policy_id: s.tool_policy ?? 'read-only',
+        agent_profile: s.agent_profile ?? null,
+        instructions: s.instructions ?? null,
         executor: s.executor ?? run.executor ?? 'dsh',
         model_route: s.model_route ?? null,
         verifier_profile: s.verifier_profile ?? run.verifier_profile ?? null,

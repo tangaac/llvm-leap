@@ -1,12 +1,11 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { validateDefinition } from '../domain/workflow.js';
-import { canonicalJson, loadRelease } from './releases.js';
+import { canonicalJson } from '../domain/canonical-json.js';
 import { defaultPackRegistry } from '../packs/registry.js';
 
 export class WorkflowRegistry {
     #items = new Map();
-    #releases = new Map();
     #packs;
 
     constructor(optionsOrDir = null) {
@@ -23,7 +22,7 @@ export class WorkflowRegistry {
 
         // Load all bundled workflow definitions registered in Domain Packs.
         for (const definition of this.#packs.allWorkflowDefinitions()) {
-            this.#add(definition, true);
+            this.#add(definition);
         }
 
         // Optional additional definitions directory (for tests or external bundles).
@@ -32,7 +31,7 @@ export class WorkflowRegistry {
                 .filter((name) => name.endsWith('.json'))
                 .sort()) {
                 const definition = JSON.parse(readFileSync(path.join(dir, file), 'utf8'));
-                this.#add(definition, true);
+                this.#add(definition);
             }
         }
     }
@@ -45,34 +44,47 @@ export class WorkflowRegistry {
         for (const definition of this.#packs.allWorkflowDefinitions()) {
             const key = `${definition.id}@${definition.version}`;
             if (!this.#items.has(key)) {
-                this.#add(definition, true);
+                this.#add(definition);
             }
         }
     }
 
-    #add(definition, bundled) {
+    #add(definition) {
         validateDefinition(definition);
+        definition = structuredClone(definition);
         const key = `${definition.id}@${definition.version}`;
         const existing = this.#items.get(key);
+        if (Object.hasOwn(definition, 'release'))
+            throw Object.assign(new Error('Use task agent profiles instead of a workflow release'), { code: 'CONFLICT' });
+        for (const task of definition.tasks) {
+            if (task.instructions != null && (typeof task.instructions !== 'string' || task.instructions.length > 16000))
+                throw Object.assign(new Error(`Invalid instructions for task ${task.id}`), { code: 'VALIDATION_ERROR' });
+
+            const profile = task.agent_profile && this.#packs.agentProfile(task.agent_profile);
+            if (task.agent_profile != null && (!profile || profile.task_type !== task.type
+                || (task.role != null && profile.role !== task.role)
+                || (task.tool_policy != null && profile.policy !== task.tool_policy))) {
+                throw Object.assign(new Error(`Invalid agent profile for task ${task.id}: ${task.agent_profile}`),
+                    { code: 'VALIDATION_ERROR' });
+            }
+            if (profile) {
+                task.role ??= profile.role;
+                task.tool_policy ??= profile.policy;
+            }
+        }
         if (existing) {
             if (canonicalJson(existing) === canonicalJson(definition))
                 return structuredClone(existing);
-            throw Object.assign(new Error(`workflow ${key} is immutable; publish a new version`), {
+            throw Object.assign(new Error(`workflow ${key} is immutable; create a new version`), {
                 code: 'CONFLICT',
             });
         }
-        if (definition.release && !bundled)
-            throw Object.assign(new Error('execution contracts must be published through Git'), {
-                code: 'CONFLICT',
-            });
-        const release = loadRelease(definition, this.#packs);
-        if (release) this.#releases.set(key, release);
-        this.#items.set(key, structuredClone(definition));
+        this.#items.set(key, definition);
         return structuredClone(definition);
     }
 
     register(definition) {
-        return this.#add(definition, false);
+        return this.#add(definition);
     }
 
     get(id, version) {
@@ -82,10 +94,6 @@ export class WorkflowRegistry {
                 code: 'NOT_FOUND',
             });
         return structuredClone(definition);
-    }
-
-    release(id, version) {
-        return this.#releases.get(`${id}@${version}`) ?? null;
     }
 
     governanceFor(id, version = null) {
@@ -127,28 +135,12 @@ export class WorkflowRegistry {
     }
 
     #describe(definition) {
-        const release = this.release(definition.id, definition.version);
         const pack = this.#packs.packForWorkflow(definition.id);
         const governance = this.governanceFor(definition.id, definition.version);
         return structuredClone({
             ...definition,
             pack_id: definition.pack_id ?? pack?.id ?? null,
             governance,
-            ...(release
-                ? {
-                      published_contract: {
-                          digest: release.digest,
-                          manifest: release.manifest,
-                          roles: release.roles,
-                          prompts: Object.fromEntries(
-                              Object.entries(release.assets).filter(([name]) =>
-                                  name.endsWith('.md'),
-                              ),
-                          ),
-                          schemas: release.schemas,
-                      },
-                  }
-                : {}),
         });
     }
 

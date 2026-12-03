@@ -240,6 +240,40 @@ pre {
   margin: 7px 0;
 }
 
+.container {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .container {
+    max-width: 640px;
+  }
+}
+
+@media (min-width: 768px) {
+  .container {
+    max-width: 768px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    max-width: 1024px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container {
+    max-width: 1280px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .container {
+    max-width: 1536px;
+  }
+}
+
 .shell {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
@@ -355,6 +389,15 @@ pre {
   background: var(--paper);
 }
 
+.\!button {
+  min-height: 38px !important;
+  padding: 7px 11px !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 5px !important;
+  color: var(--ink) !important;
+  background: var(--paper) !important;
+}
+
 .button, button {
   display: inline-flex;
   align-items: center;
@@ -365,6 +408,16 @@ pre {
   cursor: pointer;
 }
 
+.\!button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: .88rem !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+}
+
 button:disabled {
   opacity: .6;
   cursor: wait;
@@ -373,6 +426,11 @@ button:disabled {
 .button:hover, button:not(:disabled):hover {
   background: var(--hover);
   border-color: var(--accent);
+}
+
+.\!button:hover {
+  background: var(--hover) !important;
+  border-color: var(--accent) !important;
 }
 
 .access {
@@ -499,11 +557,6 @@ button:disabled {
   margin: 6px 0 0;
   color: var(--attention);
   font-size: .88rem;
-}
-
-.patch-parent {
-  margin: 0 0 8px;
-  font-weight: 700;
 }
 
 .panel-heading, .step-heading {
@@ -883,16 +936,6 @@ button:disabled {
   font-size: 1.3rem;
 }
 
-.task-summary {
-  margin-top: 8px;
-  padding-left: 20px;
-  font-size: .88rem;
-}
-
-.task-summary li + li {
-  margin-top: 4px;
-}
-
 .steps {
   margin: 0 0 12px 12px;
   padding-left: 17px;
@@ -909,6 +952,10 @@ button:disabled {
 
 .steps p, .steps .button {
   margin-top: 6px;
+}
+
+ .steps .\!button {
+  margin-top: 6px !important;
 }
 
 .notice, .feedback {
@@ -1147,28 +1194,6 @@ button:disabled {
   font-size: .86rem;
 }
 
-.run-task {
-  padding: 13px 0;
-  border-top: 1px solid var(--line);
-}
-
-.run-task header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.task-acceptance {
-  margin-top: 8px;
-  font-size: .88rem;
-}
-
-.task-acceptance ul {
-  padding-left: 20px;
-  color: var(--muted);
-}
-
 .gate-evidence {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -1341,3 +1366,43 @@ button:disabled {
 /* ---------------------------------------------------------------- base */
 
 /* ---------------------------------------------------------- components */
+
+.delivery-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.delivery-tabs .button[aria-current='page'] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+
+.delivery-content {
+  display: grid;
+  gap: 12px;
+}
+
+.console-session-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(680px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: 16px;
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink, CanvasText);
+  border: 1px solid var(--line, #999);
+}
+
+.console-session-drawer::backdrop {
+  background: rgb(0 0 0 / .35);
+}
+
+.console-session-drawer [data-session-content] {
+  margin-top: 12px;
+}

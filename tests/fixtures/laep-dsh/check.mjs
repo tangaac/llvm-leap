@@ -18,7 +18,8 @@ const roles = run.tasks.filter((task) => task.session_id);
 assert.equal(new Set(roles.map((task) => task.session_id)).size, 3);
 for (const task of roles) {
     const evidence = task.output.execution_evidence;
-    assert.equal(evidence.contract_sha256, run.execution_contract.digest);
+    assert.equal(evidence.profile_id, task.agent_profile);
+    assert.match(evidence.profile_sha256, /^[a-f0-9]{64}$/);
     assert.equal(evidence.observed_model.model, 'deepseek-flash');
     assert.equal(evidence.observed_model.source, 'dsh_provider_response');
     assert.ok(evidence.usage.input_tokens > 0);

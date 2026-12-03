@@ -8,7 +8,10 @@ import {
     panel,
     rawData,
     route,
+    workItemLink,
+    workItemRoute,
 } from './components.js';
+import { readApi, sessionPath } from './api.js';
 
 function issueRow(item, { t, date }) {
     const priorityText = t(`priority_${item.priority}`);
@@ -22,19 +25,14 @@ function issueRow(item, { t, date }) {
   </article>`;
 }
 
-function runRow(run, titles, locale, showTasks = false) {
+function runRow(run, titles, locale, origin = 'runs') {
     const { t, date } = locale;
+    const current = (run.tasks ?? []).find((task) => task.status === run.status);
     return `<article class="record">
     <div>
-      <a class="record-title" href="${esc(route('runs', run.id))}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
-      ${metadata(run.workflow_id + '@v' + run.workflow_version, date(run.updated_at || run.created_at))}
-      ${
-          showTasks && run.tasks?.length
-              ? `<ul class="task-summary">${run.tasks
-                    .map((task) => `<li>${esc(task.title)} ${badge(task.status, t)}</li>`)
-                    .join('')}</ul>`
-              : ''
-      }
+      <a class="record-title" href="${esc(workItemRoute(run.work_item_id, 'runs', run.id, origin))}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
+      ${metadata(current?.title ?? run.workflow_id, date(run.updated_at || run.created_at))}
+      ${current?.error ? `<p class="description-preview">${esc(current.error)}</p>` : ''}
     </div>
     ${badge(run.status, t)}
   </article>`;
@@ -43,7 +41,10 @@ function runRow(run, titles, locale, showTasks = false) {
 function waitingRunRow(run, titles, locale) {
     const { t, date } = locale;
     const task = (run.tasks ?? []).find((entry) => entry.status === 'waiting_human');
-    const href = route('runs', run.id);
+    const patchId = task?.patchset_id ?? run.patchset_id;
+    const href = task?.task_type === 'human_checkpoint' && patchId
+        ? workItemRoute(run.work_item_id, 'patch', patchId, 'overview')
+        : workItemRoute(run.work_item_id, 'runs', run.id, 'overview');
     return `<article class="record waiting-record">
     <div>
       <a class="record-title" href="${esc(href)}">${esc(titles.get(run.work_item_id) ?? run.workflow_id)}</a>
@@ -100,7 +101,7 @@ export async function overview({ api, locale }) {
           center.runs
               .filter((run) => run.status !== 'waiting_human')
               .slice(0, 8)
-              .map((run) => runRow(run, titles, locale))
+              .map((run) => runRow(run, titles, locale, 'overview'))
               .join('') || empty(t('noRuns')),
       )}
       ${panel(
@@ -207,7 +208,7 @@ export async function runs({ api, locale, parts }) {
     const titles = new Map(items.map((item) => [item.id, item.title]));
     return panel(
         filter ? t(filter) : t('runs'),
-        rows.map((run) => runRow(run, titles, locale, true)).join('') ||
+        rows.map((run) => runRow(run, titles, locale, filter ? 'runs/' + filter : 'runs')).join('') ||
             empty(t(filter === 'waiting_human' ? 'noWaiting' : 'noRuns')),
         {
             count: rows.length,
@@ -216,35 +217,9 @@ export async function runs({ api, locale, parts }) {
     );
 }
 
-export async function runDetail({ api, locale, parts }) {
-    const { t, date } = locale;
-    const run = await api('runs/' + encodeURIComponent(parts[0]));
-    let itemTitle = run.work_item_id;
-    try {
-        const item = await api('work-items/' + encodeURIComponent(run.work_item_id));
-        itemTitle = item.title;
-    } catch (error) {
-        if (error.name === 'AbortError') throw error;
-    }
-    const tasks = run.tasks ?? [];
-    const taskRows = tasks.map((task) => {
-        const attempts = task.attempts ?? [];
-        const session = task.session_id || attempts.findLast((attempt) => attempt.session_id)?.session_id;
-        return `<article class="run-task" id="task-${esc(task.id)}">
-          <header><div><h3>${esc(task.title)}</h3>${metadata(task.owner_role, task.task_type, task.id)}</div>${badge(task.status, t)}</header>
-          ${task.depends_on?.length ? metadata(`${t('depends')}: ${task.depends_on.map((id) => tasks.find((row) => row.id === id)?.title ?? id).join(', ')}`) : ''}
-          ${(task.acceptance ?? task.acceptance_criteria)?.length ? `<div class="task-acceptance"><strong>${esc(t('acceptance'))}</strong><ul>${(task.acceptance ?? task.acceptance_criteria).map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>` : ''}
-          ${attempts.length ? attempts.map((attempt) => `<details class="attempt"><summary><strong>${esc(t('attempt'))} ${esc(attempt.number)}</strong> ${badge(attempt.status, t)} ${esc(duration(attempt.duration_ms, t))}</summary>${metadata(date(attempt.started_at), attempt.finished_at && date(attempt.finished_at), attempt.retry_scheduled ? t('retryScheduled') : '')}${attempt.input_summary ? rawData(attempt.input_summary, t('inputSummary')) : ''}${attempt.output != null || attempt.error ? rawData(attempt.output ?? attempt.error, t('outcome')) : ''}${attempt.session_id ? link('sessions', t('conversation'), attempt.session_id, 'laep') : ''}</details>`).join('') : `<p class="muted">${esc((task.attempt_count ?? task.attempts_count ?? 0) ? t('attemptDetailsUnavailable') + ' · ' + (task.attempt_count ?? task.attempts_count) : t('noAttempts'))}</p>`}
-          ${session ? link('sessions', t('conversation'), session, 'laep') : ''}
-        </article>`;
-    }).join('');
-    return `<div class="back-row">${link('runs', t('back'))} ${link('issues', t('returnToIssue'), run.work_item_id)}</div>
-      <section class="panel issue-heading"><header class="step-heading"><div><h2>${esc(itemTitle)}</h2>${metadata(run.workflow_id + '@v' + run.workflow_version, run.id, `${t('created')}: ${date(run.created_at)}`, `${t('updated')}: ${date(run.updated_at)}`)}</div>${badge(run.status, t)}</header>
-      ${run.finished_at ? metadata(`${t('finished')}: ${date(run.finished_at)}`) : ''}</section>
-      ${panel(t('workflowGraph'), dependencyGraph(tasks, t))}
-      ${panel(t('taskTimeline'), taskRows || empty(t('noAttempts')), { count: tasks.length })}
-      ${panel(t('publishedContract'), rawData(run.execution_contract ?? run.definition ?? {}, t('details')))}
-      ${panel(t('history'), eventRows(run.events ?? [], locale))}`;
+export async function runDetail(context) {
+    const run = await context.api('runs/' + encodeURIComponent(context.parts[0]));
+    return issueDetail({ ...context, parts: [run.work_item_id, 'runs', run.id], runData: run });
 }
 
 export function eventRows(events, { t, date }) {
@@ -305,27 +280,45 @@ function timelineRows(events, locale, tasks = []) {
     }).join('')}</ol>`;
 }
 
-function patchRow(patch, { t }, showFiles = false, workItemId = '') {
+function patchRow(patch, { t }, title) {
     const files = patch.changed_files ?? [];
     return `<article class="record">
     <div>
-      <strong>PatchSet #${esc(patch.sequence)}</strong>
+      <strong>${esc(title ?? `PatchSet #${patch.sequence}`)}</strong>
       ${metadata(patch.branch || t('noBranch'), `${files.length} ${t('files')}`, `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}
-      ${metadata(`${patch.base_commit_sha ?? '—'} → ${patch.head_commit_sha ?? '—'}`)}
-      ${showFiles && files.length ? rawData(files.map((file) => (typeof file === 'string' ? file : file.new_path || file.path || file.old_path)).join('\n'), t('files')) : ''}
+      ${metadata(`#${patch.sequence}`, patch.head_commit_sha?.slice(0, 8), patch.gate?.blocking_findings ? `${t('blockingFindings')}: ${patch.gate.blocking_findings}` : null)}
     </div>
-    ${link('patches', t('diff'), patch.id, ...(workItemId ? [workItemId] : []))}
+    ${workItemLink(t('diff'), patch.work_item_id, 'patch', patch.id, 'patches')}
   </article>`;
 }
 
-export async function patches({ api, locale }) {
+export async function patches({ api, locale, filters }) {
     const center = await api('command-center');
     const patches = center.patchsets ?? [];
-    return panel(
-        locale.t('patches'),
-        patches.map((patch) => patchRow(patch, locale)).join('') || empty(locale.t('noPatches')),
-        { count: patches.length },
-    );
+    const titles = new Map(center.work_items.map((item) => [item.id, item.title]));
+    const { t, lang } = locale;
+    const filterLabel = lang === 'zh' ? '显示已完成和历史补丁' : 'Include completed and previous patches';
+    return {
+        html: panel(t('patches'), `<label class="review-history-filter">
+            <input type="checkbox" data-patch-history ${filters.patchHistory ? 'checked' : ''}>
+            ${esc(filterLabel)}</label><div data-review-queue></div>`),
+        mount(root) {
+            const control = root.querySelector('[data-patch-history]');
+            const list = root.querySelector('[data-review-queue]');
+            function render() {
+                const seen = new Set();
+                const rows = filters.patchHistory ? patches : patches.filter((patch) => {
+                    const first = !seen.has(patch.work_item_id);
+                    seen.add(patch.work_item_id);
+                    return patch.awaiting_checkpoint || (first && !patch.gate?.ready);
+                });
+                list.innerHTML = rows.map((patch) => patchRow(patch, locale, titles.get(patch.work_item_id))).join('')
+                    || empty(filters.patchHistory ? t('noPatches') : (lang === 'zh' ? '当前没有待处理的补丁。' : 'No patches need attention.'));
+            }
+            control.addEventListener('change', () => { filters.patchHistory = control.checked; render(); });
+            render();
+        },
+    };
 }
 
 export function dependencyGraph(tasks, t, { interactive = true } = {}) {
@@ -393,6 +386,10 @@ export function dependencyGraph(tasks, t, { interactive = true } = {}) {
     </div></div>`;
 }
 
+function sessionButton(id, label) {
+    return `<button type="button" class="button" data-delivery-session="${esc(id)}">${esc(label)}</button>`;
+}
+
 function attemptRows(task, { t, date }) {
     return (task.attempts ?? [])
         .map(
@@ -403,7 +400,7 @@ function attemptRows(task, { t, date }) {
     ${metadata(date(attempt.started_at), attempt.finished_at && date(attempt.finished_at))}
     ${attempt.input_summary ? rawData(attempt.input_summary, t('inputSummary')) : ''}
     ${attempt.output != null || attempt.error ? rawData(attempt.output ?? attempt.error, t('outcome')) : ''}
-    ${attempt.session_id ? link('sessions', t('promptAndConversation'), attempt.session_id, 'laep') : ''}
+    ${attempt.session_id ? sessionButton(attempt.session_id, t('promptAndConversation')) : ''}
   </details>`,
         )
         .join('');
@@ -415,7 +412,6 @@ function runSteps(run, locale) {
     const titles = new Map(tasks.map((task) => [task.id, task.title]));
     return `<section class="run-steps">
     <header class="record"><div><strong>${esc(run.workflow_id)}@v${esc(run.workflow_version)}</strong>${metadata(run.id)}</div>${badge(run.status, t)}</header>
-    ${run.execution_contract ? rawData(run.execution_contract, t('publishedContract')) : ''}
     ${dependencyGraph(tasks, t)}
     <ol class="steps" aria-label="${esc(t('taskTimeline'))}">${tasks
         .map(
@@ -424,7 +420,7 @@ function runSteps(run, locale) {
         <summary><strong>${esc(task.title)}</strong> ${badge(task.status, t)}</summary>
         ${metadata(task.owner_role, task.task_type)}
         ${task.depends_on?.length ? metadata(`${t('depends')}: ${task.depends_on.map((id) => titles.get(id) ?? id).join(', ')}`) : ''}
-        ${attemptRows(task, locale) || (task.session_id ? link('sessions', t('promptAndConversation'), task.session_id, 'laep') : `<p class="muted">${esc(t('noAttempts'))}</p>`)}
+        ${attemptRows(task, locale) || (task.session_id ? sessionButton(task.session_id, t('promptAndConversation')) : `<p class="muted">${esc(t('noAttempts'))}</p>`)}
       </details>
     </li>`,
         )
@@ -432,15 +428,74 @@ function runSteps(run, locale) {
   </section>`;
 }
 
-export async function issueDetail({ api, locale, parts }) {
+export async function issueDetail({ api, locale, parts, origin, runData, patchData }) {
+    origin ||= 'issues';
     const { t, date, lang } = locale;
+    const bi = (zh, en) => lang === 'zh' ? zh : en;
     const item = await api('work-items/' + encodeURIComponent(parts[0]));
     const isMockItem = /^\[MOCK\]/i.test(item.title ?? '');
     const displayTitle = (item.title ?? '').replace(/^\[MOCK\](?:\[[^\]]+\])?\s*/i, '').trim() || item.title;
     const sessions = item.sessions ?? [];
-    const auditRows = (item.audit ?? []).slice().reverse().map((entry) => `<article class="record event"><div><strong>${esc(entry.action)}</strong>${metadata(entry.actor, `${entry.subject_type}:${entry.subject_id}`, date(entry.created_at))}${entry.details ? rawData(entry.details, t('details')) : ''}</div></article>`).join('');
+    const runs = (item.runs ?? []).toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+    const patches = (item.patchsets ?? []).toReversed();
+    const tabs = [
+        ['progress', bi('进展', 'Progress')], ['runs', t('runs')],
+        ['patch', bi('补丁与审查', 'Patch & review')], ['sessions', t('sessions')], ['history', t('history')],
+    ];
+    const focusedTask = (item.tasks ?? []).find((task) => task.id === parts[1]);
+    const active = tabs.some(([id]) => id === parts[1]) ? parts[1] : focusedTask ? 'runs' : 'progress';
+    const run = runs.find((entry) => entry.id === (focusedTask?.run_id ?? parts[2])) ?? (!parts[2] ? runs[0] : null);
+    const patch = patches.find((entry) => entry.id === parts[2]) ?? (!parts[2] ? patches[0] : null);
+    const latest = runs[0];
+    const recentPatch = latest && (patches.find((entry) => entry.id === latest.patchset_id)
+        ?? patches.find((entry) => entry.run_id === latest.id));
+    const next = ['waiting_human', 'failed', 'running', 'ready', 'pending'].map((status) =>
+        latest?.tasks?.find((task) => task.status === status)).find(Boolean);
+    let body;
+    if (active === 'runs') {
+        const detail = run ? runData ?? await api('runs/' + encodeURIComponent(run.id)) : null;
+        const relatedPatch = detail && (patches.find((entry) => entry.id === detail.patchset_id)
+            ?? patches.find((entry) => entry.run_id === detail.id));
+        body = (runs.length > 1 ? panel(bi('选择运行', 'Select run'),
+            runs.map((entry) => workItemLink(`${entry.workflow_id} · ${date(entry.created_at)}`, item.id, 'runs', entry.id, origin)).join(' ')) : '') +
+            (detail ? panel(t('flow'), runSteps(detail, locale), {
+                    action: relatedPatch ? workItemLink(t('diff'), item.id, 'patch', relatedPatch.id, origin) : '',
+                }) : empty(t('noRuns')));
+    } else if (active === 'patch') {
+        const detail = patch ? patchData ?? await api('patchsets/' + encodeURIComponent(patch.id)) : null;
+        body = (patches.length > 1 ? panel(bi('补丁版本', 'Patch versions'),
+            patches.map((entry) => workItemLink(`#${entry.sequence} · ${entry.head_commit_sha?.slice(0, 8) ?? '—'}`,
+                item.id, 'patch', entry.id, origin)).join(' ')) : '') +
+            (detail ? renderWorkItemPatch(detail, locale, origin) : empty(t('noPatches')));
+    } else if (active === 'history') {
+        const audits = (item.audit ?? []).toReversed().map((entry) => `<article class="record">
+            <div><strong>${esc(entry.action)}</strong>${metadata(entry.actor, date(entry.created_at))}
+            ${entry.details ? rawData(entry.details, t('details')) : ''}</div></article>`).join('');
+        body = panel(t('history'), timelineRows(item.events ?? [], locale, item.tasks ?? [])) +
+            panel(t('audit'), audits || empty(t('noHistory')));
+    } else if (active === 'sessions') {
+        body = panel(t('relatedSessions'), sessions.map((session) => `<article class="record"><div>
+            <strong>${esc((item.tasks ?? []).find((task) => task.id === session.task_id)?.title || session.agent_role || t('conversation'))}</strong>
+            ${metadata(session.agent_role, date(session.started_at))}</div>
+            ${sessionButton(session.id, t('conversation'))}</article>`).join('') || empty(t('noSessions')));
+    } else {
+        body = panel(bi('当前进展', 'Current progress'), latest ? `<div class="record">
+            <div><strong>${esc(next?.title ?? latest.workflow_id)}</strong>
+                ${metadata(date(latest.updated_at), latest.workflow_id)}
+                ${next?.error || next?.output?.summary ? `<p class="description-preview">${esc(next.error || next.output.summary)}</p>` : ''}
+            </div>${badge(latest.status, t)}</div>
+            <div class="back-row">${workItemLink(t('openRun'), item.id, 'runs', latest.id, origin)}
+            ${recentPatch ? workItemLink(t('diff'), item.id, 'patch', recentPatch.id, origin) : ''}</div>`
+            : empty(t('noRuns')));
+    }
 
-    const html = `<div class="back-row">${link('issues', t('back'))}</div>
+    const back = { issues: t('items'), runs: t('runs'), patches: bi('待审查', 'Review queue'),
+        overview: t('overview'), automations: t('automations') }[(origin ?? 'issues').split('/')[0]];
+    const navigation = `<nav class="delivery-tabs" aria-label="${bi('工单详情分区', 'Work item sections')}">
+        ${tabs.map(([id, label]) => `<a class="button" ${active === id ? 'aria-current="page"' : ''}
+            href="${esc(workItemRoute(item.id, id, id === active ? parts[2] : null, origin || 'issues'))}">${esc(label)}</a>`).join('')}
+    </nav>`;
+    const html = `<div class="back-row"><a class="button" href="#${esc(origin || 'issues')}">‹ ${esc(back ?? t('back'))}</a></div>
     <section class="panel issue-heading">
       <header class="step-heading"><h2>${esc(displayTitle)}</h2><div class="issue-primary-badges">${badge(item.status, t)}<span class="priority-code priority-${esc(item.priority?.toLowerCase() ?? 'p2')}" title="${esc(t(`priority_help_${item.priority}`))}">${esc(t(`priority_${item.priority}`))}</span><span class="badge">${esc(t(item.kind))}</span>${isMockItem ? `<span class="badge">${lang === 'zh' ? '模拟数据' : 'Mock data'}</span>` : ''}</div></header>
       ${item.subsystem_tags?.length ? `<div class="issue-tags">${item.subsystem_tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join('')}</div>` : ''}
@@ -448,27 +503,12 @@ export async function issueDetail({ api, locale, parts }) {
       ${item.description?.length > 220 ? `<details class="description-more"><summary>${esc(t('readFullDescription'))}</summary><p class="description">${esc(item.description)}</p></details>` : ''}
       <details class="issue-metadata"><summary>${esc(t('moreIssueInfo'))}</summary>${metadata(`${t('created')}: ${date(item.created_at)}`, `${t('updated')}: ${date(item.updated_at)}`, `${t('owner')}: ${item.created_by ?? '—'}`, `${t('identifier')}: ${item.id}`, `${t('version')}: v${item.version}`, item.source_ref ? `${t('source')}: ${item.source_ref.system ?? '—'}${item.source_ref.id ? ' · ' + item.source_ref.id : ''}` : '')}</details>
     </section>
-    <div class="columns detail-columns">
-      <div>
-        ${panel(t('flow'), (item.runs ?? []).map((run) => runSteps(run, locale)).join('') || empty(t('noRuns')))}
-        ${panel(t('history'), timelineRows(item.events ?? [], locale, item.tasks ?? []))}
-        ${panel(t('audit'), auditRows || empty(t('noHistory')), { count: item.audit?.length ?? 0, description: t('auditHelp') })}
-      </div>
-      <div>
-        ${panel(
-            t('relatedSessions'),
-            sessions
-                .map(
-                    (session) => `<article class="record">
-          <div><strong>${esc((item.tasks ?? []).find((task) => task.id === session.task_id)?.title || session.agent_role || t('conversation'))}</strong>${metadata(session.agent_role || '', date(session.started_at))}${badge(session.status, t)}<details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('sessionId')}: ${session.id}`, `${t('run')}: ${session.run_id ?? '—'}`, `${t('task')}: ${session.task_id ?? '—'}`)}</details></div>
-          ${link('sessions', t('conversation'), session.id, session.source || 'laep', session.number ?? '')}
-        </article>`,
-                )
-                .join('') || empty(t('noSessions')),
-        )}
-        ${panel(t('changes'), (item.patchsets ?? []).map((patch) => patchRow(patch, locale, true, item.id)).join('') || empty(t('noPatches')))}
-      </div>
-    </div>`;
+    ${navigation}
+    <div class="delivery-content">${body}</div>
+    <dialog class="console-session-drawer" aria-label="${esc(t('conversation'))}">
+        <button type="button" data-close-session>${esc(bi('关闭', 'Close'))}</button>
+        <div data-session-content></div>
+    </dialog>`;
     return {
         html,
         mount(root) {
@@ -481,18 +521,23 @@ export async function issueDetail({ api, locale, parts }) {
                     detail.scrollIntoView({ block: 'nearest' });
                 }),
             );
-            const focusedTask = parts[1] && root.querySelector('#timeline-' + CSS.escape(parts[1]));
-            if (focusedTask) {
-                focusedTask.open = true;
-                focusedTask.scrollIntoView({ block: 'center' });
+            const focused = focusedTask && root.querySelector('#timeline-' + CSS.escape(focusedTask.id));
+            if (focused) {
+                focused.open = true;
+                focused.scrollIntoView({ block: 'center' });
             }
+            return mountDeliverySession(root, locale);
         },
     };
 }
 
-export async function patchDetail({ api, locale, parts }) {
+export async function patchDetail(context) {
+    const patch = await context.api('patchsets/' + encodeURIComponent(context.parts[0]));
+    return issueDetail({ ...context, parts: [patch.work_item_id, 'patch', patch.id], patchData: patch });
+}
+
+function renderWorkItemPatch(patch, locale, origin) {
     const { t } = locale;
-    const patch = await api('patchsets/' + encodeURIComponent(parts[0]));
     const files = [];
     let file;
     for (const line of String(patch.diff ?? '').split('\n')) {
@@ -510,20 +555,6 @@ export async function patchDetail({ api, locale, parts }) {
                 : '';
         file.lines.push(`<span class="${tone}">${esc(line || ' ')}</span>`);
     }
-    let parentItem;
-    if (parts[1]) {
-        try {
-            parentItem = await api('work-items/' + encodeURIComponent(parts[1]));
-        } catch (error) {
-            if (error.name === 'AbortError') throw error;
-        }
-    } else if (patch.work_item_id) {
-        try {
-            parentItem = await api('work-items/' + encodeURIComponent(patch.work_item_id));
-        } catch (error) {
-            if (error.name === 'AbortError') throw error;
-        }
-    }
     const reviews = patch.reviews ?? [];
     const checks = patch.quality_checks ?? [];
     const approvals = patch.approvals ?? [];
@@ -538,11 +569,79 @@ export async function patchDetail({ api, locale, parts }) {
     const approvalRows = approvals.map((approval) => `<article class="evidence-record"><header><strong>${esc(approval.actor_id ?? t('unknown'))}</strong>${badge(approval.decision, t)}</header>${approval.reason ? `<p>${esc(approval.reason)}</p>` : ''}${metadata(approval.actor_role, approval.verified_operator ? t('verifiedOperator') : t('unverifiedOperator'), `${t('created')}: ${locale.date(approval.created_at)}`, `${t('boundPatch')}: ${approval.subject_version ?? '—'}`)}</article>`).join('') || empty(t('noApprovals'));
     const title = 'PatchSet #' + patch.sequence;
     const header = `<section class="panel issue-heading"><header class="step-heading"><div><h2>${esc(title)}</h2>${metadata(patch.branch || t('noBranch'), `${(patch.changed_files ?? []).length} ${t('files')}`, `+${patch.insertions ?? 0} / −${patch.deletions ?? 0}`)}</div><span class="badge ${gate.ready ? 'good' : 'attention'}">${esc(t(gate.ready ? 'gateReady' : 'gateBlocked'))}</span></header>
-      ${parentItem ? `<p class="patch-parent">${esc(parentItem.title)}</p>` : ''}
       ${metadata(`${t('base')}: ${patch.base_commit_sha ?? '—'}`, `${t('head')}: ${patch.head_commit_sha ?? '—'}`, patch.run_id ? `${t('run')}: ${patch.run_id}` : '', `${t('patchDigest')}: ${patch.diff_sha256 ?? '—'}`)}
       <details class="technical-metadata"><summary>${esc(t('technicalIdentifiers'))}</summary>${metadata(`${t('patchSet')}: ${patch.id}`, `${t('workItem')}: ${patch.work_item_id ?? '—'}`)}</details></section>`;
-    return `<div class="back-row">${parentItem ? link('issues', t('returnToIssue'), parentItem.id) : link('patches', t('patches'))}${patch.run_id ? link('runs', t('openRun'), patch.run_id) : ''}</div>
+    return `${patch.run_id ? workItemLink(t('openRun'), patch.work_item_id, 'runs', patch.run_id, origin) : ''}
       ${header}${panel(t('qualityGate'), gateRow)}
-      <div class="columns patch-evidence-columns"><div>${panel(t('reviewEvidence'), reviewRows, { count: reviews.length })}${panel(t('qualityCheckEvidence'), checkRows, { count: checks.length })}</div><div>${panel(t('findingSummary'), findings.length ? findings.map(({ review, ...finding }) => `<article class="evidence-record"><header><strong>${esc(finding.title)}</strong>${badge(finding.severity, t)}</header>${metadata(finding.file_path, finding.line_start ? `L${finding.line_start}${finding.line_end && finding.line_end !== finding.line_start ? '–' + finding.line_end : ''}` : '', t(finding.resolution_status ?? 'open'), `${review.kind}: ${review.reviewer_id ?? t('unknown')}`)}</article>`).join('') : empty(t('noFindings')), { count: findings.length })}${panel(t('approvalEvidence'), approvalRows, { count: approvals.length })}</div></div>
-      ${panel(t('diff'), patch.diff ? files.map((entry) => `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`).join('') : empty(t('noDiff')), { description: patch.branch || t('noBranch') })}`;
+      <div class="columns patch-evidence-columns">
+        <div>${panel(t('diff'), patch.diff ? files.map((entry) => `<section class="diff"><h3>${esc(entry.name)}</h3><pre tabindex="0">${entry.lines.join('\n')}</pre></section>`).join('') : empty(t('noDiff')))}</div>
+        <div>${panel(t('findingSummary'), findings.length ? findings.map(({ review, ...finding }) => `<article class="evidence-record"><header><strong>${esc(finding.title)}</strong>${badge(finding.severity, t)}</header>${metadata(finding.file_path, finding.line_start ? `L${finding.line_start}` : '', t(finding.resolution_status ?? 'open'), review.reviewer_id)}${finding.description ? `<p>${esc(finding.description)}</p>` : ''}</article>`).join('') : empty(t('noFindings')))}</div>
+      </div>
+      <details class="panel"><summary>${esc(t('evidence'))}</summary>
+        ${panel(t('reviewEvidence'), reviewRows)}${panel(t('qualityCheckEvidence'), checkRows)}${panel(t('approvalEvidence'), approvalRows)}
+      </details>`;
+}
+
+function mountDeliverySession(root, locale) {
+    const dialog = root.querySelector('.console-session-drawer');
+    const body = dialog.querySelector('[data-session-content]');
+    const close = dialog.querySelector('[data-close-session]');
+    let request;
+
+    async function open(event) {
+        const id = event.target.closest('[data-delivery-session]')?.dataset.deliverySession;
+        if (!id) return;
+        request?.abort();
+        const controller = new AbortController();
+        request = controller;
+        body.textContent = locale.t('loading');
+        if (!dialog.open) dialog.showModal();
+        close.focus();
+        try {
+            const [{ renderSessionDetail }, detail] = await Promise.all([
+                import('./operations.js'),
+                readApi(sessionPath(id), controller.signal),
+            ]);
+            if (controller.signal.aborted) return;
+            body.innerHTML = renderSessionDetail({ ...detail, next_offset: null }, locale, id);
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.textContent = locale.t('moreEvents');
+            let current = detail;
+            const refreshMore = () => { more.hidden = current.next_offset == null; };
+            more.addEventListener('click', async () => {
+                more.disabled = true;
+                try {
+                    const next = await readApi(`${sessionPath(id)}?offset=${current.next_offset}&limit=100`, controller.signal);
+                    current = { ...next, timeline: [...current.timeline, ...next.timeline] };
+                    if (controller.signal.aborted) return;
+                    body.innerHTML = renderSessionDetail({ ...current, next_offset: null }, locale, id);
+                    body.append(more);
+                    refreshMore();
+                } catch (error) {
+                    if (!controller.signal.aborted) more.textContent = locale.t('unavailable');
+                } finally {
+                    more.disabled = false;
+                }
+            });
+            body.append(more);
+            refreshMore();
+        } catch (error) {
+            if (!controller.signal.aborted) body.textContent = locale.t('unavailable') + ' · ' + error.message;
+        }
+    }
+
+    function copy(event) {
+        const id = event.target.closest('[data-copy]')?.dataset.copy;
+        if (id) navigator.clipboard?.writeText(id).catch(() => {});
+    }
+
+    root.addEventListener('click', open);
+    body.addEventListener('click', copy);
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => request?.abort());
+    return () => {
+        root.removeEventListener('click', open);
+        request?.abort();
+    };
 }

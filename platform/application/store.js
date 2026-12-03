@@ -34,8 +34,23 @@ const empty = () => ({
     action_approvals: {},
     webhook_deliveries: [],
     webhook_rules: null,
+    automation_definitions: {},
+    automation_runs: {},
+    automation_deliveries: {},
     automation: { auto_fix_enabled: false },
 });
+// Recognize a dead local writer on restart without stealing a live transaction.
+function stateLockIsStale(file) {
+    const owner = readFileSync(file, 'utf8').trim();
+    if (!/^[1-9]\d{0,9}$/.test(owner))
+        return Date.now() - statSync(file).mtimeMs > 300000;
+    try {
+        process.kill(Number(owner), 0);
+        return false;
+    } catch (error) {
+        return error.code === 'ESRCH';
+    }
+}
 export class JsonStore {
     constructor(home = process.env.LAEP_HOME ?? path.join(homedir(), 'tangyan', 'laep')) {
         this.home = path.resolve(home);
@@ -59,13 +74,14 @@ export class JsonStore {
             } catch (e) {
                 if (e.code !== 'EEXIST') throw e;
                 try {
-                    if (Date.now() - statSync(this.lock).mtimeMs > 300000) unlinkSync(this.lock);
+                    if (stateLockIsStale(this.lock)) unlinkSync(this.lock);
                 } catch {}
                 await new Promise((r) => setTimeout(r, 25));
             }
         }
         if (fd === undefined) throw new Error('LAEP state lock timeout');
         try {
+            writeFileSync(fd, String(process.pid));
             const s = this.read();
             const result = await fn(s);
             const tmp = this.file + '.' + randomUUID() + '.tmp';

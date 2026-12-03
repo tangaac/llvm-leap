@@ -45,18 +45,14 @@ test('web-api: GET command-center / workflows / roles', async () => {
     assert.equal(res.payload.counts.work_items, 0);
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/workflows'), res);
-    // listCurrent 只暴露每个 workflow 的最新版本：引入 v4 后即 v4（含 published contract）。
     const pilot = res.payload.find((row) => row.id === 'llvm.issue-fix');
     assert.equal(pilot.version, 4);
     assert.equal(res.payload.some((row) => row.id === 'llvm.issue-fix' && row.version === 1), false);
-    assert.match(pilot.published_contract.digest, /^[a-f0-9]{64}$/);
+    assert.equal(pilot.tasks[0].agent_profile, 'llvm.triage');
     res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/roles'), res);
-    // v2 起角色目录只暴露已发布 release 的固定角色（triage/implementation/
-    // independent_review，v3 加 delivery）；完整 catalog 见 platform/team/roles.json。
     assert.ok(Array.isArray(res.payload) && res.payload.length >= 3);
     assert.ok(res.payload.some((row) => row.id === 'llvm_tech_lead'));
-    // 角色目录跟随 latest：v3 起 delivery_automation 也在列。
     assert.ok(res.payload.some((row) => row.id === 'delivery_automation'));
     assert.ok(res.payload.every((row) => Array.isArray(row.tools) && row.preset));
 });
@@ -68,7 +64,7 @@ test('web-api: create work item + start run + expand run detail', async () => {
             title: '面板冒烟工单',
             kind: 'bug',
             priority: 'P1',
-            // 显式 pin v4：唯一固定角色发布（ADR-004），5 任务 DAG 基本推进冒烟。
+            // 显式 pin v4：验证型流程，5 任务 DAG 基本推进冒烟。
             workflow_version: 4,
             start_workflow: 'llvm.issue-fix',
         }),
@@ -225,11 +221,10 @@ test('web-api: task session without a captured transcript still returns task evi
     assert.match(res.payload.message, /未提供此会话的原始消息流/);
 });
 
-test('web-api: prompt catalog exposes the released fixed-role source files', async () => {
+test('web-api: prompt catalog exposes the agent profile source files', async () => {
     let res = fakeRes();
     await laepDispatch(fakeReq('GET', '/laep/api/prompts'), res);
-    // v2 起提示词目录来自已发布 release 资产（不再是 legacy gate/worker/checker）。
-    assert.deepEqual(res.payload.map((x) => x.id).sort(), [
+    assert.deepEqual([...new Set(res.payload.map((x) => x.file.replace(/\.md$/, '')))].sort(), [
         'implement-role',
         'implement-task',
         'review-role',
@@ -238,7 +233,7 @@ test('web-api: prompt catalog exposes the released fixed-role source files', asy
         'triage-role',
         'triage-task',
     ]);
-    assert.ok(res.payload.some((x) => x.id === 'shared' && x.content.includes('You are')));
+    assert.ok(res.payload.some((x) => x.file === 'shared.md' && x.content.includes('You are')));
 });
 
 test('web-api: bad route 404 and invalid body 400', async () => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { LanguageProvider, useLanguage } from './language.jsx';
 import { WorkspaceProvider, useWorkspace } from './workspace-state.js';
 import { Overview } from './overview.jsx';
@@ -7,6 +7,7 @@ import { IssueDetail } from './issue-detail.jsx';
 import { CreateWorkItem } from './create-work-item.jsx';
 import { Runs } from './runs.jsx';
 import { Settings } from './settings.jsx';
+import { Automations } from './automations.jsx';
 import { Schedules } from './schedules.jsx';
 import { Analytics } from './analytics.jsx';
 import { Knowledge } from './knowledge.jsx';
@@ -14,7 +15,7 @@ import { Observability } from './observability.jsx';
 import { Workflows } from './workflows.jsx';
 import { PrimButton, Skeleton } from './components.jsx';
 import { PatchReviewView } from './patch-review.jsx';
-import { Sessions } from './sessions.jsx';
+import { DeliverySessionDrawer, Sessions } from './sessions.jsx';
 import {
     OperationsNav,
     WorkspaceNav,
@@ -34,6 +35,7 @@ const VIEWS = {
     settings: Settings,
     workflows: Workflows,
     review: PatchReviewView,
+    automations: Automations,
     schedules: Schedules,
     sessions: Sessions,
 };
@@ -54,6 +56,7 @@ export function App({ ctx }) {
 
 function WorkspaceShell() {
     const {
+        narrow,
         packs,
         activePack,
         setActivePack,
@@ -62,6 +65,8 @@ function WorkspaceShell() {
         data,
         view,
         selectedWorkItem,
+        queueReturn,
+        mainScrollRef,
         issueDetail,
         panelRef,
         refresh,
@@ -73,15 +78,22 @@ function WorkspaceShell() {
     } = useWorkspace();
     const { bi, lang, t, setLanguage } = useLanguage();
     const { current, group, name } = useWorkspaceNavigation();
-    const main = useRef(null);
+    const main = mainScrollRef;
     const utilities = useRef(null);
     const loading = refreshing && !failures.length && !Object.keys(data).length;
-    const isIssue = view === 'issues' && Boolean(selectedWorkItem);
-    const Screen = VIEWS[view];
+    const isIssue = Boolean(selectedWorkItem);
+    const Screen = view === 'issues' ? IssueList : VIEWS[view];
 
-    useEffect(() => {
-        if (main.current) main.current.scrollTop = 0;
-    }, [view, selectedWorkItem]);
+    useLayoutEffect(() => {
+        const scroller = main.current;
+        if (!scroller) return;
+        const previous = !isIssue && queueReturn.current;
+        scroller.scrollTop = previous?.top ?? 0;
+        if (previous?.list?.isConnected) previous.list.scrollTop = previous.listTop;
+        if (previous?.focus?.isConnected) previous.focus.focus({ preventScroll: true });
+        else if (isIssue) scroller.querySelector('[data-detail-back]')?.focus({ preventScroll: true });
+        if (!isIssue) queueReturn.current = null;
+    }, [isIssue, selectedWorkItem, view, main, queueReturn]);
 
     useEffect(() => {
         const closeOnOutside = (event) => {
@@ -100,7 +112,7 @@ function WorkspaceShell() {
     }, []);
 
     return (
-        <div ref={panelRef} className="laep-panel laep-workbench">
+        <div ref={panelRef} className="laep-panel laep-workbench" data-narrow={narrow}>
             <TailwindStyles />
             <header className="laep-toolbar">
                 <button
@@ -227,23 +239,16 @@ function WorkspaceShell() {
                         </details>
                     )}
                     {current === 'operations' && <OperationsNav />}
-                    {loading ? (
-                        <Skeleton rows={5} height={18} />
-                    ) : view === 'issues' ? (
-                        <>
-                            <div hidden={isIssue}>
-                                <IssueList />
-                            </div>
-                            {isIssue && <IssueDetail key={selectedWorkItem} />}
-                        </>
-                    ) : (
-                        Screen && <Screen key={view} />
-                    )}
+                    <div hidden={isIssue}>
+                        {loading ? <Skeleton rows={5} height={18} /> : Screen && <Screen key={view} />}
+                    </div>
+                    {isIssue && <IssueDetail key={selectedWorkItem} />}
                 </div>
             </main>
             <div role="status" aria-live="polite" className={toast ? 'laep-toast' : undefined} hidden={!toast}>
                 {toast || ''}
             </div>
+            <DeliverySessionDrawer />
             <CreateWorkItem />
         </div>
     );

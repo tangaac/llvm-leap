@@ -24,7 +24,6 @@ export const genericPack = {
     description:
         'General-purpose AI software engineering domain pack for any Git repository (Node.js, Rust, Go, CMake) with Subagents, VerifierProfile, TaskTrackerTool, and Skills.',
     workflows: loadWorkflows(),
-    releases: {},
     roles: loadJson('roles.json'),
     verifierProfiles: {
         'node-npm': BUILTIN_VERIFIER_PROFILES['node-npm'],
@@ -39,7 +38,6 @@ export const genericPack = {
         require_patchset_approval: true,
         enforce_runner_completion: true,
         default_check_type: 'verification',
-        implementation_gate_versions: [1],
         requires_patch_task_types: ['verification', 'independent_review', 'delivery'],
     },
     defaultRepoConfig: {

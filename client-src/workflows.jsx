@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { useLanguage } from './language.jsx';
-import { PrimButton, Section, TabBar, EmptyState, Evidence, TagChip } from './components.jsx';
+import { PrimButton, Section, TabBar, EmptyState, TagChip } from './components.jsx';
 import { useHost } from './host.jsx';
 import { AgentCatalog } from './agent-catalog.jsx';
 import { WorkflowGraph } from './task-graph.jsx';
@@ -109,7 +109,6 @@ function Workflows() {
                                             />
                                         )}
                                         <span className="flex-1" />
-                                        {!w.published_contract && (
                                             <PrimButton
                                                 onClick={() => {
                                                     setWorkflowJson(
@@ -124,7 +123,6 @@ function Workflows() {
                                             >
                                                 {bi('创建下一版本', 'Fork next version')}
                                             </PrimButton>
-                                        )}
                                     </div>
                                     <div className="text-[11px] text-muted mt-1">
                                         {w.description}
@@ -191,15 +189,6 @@ function Workflows() {
                                                 </details>
                                             ))}
                                         </div>
-                                        {w.published_contract && (
-                                            <Evidence
-                                                label={bi(
-                                                    'Git 发布的执行契约',
-                                                    'Git-published execution contract',
-                                                )}
-                                                value={w.published_contract}
-                                            />
-                                        )}
                                     </details>
                                 </div>
                             ))

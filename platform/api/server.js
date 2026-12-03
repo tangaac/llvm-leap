@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JsonStore } from '../application/store.js';
 import { WorkflowRegistry } from '../workflows/registry.js';
-import { configureLaepHome } from '../runtime.js';
+import { configureLaepHome, tickLaepAutomations } from '../runtime.js';
 import { laepDispatch } from '../web-api.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -89,7 +89,9 @@ export function createLaepServer(options = {}) {
         const remote = !['127.0.0.1', '::1', 'localhost'].includes(host);
         const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
         const authenticated = !!bearer && equal(bearer[1], token);
-        if ((remote || process.env.LAEP_REQUIRE_AUTH === '1') && !authenticated) {
+        const signedEvent = req.method === 'POST' &&
+            /^\/api\/automations\/events\/(github|gitlab)\/?(?:\?|$)/.test(req.url ?? '');
+        if ((remote || process.env.LAEP_REQUIRE_AUTH === '1') && !authenticated && !signedEvent) {
             send(401, { error: 'unauthorized' });
             return;
         }
@@ -107,6 +109,14 @@ export function createLaepServer(options = {}) {
             else res.end();
         }
     });
+    let automateTimer;
+    server.once('listening', () => {
+        const tick = () => tickLaepAutomations().catch((err) => console.warn('LAEP automation tick failed:', err));
+        automateTimer = setInterval(tick, 5000);
+        automateTimer.unref();
+        tick();
+    });
+    server.once('close', () => clearInterval(automateTimer));
     return {
         server,
         store,

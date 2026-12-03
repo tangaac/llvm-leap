@@ -250,7 +250,7 @@ function AgentCatalog() {
                             <div className="text-[12px] text-caption mb-2">
                                 {bi(
                                     '目录描述职责与工具范围；实际执行提示词按角色、Pack 与触发 Skills 动态组装。',
-                                    'Catalog describes responsibilities and tool scope; runtime prompts assemble role contract, pack context, and triggered skills.',
+                                    'Catalog describes responsibilities and tool scope; runtime prompts assemble agent profile, pack context, and triggered skills.',
                                 )}
                             </div>
 
@@ -273,14 +273,14 @@ function AgentCatalog() {
                     )}
 
                     <Section
-                        title={bi('版本化执行提示词', 'Versioned runtime prompts')}
+                        title={bi('Agent 提示词', 'Agent prompts')}
                         count={promptFiles.length}
                     >
 
                         <div className="text-[12px] text-caption mb-2">
                             {bi(
-                                '这些版本化 Markdown 模板按领域包发布资源加载并校验 SHA-256。',
-                                'These versioned Markdown templates are loaded from domain pack release bundles and SHA-256 verified.',
+                                '这些 Markdown 模板由可复用的 Agent 配置加载。',
+                                'These Markdown templates are used by reusable agent profiles.',
                             )}
                         </div>
                         {promptFiles.map((prompt) => (

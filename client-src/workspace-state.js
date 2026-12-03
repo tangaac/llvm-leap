@@ -25,20 +25,23 @@ function WorkspaceProvider({ children }) {
     const { bi, t } = useLanguage();
     const panelRef = useRef(null);
     const narrow = useNarrow(panelRef);
-    const [view, setView] = useState('dash');
+    const [view, setPage] = useState('dash');
+    const mainScrollRef = useRef(null);
+    const queueReturn = useRef(null);
+    const currentIssue = useRef(null);
     const [activePack, setActivePack] = useState('all');
-    const [selectedWorkItem, setSelectedWorkItem] = useState(null);
+    const [selectedWorkItem, selectWorkItem] = useState(null);
     const [issueTarget, setIssueTarget] = useState(null);
     const [issueLoading, setIssueLoading] = useState(false);
     const [issueError, setIssueError] = useState(false);
     const latestIssueRequest = useRef(null);
     const [selectedTask, setSelectedTask] = useState(null);
+    const [deliverySession, setDeliverySession] = useState(null);
     const [selectedSession, setSelectedSession] = useState(null);
     const [sessionReturn, setSessionReturn] = useState(null);
     const [expanded, setExpanded] = useState({});
     const expandedRef = useRef(expanded);
     expandedRef.current = expanded;
-    const [focusRun, setFocusRun] = useState(null);
     const [creating, setCreating] = useState(false);
     const [checkpointDrafts, setCheckpointDrafts] = useState({});
     const [busy, setBusy] = useState(null);
@@ -60,6 +63,24 @@ function WorkspaceProvider({ children }) {
     const patchCache = useAbortableCache(patchPath, onError);
     const issueLoader = useAbortableValue(say);
     const sessionLoader = useAbortableValue(say);
+    const drawerLoader = useAbortableValue(say);
+
+    const closeWorkItem = useCallback(() => {
+        currentIssue.current = null;
+        latestIssueRequest.current = null;
+        issueLoader.abort();
+        drawerLoader.abort();
+        selectWorkItem(null);
+        setIssueTarget(null);
+        setSelectedTask(null);
+        setDeliverySession(null);
+    }, [issueLoader.abort, drawerLoader.abort]);
+
+    const setView = useCallback((next) => {
+        if (currentIssue.current) closeWorkItem();
+        if (next !== view) queueReturn.current = null;
+        setPage(next);
+    }, [closeWorkItem, view]);
 
     const act = useCallback(
         async (label, fn) => {
@@ -78,11 +99,6 @@ function WorkspaceProvider({ children }) {
         },
         [refresh, say, bi],
     );
-
-    const openRun = useCallback((id) => {
-        setFocusRun(id);
-        setView('runs');
-    }, []);
 
     const reloadRun = useCallback(
         (id) => runCache.load(id, { force: true, silent: true }),
@@ -106,18 +122,30 @@ function WorkspaceProvider({ children }) {
     );
 
     const openWorkItem = useCallback(
-        async (id, section = 'overview', patchId = null, runId = null) => {
+        async (id, section = 'overview', patchId = null, runId = null, { reload = false } = {}) => {
+            if (!id) return;
+            if (!currentIssue.current) {
+                const focus = document.activeElement;
+                const list = focus?.closest('.laep-run-options');
+                queueReturn.current = {
+                    top: mainScrollRef.current?.scrollTop ?? 0,
+                    focus,
+                    list,
+                    listTop: list?.scrollTop ?? 0,
+                };
+            }
+            const sameItem = currentIssue.current === id;
+            currentIssue.current = id;
             setIssueTarget({ section, patchId, runId });
-            patchCache.abortAll();
-            setSelectedWorkItem(id);
+            if (sameItem && !reload) return;
+            selectWorkItem(id);
             setSelectedTask(null);
-            setView('issues');
             const request = {};
             latestIssueRequest.current = request;
             setIssueLoading(true);
             setIssueError(false);
             const detail = await issueLoader.load(`work-items/${id}`, {
-                reset: true,
+                reset: !sameItem,
                 errorPrefix: bi('无法加载工单：', 'Unable to load issue: '),
             });
             if (latestIssueRequest.current === request) {
@@ -125,34 +153,49 @@ function WorkspaceProvider({ children }) {
                 setIssueError(!detail);
             }
         },
-        [patchCache.abortAll, issueLoader.load, bi],
+        [issueLoader.load, bi],
     );
+
+    const openRun = useCallback(async (id, workItemId) => {
+        const run = workItemId ? null : await runCache.load(id);
+        const itemId = workItemId ?? run?.work_item_id;
+        if (itemId) return openWorkItem(itemId, 'runs', null, id);
+    }, [openWorkItem, runCache.load]);
+
+    const closeDeliverySession = useCallback(() => {
+        drawerLoader.abort();
+        setDeliverySession(null);
+    }, [drawerLoader.abort]);
+
+    const openSessionDrawer = useCallback(async (row) => {
+        const request = {};
+        setDeliverySession({ row, request, loading: true });
+        const detail = await drawerLoader.load(sessionPath(row), { reset: true });
+        setDeliverySession((current) => current?.request === request
+            ? { row, request, loading: false, failed: !detail }
+            : current);
+    }, [drawerLoader.load]);
 
     const openSession = useCallback(
         async (row, back = null) => {
+            if (currentIssue.current || back === 'workflows') return openSessionDrawer(row);
             const detail = await sessionLoader.load(sessionPath(row));
             if (!detail) return;
             setSelectedSession(row);
             setSessionReturn(back);
             setView('sessions');
         },
-        [sessionLoader.load],
+        [sessionLoader.load, setView, openSessionDrawer],
     );
 
-    const openTaskSession = useCallback(
-        (task) => {
-            setSelectedTask(task);
-            if (!task.session_id) {
-                say(t('noSession'));
-                return;
-            }
-            return openSession(
-                { id: task.session_id, source: 'laep', task_id: task.id, run_id: task.run_id },
-                ['issues', 'runs'].includes(view) ? view : null,
-            );
-        },
-        [openSession, say, t, view],
-    );
+    const openTaskSession = useCallback((task) => {
+        setSelectedTask(task);
+        if (!task.session_id) {
+            say(t('noSession'));
+            return;
+        }
+        return openSession({ id: task.session_id, source: 'laep', task_id: task.id, run_id: task.run_id });
+    }, [openSession, say, t]);
 
     const itemTitle = useCallback(
         (id) =>
@@ -243,7 +286,14 @@ function WorkspaceProvider({ children }) {
             issueTarget,
             issueLoading,
             issueError,
-            setSelectedWorkItem,
+            closeWorkItem,
+            queueReturn,
+            mainScrollRef,
+            deliverySession,
+            drawerDetail: drawerLoader.value,
+            setDrawerDetail: drawerLoader.setValue,
+            openSessionDrawer,
+            closeDeliverySession,
             issueDetail: issueLoader.value,
             setIssueDetail: issueLoader.setValue,
             selectedTask,
@@ -257,8 +307,6 @@ function WorkspaceProvider({ children }) {
             patchDetails: patchCache.items,
             expanded,
             setExpanded,
-            focusRun,
-            setFocusRun,
             creating,
             setCreating,
             checkpointDrafts,
@@ -296,6 +344,13 @@ function WorkspaceProvider({ children }) {
             filteredRuns,
             narrow,
             view,
+            setView,
+            closeWorkItem,
+            deliverySession,
+            drawerLoader.value,
+            drawerLoader.setValue,
+            openSessionDrawer,
+            closeDeliverySession,
             selectedWorkItem,
             issueTarget,
             issueLoading,
@@ -310,7 +365,6 @@ function WorkspaceProvider({ children }) {
             runCache.items,
             patchCache.items,
             expanded,
-            focusRun,
             creating,
             checkpointDrafts,
             busy,

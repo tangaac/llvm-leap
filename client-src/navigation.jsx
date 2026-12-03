@@ -6,9 +6,9 @@ const GROUPS = [
     { id: 'dash', label: ['待办', 'Inbox'], views: ['dash'] },
     { id: 'issues', label: ['研发交付', 'Delivery'], views: ['issues', 'runs', 'review'] },
     {
-        id: 'schedules',
+        id: 'automations',
         label: ['平台管理', 'Manage'],
-        views: ['schedules', 'workflows', 'operations', 'knowledge', 'settings'],
+        views: ['automations', 'schedules', 'workflows', 'operations', 'knowledge', 'settings'],
     },
 ];
 
@@ -17,8 +17,9 @@ const VIEW_NAMES = {
     dash: ['待办工作台', 'Work inbox'],
     issues: ['工单', 'Work items'],
     runs: ['运行', 'Runs'],
-    review: ['补丁审查', 'Patch review'],
-    schedules: ['调度', 'Schedules'],
+    review: ['待审查', 'Review queue'],
+    automations: ['自动化', 'Automations'],
+    schedules: ['既有调度', 'Existing schedules'],
     workflows: ['工作流', 'Workflows'],
     operations: ['运行记录', 'Activity'],
     knowledge: ['知识库', 'Knowledge'],
@@ -29,7 +30,7 @@ const VIEW_NAMES = {
 };
 
 function useWorkspaceNavigation() {
-    const { view, setView, setSelectedWorkItem } = useWorkspace();
+    const { view, setView } = useWorkspace();
     const { bi } = useLanguage();
     const current = OPERATIONS.includes(view) ? 'operations' : view;
     const group = GROUPS.find(({ views }) => views.includes(current)) ?? GROUPS[0];
@@ -38,7 +39,6 @@ function useWorkspaceNavigation() {
         group,
         name: (id) => bi(...VIEW_NAMES[id]),
         navigate(id) {
-            if (id === 'issues') setSelectedWorkItem(null);
             setView(id === 'operations' ? 'sessions' : id);
         },
     };

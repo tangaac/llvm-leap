@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { splitFilePath, stripMockPrefix } from './format.js';
-import { useDiffViewer } from './diff-viewer.jsx';
+import { annotate, diffFiles, useDiffViewer } from './diff-viewer.jsx';
 import { T, SEV_COLOR } from './styles.js';
 import { useWorkspace } from './workspace-state.js';
 import { useLanguage } from './language.jsx';
@@ -279,14 +279,14 @@ function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, o
     );
 }
 
-function PatchFindingsList({ findings, busy, onResolve }) {
+function PatchFindingsList({ findings, busy, onResolve, onLocation }) {
     const { bi } = useLanguage();
     if (!findings.length) return null;
     return (
 
         <div className="mt-2.5">
             <div className="text-[12px] font-semibold text-muted mb-1">
-                {`Findings (${findings.length})`}
+                {`${bi('审查发现', 'Findings')} (${findings.length})`}
             </div>
             {findings.map((f) => (
 
@@ -301,11 +301,14 @@ function PatchFindingsList({ findings, busy, onResolve }) {
                         {f.severity}
                     </span>
                     <span className="text-[12px]">{f.title}</span>
-                    {f.file_path && (
-                        <span className="font-mono text-[11px] text-caption">
-                            {f.file_path + (f.line_start ? ':' + f.line_start : '')}
-                        </span>
-                    )}
+                    {f.file_path && (onLocation
+                        ? <PrimButton variant="text" onClick={() => onLocation(f)}>
+                            <code>{f.file_path + (f.line_start ? ':' + f.line_start : '')}</code>
+                        </PrimButton>
+                        : <code className="text-[11px] text-caption">{f.file_path + (f.line_start ? ':' + f.line_start : '')}</code>)}
+                    {f.description && <p className="basis-full text-meta whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        {f.description}
+                    </p>}
                     <span className="text-[11px] text-caption">{`${f.kind}/${f.reviewer}`}</span>
                     <span className="flex-1" />
                     {f.resolution_status === 'open' && ['critical', 'high'].includes(f.severity) ? (
@@ -328,7 +331,85 @@ function PatchFindingsList({ findings, busy, onResolve }) {
     );
 }
 
-function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
+function InlinePatchReview({ diff, findings, busy, onResolve }) {
+    const { bi } = useLanguage();
+    const metadata = bi('Diff 元信息', 'Diff metadata');
+    const files = useMemo(() => diff ? diffFiles(diff, metadata) : [], [diff, metadata]);
+    const [selected, setSelected] = useState('');
+    const [focus, setFocus] = useState(null);
+    const [locationNote, setLocationNote] = useState('');
+    const viewer = useRef(null);
+    const current = files.find((file) => file.name === selected) ?? files[0];
+    const lines = useMemo(() => current ? annotate(current.lines) : [], [current]);
+    const focusIndex = focus?.line
+        ? [lines.findIndex((row) => row.next === focus.line), lines.findIndex((row) => row.old === focus.line)]
+            .find((index) => index >= 0)
+        : null;
+    const blocking = (finding) => finding.resolution_status === 'open' && ['critical', 'high'].includes(finding.severity);
+    const orderedFindings = findings.toSorted((a, b) => Number(blocking(b)) - Number(blocking(a)));
+    useEffect(() => {
+        if (!focus) return;
+        const target = focusIndex == null ? viewer.current
+            : viewer.current?.querySelector(`[data-diff-line="${focusIndex}"]`);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, [focus, focusIndex]);
+
+    const openLocation = (finding) => {
+        const file = files.find((item) => item.name === finding.file_path ||
+            item.lines.includes('--- a/' + finding.file_path));
+        if (!file) {
+            setLocationNote(bi('该文件不在此补丁的差异中。', 'This file is outside the patch diff.'));
+            return;
+        }
+        setLocationNote('');
+        setSelected(file.name);
+        setFocus({ line: Number(finding.line_start) });
+    };
+
+    return <div className="laep-inline-review">
+        <section className="min-w-0">
+            <h3>{bi('代码差异', 'Code diff')}</h3>
+            {files.length ? <>
+                <label className="flex flex-wrap gap-2 items-center mb-2">
+                    {bi('变更文件', 'Changed file')}
+                    <select className="laep-select max-w-full" value={current.name}
+                        onChange={(event) => {
+                            setSelected(event.target.value);
+                            setFocus(null);
+                            setLocationNote('');
+                            if (viewer.current) viewer.current.scrollTop = 0;
+                        }}>
+                        {files.map(({ name }, index) => <option key={index} value={name}>{name}</option>)}
+                    </select>
+                </label>
+                <div ref={viewer} tabIndex={0} aria-label={current.name} className="laep-inline-diff">
+                    {lines.map(({ line, kind, old, next }, index) => (
+                        <div key={index} className="laep-inline-diff-row" data-kind={kind}
+                            data-diff-line={index} data-highlight={focusIndex === index || undefined}
+                            tabIndex={focusIndex === index ? -1 : undefined}>
+                            <span aria-hidden="true">{old ?? ''}</span>
+                            <span aria-hidden="true">{next ?? ''}</span>
+                            <code>{line || ' '}</code>
+                        </div>
+                    ))}
+                </div>
+            </> : <EmptyState>{bi('此补丁暂无可显示的代码差异。', 'No code diff is available.')}</EmptyState>}
+        </section>
+        <section className="min-w-0">
+            <h3>{bi('审查发现', 'Review findings')}</h3>
+            {locationNote && <p role="status">{locationNote}</p>}
+            {focus?.line > 0 && focusIndex == null && !locationNote && <p role="status">
+                {bi('这一行未出现在差异中，已打开该文件。', 'That line is outside the diff. The file is open.')}
+            </p>}
+            {orderedFindings.length ? <PatchFindingsList findings={orderedFindings} busy={busy}
+                onResolve={onResolve} onLocation={openLocation} />
+                : <EmptyState>{bi('暂无审查发现。', 'No review findings.')}</EmptyState>}
+        </section>
+    </div>;
+}
+
+function PatchCard({ patch: p, workspacePath: ws, selected = false, inlineReview = false, checkpointActions }) {
     const openDiffViewer = useDiffViewer();
     const { expanded, patchDetails, togglePatch, busy, act, reloadPatch, say, verifiers } =
         useWorkspace();
@@ -460,6 +541,7 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
     );
     const accept = bi('审查通过', 'Accept review');
     const approve = bi('批准补丁', 'Approve patch');
+    const canApprove = gate?.reviewed && gate?.checks_passed && gate.blocking_findings === 0;
 
     const heading = (
         <>
@@ -467,6 +549,7 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
                 <strong className="laep-record-title">{`PatchSet #${p.sequence}`}</strong>
                 <span className="laep-record-meta">
                     {p.branch ?? bi('无分支', 'No branch')}
+                    {headSha && ` · ${headSha.slice(0, 8)}`}
                     {' · '}
                     {changedFiles.length} {bi('个文件', 'files')}
                 </span>
@@ -504,8 +587,10 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
                         </div>
                     )}
                     <div className="laep-list-toolbar">
-                        {gate && !gate.reviewed && decisionButton('accepted', accept, 'primary')}
-                        {gate?.reviewed &&
+                        {gate?.blocking_findings > 0
+                            ? decisionButton('changes', bi('要求修改', 'Request changes'), 'primary')
+                            : gate && !gate.reviewed && decisionButton('accepted', accept, 'primary')}
+                        {canApprove &&
                             !gate.approved &&
                             decisionButton('approve', approve, 'primary')}
                         {!gate && (
@@ -513,7 +598,7 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
                                 {bi('重新读取补丁', 'Reload patch')}
                             </PrimButton>
                         )}
-                        <PrimButton
+                        {!inlineReview && <PrimButton
                             disabled={busy != null || !(d?.diff || p.diff)}
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -524,7 +609,7 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
                             }}
                         >
                             {bi('查看 Diff', 'View diff')}
-                        </PrimButton>
+                        </PrimButton>}
                         {ws && headSha && sidebarSvc && (
                             <PrimButton
                                 disabled={busy != null}
@@ -552,13 +637,13 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
                             <details className="laep-disclosure laep-inline-actions">
                                 <summary>{bi('其他操作', 'More actions')}</summary>
                                 <div className="laep-list-toolbar">
-                                    {decisionButton('changes', bi('要求修改', 'Request changes'))}
+                                    {!gate.blocking_findings && decisionButton('changes', bi('要求修改', 'Request changes'))}
                                     {decisionButton(
                                         'test',
                                         bi('记录测试通过', 'Record passing test'),
                                     )}
                                     {gate.reviewed && decisionButton('accepted', accept)}
-                                    {gate.approved && decisionButton('approve', approve)}
+                                    {canApprove && gate.approved && decisionButton('approve', approve)}
                                 </div>
                             </details>
                         )}
@@ -574,19 +659,22 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
                             />
                         )}
                     </div>
-                    {findings.length > 0 && (
+                    {checkpointActions}
+                    {inlineReview && d && <InlinePatchReview diff={d.diff ?? p.diff}
+                        findings={findings} busy={busy} onResolve={resolveFinding} />}
+                    {!inlineReview && findings.length > 0 && (
                         <PatchFindingsList
                             findings={findings}
                             busy={busy}
                             onResolve={resolveFinding}
                         />
                     )}
-                    <details className="laep-disclosure">
+                    {!inlineReview && <details className="laep-disclosure">
                         <summary>
                             {changes} ({changedFiles.length})
                         </summary>
                         <PatchChangedFiles files={changedFiles} />
-                    </details>
+                    </details>}
                     <details className="laep-disclosure">
                         <summary>{evidence}</summary>
                         <PatchEvidenceLists
@@ -619,64 +707,44 @@ function PatchCard({ patch: p, workspacePath: ws, selected = false }) {
 }
 
 function PatchReviewView() {
-    const { cc, workItems, loadPatch, itemTitle, activePack } = useWorkspace();
+    const { cc, workItems, itemTitle, activePack, openWorkItem } = useWorkspace();
     const { bi, relTime } = useLanguage();
-    const [focusId, setFocusId] = useState(null);
-    const items = new Map(workItems.map((item) => [item.id, item]));
-    const patches = (cc?.patchsets ?? []).filter(
-        (patch) => activePack === 'all' || items.has(patch.work_item_id),
-    );
-    const selected = patches.find((patch) => patch.id === focusId) ?? patches[0];
-    const selectedId = selected?.id;
+    const [showHistory, setShowHistory] = useState(false);
+    const items = new Set(workItems.map((item) => item.id));
+    const patches = (cc?.patchsets ?? []).filter((patch) => activePack === 'all' || items.has(patch.work_item_id));
+    const seen = new Set();
+    const queue = patches.filter((patch) => {
+        const first = !seen.has(patch.work_item_id);
+        seen.add(patch.work_item_id);
+        return patch.awaiting_checkpoint || (first && !patch.gate?.ready);
+    }).sort((a, b) => Number(Boolean(b.gate?.checks_passed && b.gate?.reviewed && !b.gate?.blocking_findings))
+        - Number(Boolean(a.gate?.checks_passed && a.gate?.reviewed && !a.gate?.blocking_findings)));
+    const visible = showHistory ? patches : queue;
 
-    useEffect(() => {
-        if (selectedId) loadPatch(selectedId);
-    }, [selectedId, loadPatch]);
-
-    if (!patches.length)
-        return (
-            <section className="laep-sheet">
-                <EmptyState>
-                    {bi(
-                        '暂无补丁。实施步骤完成后会在此登记。',
-                        'No patches yet. Completed implementation steps will add them here.',
-                    )}
-                </EmptyState>
-            </section>
-        );
-
-    return (
-        <div className="laep-run-grid">
-            <section className="laep-sheet laep-run-list" aria-label={bi('补丁列表', 'Patch list')}>
-                <div className="laep-run-options">
-                    {patches.map((patch) => (
-                        <button
-                            type="button"
-                            className="laep-run-option"
-                            key={patch.id}
-                            aria-current={selectedId === patch.id ? 'true' : undefined}
-                            onClick={() => setFocusId(patch.id)}
-                        >
-                            <span className="laep-record-title">
-                                {stripMockPrefix(itemTitle(patch.work_item_id))}
-                            </span>
-                            <span className="laep-record-meta">
-                                #{patch.sequence} · {relTime(patch.created_at)}
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            </section>
-            <section className="laep-sheet">
-                <PatchCard
-                    key={selectedId}
-                    patch={selected}
-                    workspacePath={items.get(selected.work_item_id)?.workspace_path}
-                    selected
-                />
-            </section>
+    return <section className="laep-sheet" aria-label={bi('补丁队列', 'Patch queue')}>
+        <label className="flex gap-2 items-center mb-2">
+            <input type="checkbox" checked={showHistory} onChange={(event) => setShowHistory(event.target.checked)} />
+            {bi('显示已完成和历史补丁', 'Include completed and previous patches')}
+        </label>
+        <div className="laep-run-options">
+            {visible.map((patch) => <button type="button" className="laep-run-option" key={patch.id}
+                onClick={() => openWorkItem(patch.work_item_id, 'changes', patch.id, patch.run_id)}>
+                <span className="laep-record-title">{stripMockPrefix(itemTitle(patch.work_item_id))}</span>
+                <span className="laep-record-meta">
+                    #{patch.sequence} · {patch.head_commit_sha?.slice(0, 8) || '—'} · {relTime(patch.created_at)}
+                    {patch.gate?.blocking_findings > 0
+                        ? ` · ${bi(`${patch.gate.blocking_findings} 个阻塞问题`, `${patch.gate.blocking_findings} blocking findings`)}`
+                        : patch.gate?.ready && !patch.awaiting_checkpoint ? ` · ${bi('已通过', 'Passed')}`
+                        : patch.gate?.checks_passed && patch.gate?.reviewed ? ` · ${bi('待维护者确认', 'Needs maintainer decision')}`
+                        : patch.gate && !patch.gate.checks_passed ? ` · ${bi('待构建验证', 'Needs passing checks')}`
+                        : patch.gate ? ` · ${bi('待评审', 'Needs review')}` : ''}
+                </span>
+            </button>)}
+            {!visible.length && <EmptyState>{showHistory
+                ? bi('暂无补丁。', 'No patches yet.')
+                : bi('当前没有待处理的补丁。', 'No patches need attention.')}</EmptyState>}
         </div>
-    );
+    </section>;
 }
 
 export { PatchCard, PatchReviewView };

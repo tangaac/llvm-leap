@@ -30,6 +30,8 @@ import {
 } from './integrations/gitlab.js';
 import {
     handleWebhookEvent,
+    verifyGitHubSignature,
+    verifyGitLabToken,
     getWebhookRules,
     updateWebhookRules,
     listWebhookDeliveries,
@@ -57,79 +59,43 @@ function pageSession(detail, url) {
 }
 
 function roles(packId = null) {
-    const { registry } = getRuntime();
-    const packs = registry.packs;
-    const workflows = registry.listCurrent({ packId });
+    const packs = getRuntime().registry.packs;
     const catalog = packs.rolesForPack(packId);
-    const out = [];
-    const seen = new Set();
-    for (const wf of workflows) {
-        const release = registry.release(wf.id, wf.version);
-        if (!release?.roles) continue;
-        for (const [taskType, role] of Object.entries(release.roles)) {
-            const key = `${wf.pack_id ?? 'default'}:${wf.id}:${taskType}:${role.role}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            const source = catalog.find((entry) => entry.id === role.role) ?? {};
-            out.push({
-                ...source,
-                id: role.role,
-                pack_id: wf.pack_id ?? release.pack_id ?? source.pack_id ?? null,
-                workflow_id: wf.id,
-                workflow_version: wf.version,
-                tools: role.tools,
-                policy: role.policy,
-                preset: role.preset,
-                task_type: taskType,
-                prompt_file: (role.prompt ?? []).join(', '),
-                prompt: [
-                    release.assets?.['shared.md'],
-                    ...(role.prompt ?? []).map((file) => release.assets?.[file]),
-                ]
-                    .filter(Boolean)
-                    .join('\n\n'),
-            });
-        }
-    }
-    const emittedRoleIds = new Set(out.map((r) => `${r.pack_id ?? ''}:${r.id}`));
-    for (const entry of catalog) {
-        const key = `${entry.pack_id ?? ''}:${entry.id}`;
-        if (emittedRoleIds.has(key)) continue;
-        emittedRoleIds.add(key);
-        out.push({
-            ...entry,
-            tools: Array.isArray(entry.tools) ? entry.tools : [],
-            policy: entry.policy ?? null,
-            preset: entry.preset ?? `${entry.pack_id ?? 'generic'}-${entry.id}`,
-            task_type: entry.task_type ?? null,
-            prompt_file: entry.prompt_file ?? '',
-            prompt: entry.prompt ?? '',
-        });
-    }
-    return out;
+    const profiles = packs.listAgentProfiles(packId);
+    return [
+        ...profiles.map((profile) => ({
+            ...packs.rolesForPack(profile.pack_id).find((role) => role.id === profile.role),
+            id: profile.role,
+            profile_id: profile.id,
+            pack_id: profile.pack_id,
+            tools: profile.tools,
+            policy: profile.policy,
+            preset: profile.preset,
+            task_type: profile.task_type,
+            prompt_file: profile.prompt.join(', '),
+            prompt: Object.values(profile.assets).join('\n\n'),
+        })),
+        ...catalog.filter((role) => !profiles.some((p) => p.role === role.id && p.pack_id === role.pack_id))
+            .map((role) => ({
+                ...role,
+                tools: role.tools ?? [],
+                preset: role.preset ?? `${role.pack_id}-${role.id}`,
+                policy: role.policy ?? null,
+            })),
+    ];
 }
 
-function releasedPrompts(packId = null) {
-    const { registry } = getRuntime();
-    const workflows = registry.listCurrent({ packId });
-    const out = [];
-    for (const wf of workflows) {
-        const release = registry.release(wf.id, wf.version);
-        if (!release?.assets) continue;
-        for (const [file, content] of Object.entries(release.assets)) {
-            if (!file.endsWith('.md')) continue;
-            out.push({
-                id: file.replace(/\.md$/, ''),
-                file,
-                content,
-                version: release.digest,
-                pack_id: wf.pack_id ?? release.pack_id ?? null,
-                workflow_id: wf.id,
-                workflow_version: wf.version,
-            });
-        }
-    }
-    return out;
+function profilePrompts(packId = null) {
+    return getRuntime().registry.packs.listAgentProfiles(packId).flatMap((profile) =>
+        Object.entries(profile.assets).map(([file, content]) => ({
+            id: `${profile.id}:${file}`,
+            file,
+            content,
+            version: profile.digest,
+            pack_id: profile.pack_id,
+            profile_id: profile.id,
+        })),
+    );
 }
 
 const seg = (req) =>
@@ -160,7 +126,7 @@ export async function laepDispatch(
     res,
     { operator = null, exec = null, schedule = null } = {},
 ) {
-    const { service, runner, scheduler, knowledge } = getRuntime();
+    const { service, runner, scheduler, knowledge, automations } = getRuntime();
     const send = (status, payload) => {
         res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(payload));
@@ -213,6 +179,13 @@ export async function laepDispatch(
             return;
         }
         if (req.method === 'GET') {
+            if (p[0] === 'automations' && p.length === 1) return send(200, automations.list());
+            if (p[0] === 'automation-runs' && p.length === 1) return send(200, automations.listRuns());
+            if (p[0] === 'automations' && p.length === 2) return send(200, automations.get(p[1]));
+            if (p[0] === 'automations' && p[2] === 'runs' && p.length === 3) {
+                automations.get(p[1]);
+                return send(200, automations.listRuns(p[1]));
+            }
             if (p[0] === 'health')
                 return send(200, {
                     ok: true,
@@ -347,7 +320,7 @@ export async function laepDispatch(
             if (p[0] === 'prompts') {
                 const packId =
                     new URL(req.url, 'http://dsh.internal').searchParams.get('pack') ?? null;
-                return send(200, releasedPrompts(packId));
+                return send(200, profilePrompts(packId));
             }
             if (p[0] === 'schedules' && p.length === 1) return send(200, await scheduler.list());
             if (p[0] === 'work-items' && p.length === 2)
@@ -490,6 +463,25 @@ export async function laepDispatch(
             return send(200, out);
         }
         if (req.method === 'POST') {
+            if (p[0] === 'automations' && p[1] === 'events' && p.length === 3) {
+                const source = p[2];
+                if (!['github', 'gitlab'].includes(source)) return send(404, { error: 'Unknown event source' });
+                const raw = await readRawBody(req);
+                const h = req.headers ?? {};
+                const secret = source === 'github' ? process.env.LAEP_GITHUB_WEBHOOK_SECRET : process.env.LAEP_GITLAB_WEBHOOK_SECRET;
+                const valid = secret && (source === 'github'
+                    ? verifyGitHubSignature(raw, h['x-hub-signature-256'], secret)
+                    : verifyGitLabToken(h['x-gitlab-token'], secret)).ok;
+                if (!valid) return send(403, { error: 'Automation event authentication failed' });
+                const payload = JSON.parse(raw);
+                const name = source === 'github' && h['x-github-event']
+                    ? [h['x-github-event'], typeof payload?.action === 'string' ? payload.action : null].filter(Boolean).join('.')
+                    : source === 'gitlab' ? payload?.object_kind ?? h['x-gitlab-event'] : null;
+                const deliveryId = source === 'github' ? h['x-github-delivery']
+                    : h['x-gitlab-event-uuid'] ?? h['x-gitlab-delivery'];
+                const runs = await automations.ingest({ source, name, deliveryId, payload });
+                return send(202, { run_ids: runs.map((run) => run.id) });
+            }
             // Webhook receivers need the raw request body for HMAC-SHA256 verification.
             if (
                 p[0] === 'webhooks' &&
@@ -511,6 +503,17 @@ export async function laepDispatch(
                 return send(200, out);
             }
             const body = await readBody(req);
+            if (p[0] === 'automations' && p.length === 1)
+                return send(201, await automations.save(body, { actor: operator?.id }));
+            if (p[0] === 'automations' && p.length === 2)
+                return send(200, await automations.save(body, { automationId: p[1], actor: operator?.id }));
+            if (p[0] === 'automations' && p[2] === 'dispatch' && p.length === 3)
+                return send(202, await automations.dispatch(p[1], {
+                    key: body.idempotency_key ?? null,
+                    workItemId: body.work_item_id ?? null,
+                }));
+            if (p[0] === 'automation-runs' && p[2] === 'cancel' && p.length === 3)
+                return send(200, await automations.cancel(p[1], operator?.id));
             if (p[0] === 'webhooks' && p[1] === 'rules' && p.length === 2)
                 return send(200, await updateWebhookRules(getRuntime().store, body, operator?.id ?? 'web-user'));
             if (p[0] === 'action-approvals' && p.length === 1)

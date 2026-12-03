@@ -147,13 +147,10 @@ export function patchsetGate(state, patchsetId) {
 }
 
 function isVerifiedRunCheck(state, patch, check, gov) {
-    const run = state.workflow_runs?.[patch.run_id];
     const task = state.tasks?.[check.task_id];
     const implGate =
         Boolean(gov?.implementation_includes_verification_gate) ||
-        Boolean(task?.requires_build_gate) ||
-        (Array.isArray(gov?.implementation_gate_versions) &&
-            gov.implementation_gate_versions.includes(Number(run?.workflow_version)));
+        Boolean(task?.requires_build_gate);
     const gateTypes = implGate ? ['verification', 'implementation'] : ['verification'];
     return (
         task?.run_id === patch.run_id &&

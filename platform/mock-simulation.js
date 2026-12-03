@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 export async function runMockSimulation({ home, keep = false } = {}) {
     const isolatedHome = home ? path.resolve(home) : mkdtempSync(path.join(tmpdir(), 'laep-mock-'));
     const ownsHome = !home;
-    // v4 实现角色是 buildCapable 发布（ADR-004），执行器要求显式启用构建执行；
+    // 实现配置要求显式启用构建执行；
     // 演练全程不触网，gate 证据由 mock 的策略 attempt 记录（见 runAgent）。
     const prevAgentBuilds = process.env.LAEP_ENABLE_AGENT_BUILDS;
     process.env.LAEP_ENABLE_AGENT_BUILDS = '1';
@@ -45,7 +45,7 @@ export async function runMockSimulation({ home, keep = false } = {}) {
                 output.summary = '已修正 fperm 选择逻辑并补充回归测试。';
                 output.changed_files = ['llvm/test/CodeGen/LoongArch/lsx-fperm.ll'];
                 output.tests = [];
-                // v4（ADR-004）：实现 gate 证据必须由平台捕获。演练经真实策略
+                // 实现 gate 证据必须由平台捕获。演练经真实策略
                 // attempt 记录一次通过的 gate 条目；写序号 0/0 表示其后无源码
                 // 编辑（真实链路由 laep_build_test 在隔离工作区产生同一结构）。
                 if (roleSession?.bind) {
@@ -92,7 +92,7 @@ export async function runMockSimulation({ home, keep = false } = {}) {
                 },
             ],
         }),
-        // v4 publish_mr（ADR-003）：登记投递意图 → drain → 按 final 状态产出结果，
+        // publish_mr（ADR-003）：登记投递意图 → drain → 按 final 状态产出结果，
         // 与组合根 deliverPatch 同构；无网 GitLab 由上面的 mock handler 完成。
         deliver: async ({ task, run, workItem, patch }) => {
             const event = await service.requestGitlabMr({
@@ -144,7 +144,7 @@ export async function runMockSimulation({ home, keep = false } = {}) {
             });
             return { run_id, status: 'ready_for_mock_execution' };
         },
-        // v4 的 publish_mr 经 ADR-003 投递意图。演练用确定性 mock handler
+        // publish_mr 经 ADR-003 投递意图。演练用确定性 mock handler
         // 完成“登记 → drain → done”闭环，不触网（交付语义由 delivery.spec 覆盖）。
         'gitlab.create_mr': async (payload) => ({
             mr: { iid: 1, url: `mock://gitlab/mr-1 (${payload.branch})` },
@@ -205,7 +205,7 @@ export async function runMockSimulation({ home, keep = false } = {}) {
             run_id: started.run.id,
             run_status: finalRun.status,
             workflow_version: finalRun.workflow_version,
-            execution_contract_sha256: finalRun.execution_contract.digest,
+            agent_profiles: [...new Set(finalRun.tasks.map((task) => task.agent_profile).filter(Boolean))],
             patchset_id: patch.id,
             patchset_gate_before_approval: gateBeforeApproval,
             patchset_gate_after_approval: finalPatch.gate,

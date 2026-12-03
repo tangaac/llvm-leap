@@ -1,4 +1,4 @@
-import { sessionPath } from './api.js';
+import { postApi, sessionPath } from './api.js';
 import {
     badge,
     duration,
@@ -8,6 +8,7 @@ import {
     metadata,
     panel,
     rawData,
+    workItemLink,
     route,
 } from './components.js';
 import { dependencyGraph, eventRows } from './workspace.js';
@@ -23,7 +24,7 @@ function transcriptRows(timeline, date) {
         .join('');
 }
 
-function sessionDetail(detail, { t, date }, selectedId) {
+export function renderSessionDetail(detail, { t, date }, selectedId) {
     const { task, attempt, prompt, metrics } = detail;
     const id = detail.meta?.id || selectedId;
     const usage = metrics?.usage;
@@ -173,7 +174,7 @@ export async function sessions({ api, locale, parts, notify }) {
         try {
             const snapshot = await api(path);
             offset = snapshot.next_offset;
-            detail = sessionDetail(snapshot, locale, id);
+            detail = renderSessionDetail(snapshot, locale, id);
         } catch (error) {
             if (error.name === 'AbortError') throw error;
             detail = empty(error.message);
@@ -272,7 +273,6 @@ export async function agents({ api, locale }) {
       <div><strong>${esc(workflow.name)}</strong>
         ${metadata(workflow.id + '@v' + workflow.version)}
         <p>${esc(workflow.description)}</p>
-        ${workflow.published_contract ? rawData(workflow.published_contract, t('publishedContract')) : ''}
         ${dependencyGraph(workflow.tasks ?? [], t, { interactive: false })}
         <div class="workflow-task-contracts">${(workflow.tasks ?? []).map((task) => `<details class="workflow-task-contract"><summary>${esc(task.title)} <small>${esc(task.role ?? '')}</small></summary>${metadata(task.type, task.tool_policy ? `${t('toolPolicy')}: ${task.tool_policy}` : '', task.depends_on?.length ? `${t('depends')}: ${task.depends_on.join(', ')}` : t('noDependencies'))}${task.acceptance?.length ? `<strong>${esc(t('acceptance'))}</strong><ul>${task.acceptance.map((criterion) => `<li>${esc(criterion)}</li>`).join('')}</ul>` : `<p class="muted">${esc(t('noAcceptance'))}</p>`}</details>`).join('')}</div>
       </div>
@@ -335,4 +335,96 @@ export async function schedules({ api, locale }) {
             .join('') || empty(t('noSchedules')),
         { count: rows.length },
     );
+}
+
+export async function automations({ api, locale, notify, reload }) {
+    const { t, date, lang } = locale;
+    const label = (zh, en) => lang === 'zh' ? zh : en;
+    const [definitions, history] = await Promise.all([api('automations'), api('automation-runs')]);
+    const initial = { name: label('工作区审计', 'Workspace audit'), enabled: false,
+        trigger: { type: 'manual' }, action: { type: 'script', script: 'worktree_audit' } };
+    return {
+        html: panel(t('automations'), definitions.map((row) => `
+            <article class="record">
+                <b>${esc(row.name)}</b>
+                ${metadata(row.enabled ? label('已启用', 'Enabled') : label('已停用', 'Disabled'),
+                    row.trigger.type, row.action.type, row.action.work_item?.repository, row.next_fire_at && date(row.next_fire_at))}
+                <button class="button" data-edit="${esc(row.id)}">${label('编辑', 'Edit')}</button>
+                <button class="button" data-toggle="${esc(row.id)}">${row.enabled ? label('停用', 'Disable') : label('启用', 'Enable')}</button>
+                ${row.action.work_item?.type === 'event_issue'
+                    ? `<input data-work-item placeholder="${label('手动运行的工单 ID', 'Work item ID for manual run')}"
+                        aria-label="${label('手动运行的工单 ID', 'Work item ID for manual run')}">`
+                    : ''}
+                <button class="button" data-dispatch="${esc(row.id)}">${label('立即排队', 'Queue run')}</button>
+            </article>`).join('') || empty(label('暂无自动化。', 'No automations yet.'))) +
+            panel(label('自动化配置', 'Automation configuration'), `
+                <form id="automation-editor">
+                    <label for="automation-json">JSON</label>
+                    <textarea id="automation-json" rows="12" required>${esc(JSON.stringify(initial, null, 2))}</textarea>
+                    <button class="button" type="submit">${label('保存', 'Save')}</button>
+                    <button class="button" type="button" data-new>${label('新建', 'New')}</button>
+                </form>`) +
+            panel(label('执行记录', 'Run history'), history.map((run) => `
+                <article class="record">
+                    <b>${esc(definitions.find((row) => row.id === run.automation_id)?.name ?? run.automation_id)}</b>
+                    ${badge(run.status, t)} ${metadata(run.trigger, date(run.created_at),
+                        run.next_attempt_at && `${label('下次重试', 'Next retry')} ${date(run.next_attempt_at)}`)}
+                    ${run.issue ? workItemLink(`${run.issue.repo ?? run.issue.system}#${run.issue.id}`, run.action.work_item_id, 'progress', null, 'automations') : ''}
+                    ${run.workflow_run_id && run.action.work_item_id ? workItemLink(label('打开工作流运行', 'Open workflow run'), run.action.work_item_id, 'runs', run.workflow_run_id, 'automations') : ''}
+                    ${run.status === 'pending' && !run.workflow_run_id ? `<button class="button" data-cancel="${esc(run.id)}">${label('取消运行', 'Cancel run')}</button>` : ''}
+                    ${run.error ? `<p role="alert">${esc(run.error)}</p>` : ''}
+                    ${run.result ? rawData(run.result, label('结果', 'Result')) : ''}
+                </article>`).join('') || empty(label('暂无运行。', 'No runs yet.'))),
+        mount(container) {
+            const form = container.querySelector('#automation-editor');
+            const editor = form.querySelector('textarea');
+            let editing = null;
+            async function command(path, body) {
+                try {
+                    await postApi(path, body);
+                    reload();
+                } catch (error) {
+                    notify(error.message, true);
+                }
+            }
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                try {
+                    command(editing ? `automations/${editing}` : 'automations', JSON.parse(editor.value));
+                } catch (error) {
+                    notify(error.message, true);
+                }
+            });
+            container.addEventListener('click', onClick);
+            function onClick(event) {
+                const button = event.target.closest('button');
+                if (!button) return;
+                const { edit, toggle, dispatch, cancel } = button.dataset;
+                const row = definitions.find((item) => item.id === (edit ?? toggle));
+                if (row && edit) {
+                    editing = row.id;
+                    editor.value = JSON.stringify({ name: row.name, enabled: row.enabled,
+                        trigger: row.trigger, action: row.action, timeout_seconds: row.timeout_seconds ?? 3600 }, null, 2);
+                    editor.focus();
+                } else if (row && toggle) {
+                    command(`automations/${row.id}`, { enabled: !row.enabled });
+                } else if (dispatch) {
+                    const workItem = button.closest('article').querySelector('[data-work-item]');
+                    if (workItem && !workItem.value.trim()) {
+                        notify(label('请输入手动运行的工单 ID。', 'Enter a work item ID for the manual run.'), true);
+                        workItem.focus();
+                        return;
+                    }
+                    command(`automations/${dispatch}/dispatch`, { work_item_id: workItem?.value.trim() });
+                } else if (cancel) {
+                    command(`automation-runs/${cancel}/cancel`, {});
+                } else if (Object.hasOwn(button.dataset, 'new')) {
+                    editing = null;
+                    editor.value = JSON.stringify(initial, null, 2);
+                    editor.focus();
+                }
+            }
+            return () => container.removeEventListener('click', onClick);
+        },
+    };
 }
