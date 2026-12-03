@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, PAD, FS, inputStyle, MONO_FONT } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { Pill, TagChip, PrimButton, Section, EmptyState, PrimInput, Field } from './components.jsx';
 import { useHost } from './host.jsx';
@@ -22,13 +21,9 @@ function Knowledge() {
     );
 
     return (
+
         <div
-            style={{
-                display: 'grid',
-                gridTemplateColumns: narrow ? '1fr' : 'minmax(0,1.4fr) minmax(280px,.8fr)',
-                gap: 20,
-                alignItems: 'start',
-            }}
+            className={`grid gap-5 items-start ${narrow ? 'grid-cols-1' : 'grid-cols-[minmax(0,1.4fr)_minmax(280px,.8fr)]'}`}
         >
             <section className="laep-sheet">
             <Section
@@ -40,52 +35,35 @@ function Knowledge() {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder={bi('搜索知识条目…', 'Search knowledge entries…')}
-                        style={{ maxWidth: 220 }}
+
+                        className="laep-input max-w-[220px]"
                     />
                 }
             >
                 {filtered.map((k) => (
                     <div
                         key={k.id}
-                        style={{ borderTop: `1px solid ${T.hairline}`, padding: PAD.row }}
+
+                        className="border-t border-line py-[11px]"
                     >
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: 8,
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                            }}
-                        >
-                            <b style={{ fontSize: FS.title }}>{k.title}</b>
+
+                        <div className="flex gap-2 items-center flex-wrap">
+                            <b className="text-[13px]">{k.title}</b>
                             <Pill s={k.status} />
-                            <span style={{ flex: 1 }} />
-                            <span style={{ fontSize: 11, color: T.fg3 }}>{k.category}</span>
+                            <span className="flex-1" />
+                            <span className="text-[11px] text-caption">{k.category}</span>
                         </div>
-                        <div
-                            style={{
-                                fontSize: 12,
-                                color: T.fg2,
-                                lineHeight: 1.55,
-                                whiteSpace: 'pre-wrap',
-                                marginTop: 5,
-                            }}
-                        >
+
+                        <div className="text-[12px] text-muted leading-[1.55] whitespace-pre-wrap mt-[5px]">
                             {String(k.content).slice(0, 500)}
                         </div>
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: 5,
-                                flexWrap: 'wrap',
-                                alignItems: 'center',
-                                marginTop: 6,
-                            }}
-                        >
+
+                        <div className="flex gap-[5px] flex-wrap items-center mt-1.5">
                             {(k.tags ?? []).map((tag) => (
                                 <TagChip key={tag} tag={tag} compact />
                             ))}
-                            <span style={{ flex: 1 }} />
+
+                            <span className="flex-1" />
                             {k.status === 'draft' && (
                                 <PrimButton
                                     onClick={() =>
@@ -187,7 +165,8 @@ function Knowledge() {
                             name="content"
                             required
                             rows={14}
-                            style={{ ...inputStyle, fontFamily: MONO_FONT, fontSize: 12 }}
+
+                            className="laep-input font-mono text-[12px]"
                             placeholder={bi(
                                 '背景、规则、示例、来源和注意事项',
                                 'Background, rules, examples, sources and caveats',
@@ -198,7 +177,8 @@ function Knowledge() {
                         {bi('保存为待审核草稿', 'Save draft for review')}
                     </PrimButton>
                 </form>
-                <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 8 }}>
+
+                <div className="text-[11px] text-caption mt-2">
                     {bi(
                         '只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。',
                         'Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions.',

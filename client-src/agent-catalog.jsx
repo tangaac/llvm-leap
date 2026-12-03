@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { Section, PrimButton, Evidence, Pill, TabBar, EmptyState, TagChip } from './components.jsx';
-import { FS, T, R, mono, PAD } from './styles.js';
 import { useLanguage } from './language.jsx';
 
 function ExecutorsTab({ executors, narrow }) {
@@ -11,7 +10,8 @@ function ExecutorsTab({ executors, narrow }) {
             title={bi('执行器目录 (Executors)', 'Agent Executors')}
             count={executors.length}
             extra={
-                <span style={{ fontSize: FS.hint, color: T.fg3 }}>
+
+                <span className="text-[11px] text-caption">
                     {bi(
                         '默认启用 DSH 执行器；其余执行器为可插拔待命适配器',
                         'DSH is active by default; additional executors are pluggable standby adapters',
@@ -21,28 +21,18 @@ function ExecutorsTab({ executors, narrow }) {
         >
             {executors.length ? (
                 <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
-                        gap: 10,
-                    }}
+
+                    className={`grid gap-2.5 ${narrow ? 'grid-cols-1' : 'grid-cols-3'}`}
                 >
                     {executors.map((ex) => (
                         <div
                             key={ex.id}
-                            style={{
-                                border: `1px solid ${ex.status === 'active' ? T.accent : T.hairline}`,
-                                background: T.layer1,
-                                borderRadius: R.inner,
-                                padding: 12,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 6,
-                            }}
+                            className={`flex flex-col gap-1.5 rounded-inner p-3 bg-inset border ${ex.status === 'active' ? 'border-accent' : 'border-line'}`}
                         >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <b style={{ fontSize: 13 }}>{ex.name ?? ex.id}</b>
-                                <span style={{ flex: 1 }} />
+
+                            <div className="flex items-center gap-2">
+                                <b className="text-[13px]">{ex.name ?? ex.id}</b>
+                                <span className="flex-1" />
                                 <Pill
                                     s={ex.status === 'active' ? 'succeeded' : 'paused'}
                                     label={
@@ -52,12 +42,14 @@ function ExecutorsTab({ executors, narrow }) {
                                     }
                                 />
                             </div>
-                            <div style={{ ...mono, fontSize: FS.hint, color: T.fg3 }}>{ex.id}</div>
-                            <div style={{ fontSize: FS.meta, color: T.fg2 }}>
+
+                            <div className="font-mono text-[11px] text-caption">{ex.id}</div>
+                            <div className="text-[12px] text-muted">
                                 {ex.description ??
                                     bi('统一 AgentExecutor 适配实现', 'Unified AgentExecutor adapter')}
                             </div>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+
+                            <div className="flex gap-1.5 flex-wrap mt-0.5">
                                 {ex.capabilities &&
                                     Object.entries(ex.capabilities)
                                         .filter(([, enabled]) => Boolean(enabled))
@@ -80,7 +72,8 @@ function SkillsTab({ skills, narrow }) {
             title={bi('技能库 (.agents/skills/)', 'Skills Registry (.agents/skills/)')}
             count={skills.length}
             extra={
-                <span style={{ fontSize: FS.hint, color: T.fg3 }}>
+
+                <span className="text-[11px] text-caption">
                     {bi(
                         '自动发现仓库与用户级 SKILL.md，按角色/路径/关键词动态注入提示词',
                         'Auto-discovered SKILL.md modules injected by role, path, and keyword triggers',
@@ -90,41 +83,27 @@ function SkillsTab({ skills, narrow }) {
         >
             {skills.length ? (
                 <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: narrow ? '1fr' : 'repeat(2, minmax(0, 1fr))',
-                        gap: 10,
-                    }}
+
+                    className={`grid gap-2.5 ${narrow ? 'grid-cols-1' : 'grid-cols-2'}`}
                 >
                     {skills.map((skill) => (
                         <details
                             key={skill.name}
-                            style={{
-                                border: `1px solid ${T.hairline}`,
-                                background: T.layer1,
-                                borderRadius: R.inner,
-                                padding: 10,
-                            }}
+
+                            className="border border-line bg-inset rounded-inner p-2.5"
                         >
-                            <summary
-                                style={{
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 8,
-                                    flexWrap: 'wrap',
-                                }}
-                            >
-                                <b style={{ fontSize: 12 }}>{skill.name}</b>
+
+                            <summary className="cursor-pointer flex items-center gap-2 flex-wrap">
+                                <b className="text-[12px]">{skill.name}</b>
                                 {skill.pack && <TagChip tag={`pack:${skill.pack}`} compact />}
-                                <span style={{ ...mono, fontSize: 11, color: T.fg3, marginLeft: 'auto' }}>
+                                <span className="font-mono text-[11px] text-caption ms-auto">
                                     {skill.source ?? 'repo'}
                                 </span>
                             </summary>
-                            <div style={{ fontSize: FS.meta, color: T.fg2, marginTop: 6 }}>
+                            <div className="text-[12px] text-muted mt-1.5">
                                 {skill.description || bi('无描述', 'No description')}
                             </div>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                            <div className="flex gap-1.5 flex-wrap mt-1.5">
                                 {(skill.roles ?? []).map((role) => (
                                     <TagChip key={`r:${role}`} tag={`role:${role}`} compact />
                                 ))}
@@ -136,7 +115,8 @@ function SkillsTab({ skills, narrow }) {
                                 ))}
                             </div>
                             {(skill.source_path ?? skill.path) && (
-                                <div style={{ ...mono, fontSize: 11, color: T.fg3, marginTop: 6 }}>
+
+                                <div className="font-mono text-[11px] text-caption mt-1.5">
                                     {skill.source_path ?? skill.path}
                                 </div>
                             )}
@@ -181,12 +161,14 @@ function AgentCatalog() {
             .filter((row) => row.source === source && row.role === role)
             .slice(0, 5)
             .map((row) => (
-                <div key={row.id} style={{ marginTop: 7 }}>
+
+                <div key={row.id} className="mt-[7px]">
                     <PrimButton onClick={() => openSession(row, 'workflows')}>
                         {bi('查看实际提示词', 'Open rendered prompt') +
                             (row.task_title ? ' · ' + row.task_title : '')}
                     </PrimButton>
-                    <span style={{ fontSize: FS.meta, color: T.fg3, marginLeft: 8 }}>
+
+                    <span className="text-[12px] text-caption ml-2">
                         {fmtTime(row.started_at)}
                     </span>
                 </div>
@@ -199,7 +181,8 @@ function AgentCatalog() {
     ];
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+        <div className="flex flex-col gap-4">
             <TabBar
                 tabs={tabs}
                 active={subTab}
@@ -211,12 +194,14 @@ function AgentCatalog() {
             {subTab === 'skills' && <SkillsTab skills={skills} narrow={narrow} />}
 
             {subTab === 'roles' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+
+                <div className="flex flex-col gap-5">
                     <Section
                         title={bi('Agent 角色与 Subagent 预设', 'Agent roles & Subagent presets')}
                         count={roles.length}
                         extra={
-                            <span style={{ fontSize: FS.hint, color: T.fg3 }}>
+
+                            <span className="text-[11px] text-caption">
                                 {bi(
                                     '选择角色查看职责、工具策略与领域包归属',
                                     'Select a role to inspect its mission, tool scope, and domain pack',
@@ -225,11 +210,8 @@ function AgentCatalog() {
                         }
                     >
                         <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: narrow ? '1fr' : 'repeat(2, minmax(0, 1fr))',
-                                gap: 8,
-                            }}
+
+                            className={`grid gap-2 ${narrow ? 'grid-cols-1' : 'grid-cols-2'}`}
                         >
                             {roles.map((role) => (
                                 <button
@@ -237,37 +219,24 @@ function AgentCatalog() {
                                     type="button"
                                     onClick={() => setSelectedRole(role)}
                                     aria-pressed={selectedRole?.id === role.id}
-                                    style={{
-                                        textAlign: 'left',
-                                        border: `1px solid ${selectedRole?.id === role.id ? T.accent : T.hairline}`,
-                                        background:
-                                            selectedRole?.id === role.id ? T.layer2 : T.layer1,
-                                        borderRadius: R.inner,
-                                        padding: 10,
-                                        color: T.fg,
-                                        cursor: 'pointer',
-                                    }}
+                                    className={`text-left cursor-pointer rounded-inner p-2.5 text-ink border ${selectedRole?.id === role.id ? 'bg-paper border-accent' : 'bg-inset border-line'}`}
                                 >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                        <b style={{ fontSize: 12 }}>{role.name}</b>
+
+                                    <div className="flex items-center gap-1.5">
+                                        <b className="text-[12px]">{role.name}</b>
                                         {role.pack_id && (
                                             <TagChip tag={role.pack_id} compact />
                                         )}
                                     </div>
-                                    <div
-                                        style={{
-                                            ...mono,
-                                            fontSize: FS.hint,
-                                            color: T.fg3,
-                                            marginTop: 3,
-                                        }}
-                                    >
+
+                                    <div className="font-mono text-[11px] text-caption mt-[3px]">
                                         {role.id}
                                     </div>
-                                    <div style={{ fontSize: FS.meta, color: T.fg2, marginTop: 5 }}>
+
+                                    <div className="text-[12px] text-muted mt-[5px]">
                                         {role.mission}
                                     </div>
-                                    <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 5 }}>
+                                    <div className="text-[11px] text-caption mt-[5px]">
                                         {`${role.tools?.length ?? 0} ${bi('项工具权限', 'tool permissions')} · ${role.prompt_file || bi('动态组装提示词', 'dynamic prompt')}`}
                                     </div>
                                 </button>
@@ -277,26 +246,22 @@ function AgentCatalog() {
 
                     {selectedRole && (
                         <Section title={`${selectedRole.name} · ${bi('角色定义', 'Role details')}`}>
-                            <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 8 }}>
+
+                            <div className="text-[12px] text-caption mb-2">
                                 {bi(
                                     '目录描述职责与工具范围；实际执行提示词按角色、Pack 与触发 Skills 动态组装。',
                                     'Catalog describes responsibilities and tool scope; runtime prompts assemble role contract, pack context, and triggered skills.',
                                 )}
                             </div>
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    gap: 16,
-                                    flexWrap: 'wrap',
-                                    fontSize: FS.meta,
-                                }}
-                            >
+
+                            <div className="flex gap-4 flex-wrap text-[12px]">
                                 <span>{`${t('tools')}: ${(selectedRole.tools ?? []).join(', ')}`}</span>
-                                <span style={{ color: T.err }}>
+                                <span className="text-err">
                                     {`${t('forbidden')}: ${(selectedRole.forbidden ?? []).join(', ') || '—'}`}
                                 </span>
                             </div>
-                            <div style={{ fontSize: FS.meta, color: T.fg2, marginTop: 8 }}>
+
+                            <div className="text-[12px] text-muted mt-2">
                                 {selectedRole.mission}
                             </div>
                             <Evidence
@@ -311,7 +276,8 @@ function AgentCatalog() {
                         title={bi('版本化执行提示词', 'Versioned runtime prompts')}
                         count={promptFiles.length}
                     >
-                        <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 8 }}>
+
+                        <div className="text-[12px] text-caption mb-2">
                             {bi(
                                 '这些版本化 Markdown 模板按领域包发布资源加载并校验 SHA-256。',
                                 'These versioned Markdown templates are loaded from domain pack release bundles and SHA-256 verified.',
@@ -320,18 +286,11 @@ function AgentCatalog() {
                         {promptFiles.map((prompt) => (
                             <details
                                 key={prompt.id}
-                                style={{
-                                    borderTop: `1px solid ${T.hairline}`,
-                                    padding: PAD.rowSub,
-                                }}
+
+                                className="border-t border-line py-2"
                             >
-                                <summary
-                                    style={{
-                                        cursor: 'pointer',
-                                        fontSize: FS.meta,
-                                        fontWeight: 600,
-                                    }}
-                                >
+
+                                <summary className="cursor-pointer text-[12px] font-semibold">
                                     {`${prompt.id} · ${prompt.file}`}
                                 </summary>
                                 <Evidence

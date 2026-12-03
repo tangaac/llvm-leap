@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, TYPO, PAD, R, FS, mono, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
 import {
     Pill,
@@ -25,28 +24,26 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
         : null;
 
     return (
+
         <div
-            style={{
-                marginLeft: depth * 18,
-                borderLeft: depth > 0 ? `2px solid ${T.border}` : 'none',
-                paddingLeft: depth > 0 ? 10 : 0,
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 8,
-                paddingBottom: 8,
-            }}
+            className={`border-t border-line py-2 ${depth > 0 ? 'ml-[var(--depth-indent)] border-l-2 border-l-line-strong pl-2.5' : ''}`}
+            style={{ '--depth-indent': `${depth * 18}px` }}
         >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <b style={{ fontSize: FS.title }}>{node.role ?? 'subagent'}</b>
+
+            <div className="flex items-center gap-2 flex-wrap">
+                <b className="text-[13px]">{node.role ?? 'subagent'}</b>
                 <Pill s={node.status ?? 'running'} />
                 {node.executor && <TagChip tag={`exec:${node.executor}`} compact />}
                 {node.model && <TagChip tag={node.model} compact />}
                 {node.condensed && <TagChip tag={bi('已压缩', 'condensed')} compact />}
-                <span style={{ ...mono, fontSize: 11, color: T.fg3 }}>
+
+                <span className="font-mono text-[11px] text-caption">
                     {node.child_session_id ?? node.id}
                 </span>
-                <span style={{ flex: 1 }} />
+                <span className="flex-1" />
                 {totalTokens != null && (
-                    <span style={{ fontSize: 11, color: T.fg3 }}>
+
+                    <span className="text-[11px] text-caption">
                         {`${totalTokens.toLocaleString()} tok`}
                         {usage?.cost_usd != null ? ` · $${Number(usage.cost_usd).toFixed(4)}` : ''}
                     </span>
@@ -105,7 +102,8 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
                     </>
                 )}
             </div>
-            <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 4 }}>
+
+            <div className="text-[11px] text-caption mt-1">
                 {[
                     node.run_id && `run:${node.run_id}`,
                     node.task_id && `task:${node.task_id}`,
@@ -116,7 +114,8 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
                     .join(' · ')}
             </div>
             {Array.isArray(node.steering_messages) && node.steering_messages.length > 0 && (
-                <div style={{ fontSize: FS.hint, color: T.accent, marginTop: 4 }}>
+
+                <div className="text-[11px] text-accent mt-1">
                     {bi('运行中引导：', 'Steering: ') +
                         node.steering_messages.map((m) => m.instruction ?? m).join(' | ')}
                 </div>
@@ -135,11 +134,13 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
                         setSteerText('');
                         setSteeringId(null);
                     }}
-                    style={{ display: 'flex', gap: 6, marginTop: 8 }}
+
+                    className="flex gap-1.5 mt-2"
                 >
                     <input
                         aria-label={bi('运行中引导指令', 'Mid-run steering instruction')}
-                        style={{ ...inputStyle, flex: 1 }}
+
+                        className="laep-input flex-1"
                         value={steerText}
                         onChange={(e) => setSteerText(e.target.value)}
                         placeholder={bi(
@@ -227,20 +228,11 @@ function Observability() {
                         </EmptyState>
                     )}
                     {(stuckAlerts.length > 0 || budgetSnapshots.length > 0) && (
-                        <div
-                            style={{
-                                marginTop: 10,
-                                paddingTop: 8,
-                                borderTop: `1px solid ${T.hairline}`,
-                                display: 'flex',
-                                gap: 12,
-                                flexWrap: 'wrap',
-                                fontSize: FS.hint,
-                                color: T.fg2,
-                            }}
-                        >
+
+                        <div className="mt-2.5 pt-2 border-t border-line flex gap-3 flex-wrap text-[11px] text-muted">
                             {stuckAlerts.length > 0 && (
-                                <span style={{ color: T.warn }}>
+
+                                <span className="text-warn">
                                     {bi(
                                         `StuckDetector 告警：${stuckAlerts.length} 条`,
                                         `StuckDetector alerts: ${stuckAlerts.length}`,
@@ -261,7 +253,8 @@ function Observability() {
             )}
             {section === 'events' && (
                 <Section title={bi('领域事件', 'Domain Events')} count={eventRows.length}>
-                    <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
+
+                    <div className="text-meta text-caption mb-2.5">
                         {t('logsExplain')}
                     </div>
                     <Timeline
@@ -272,7 +265,8 @@ function Observability() {
             )}
             {section === 'audit' && (
                 <Section title={bi('审计日志', 'Audit Log')} count={auditRows.length}>
-                    <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 10 }}>
+
+                    <div className="text-meta text-caption mb-2.5">
                         {t('auditExplain')}
                     </div>
                     {auditRows.length ? (
@@ -301,7 +295,8 @@ function Observability() {
                         </PrimButton>
                     }
                 >
-                    <div style={{ ...TYPO.meta, color: T.fg3, marginBottom: 8 }}>
+
+                    <div className="text-meta text-caption mb-2">
                         {bi(
                             `待处理 ${cc?.counts?.pending_outbox ?? 0} 条`,
                             `${cc?.counts?.pending_outbox ?? 0} pending`,
@@ -311,27 +306,17 @@ function Observability() {
                         outboxRows.map((x) => (
                             <div
                                 key={x.id}
-                                style={{
-                                    borderTop: `1px solid ${T.hairline}`,
-                                    padding: PAD.rowSub,
-                                    display: 'flex',
-                                    gap: 8,
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                }}
+
+                                    className="border-t border-line py-2 flex gap-2 items-center flex-wrap"
                             >
-                                <b style={{ ...TYPO.meta, fontWeight: 600 }}>{x.kind}</b>
+
+                                <b className="text-meta font-semibold">{x.kind}</b>
                                 <Pill s={x.status} />
-                                <span
-                                    style={{
-                                        ...TYPO.meta,
-                                        color: T.fg3,
-                                        overflowWrap: 'anywhere',
-                                    }}
-                                >
+
+                                <span className="text-meta text-caption [overflow-wrap:anywhere]">
                                     {x.last_error ?? x.id}
                                 </span>
-                                <span style={{ flex: 1 }} />
+                                <span className="flex-1" />
                                 {x.status === 'dead' && (
                                     <PrimButton
                                         onClick={() =>

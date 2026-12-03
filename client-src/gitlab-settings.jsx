@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { FS, T, PAD, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
 import { PrimButton, Pill, Card, Section, Field, PrimInput, EmptyState } from './components.jsx';
@@ -48,13 +47,9 @@ function GitLabSettings({ section }) {
     };
 
     return (
+
         <div
-            style={{
-                display: 'grid',
-                gridTemplateColumns:
-                    narrow || section === 'webhooks' ? '1fr' : 'repeat(2, minmax(0, 1fr))',
-                gap: 16,
-            }}
+            className={`grid gap-4 ${narrow || section === 'webhooks' ? 'grid-cols-1' : 'grid-cols-2'}`}
         >
             {section === 'gitlab' && (
                 <>
@@ -91,8 +86,9 @@ function GitLabSettings({ section }) {
                             </Field>
                             {gitlabProjects.length > 0 && (
                                 <Field label={bi('可访问项目', 'Accessible projects')}>
+
                                     <select
-                                        style={inputStyle}
+                                        className="laep-input"
                                         value={value('gitlabProject')}
                                         onChange={(event) =>
                                             act('gitlab:project', () =>
@@ -117,7 +113,8 @@ function GitLabSettings({ section }) {
                                     </select>
                                 </Field>
                             )}
-                            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+
+                            <div className="flex gap-2 mt-2">
                                 <PrimButton variant="primary" type="submit" disabled={busy != null}>
                                     {bi('保存连接配置', 'Save connection settings')}
                                 </PrimButton>
@@ -145,7 +142,8 @@ function GitLabSettings({ section }) {
                     </Card>
 
                     <Card title="GitLab Personal Access Token">
-                        <div style={{ fontSize: FS.hint, color: T.fg3, marginBottom: 8 }}>
+
+                        <div className="text-[11px] text-caption mb-2">
                             {bi('当前 Token：', 'Current token: ') +
                                 (gitlabConfig?.token?.masked ?? bi('未配置', 'Not configured'))}
                         </div>
@@ -184,7 +182,8 @@ function GitLabSettings({ section }) {
                             </PrimButton>
                         </form>
                         {gitlabTest && (
-                            <div style={{ marginTop: 10, fontSize: FS.meta }}>
+
+                            <div className="mt-2.5 text-[12px]">
                                 <Pill s={gitlabTest.ok ? 'succeeded' : 'failed'} />{' '}
                                 {gitlabTest.project ??
                                     bi('GitLab 连接测试', 'GitLab connection test')}
@@ -192,7 +191,8 @@ function GitLabSettings({ section }) {
                         )}
                     </Card>
 
-                    <section className="laep-sheet" style={{ gridColumn: '1 / -1' }}>
+
+                    <section className="laep-sheet col-span-full">
                     <Section
                         title="Merge Requests"
                         count={mergeRequests.length}
@@ -208,26 +208,22 @@ function GitLabSettings({ section }) {
                     >
                         {mergeRequests.length ? (
                             mergeRequests.slice(0, 30).map((request) => (
+
                                 <div
                                     key={request.id}
-                                    style={{
-                                        borderTop: `1px solid ${T.hairline}`,
-                                        padding: PAD.rowSub,
-                                        fontSize: FS.meta,
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        gap: 10,
-                                    }}
+                                    className="border-t border-line py-2 text-[12px] flex justify-between gap-2.5"
                                 >
                                     <a
                                         href={request.web_url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        style={{ color: T.link }}
+
+                                        className="text-link"
                                     >
                                         {`!${request.iid} ${request.title}`}
                                     </a>
-                                    <span style={{ color: T.fg3 }}>{request.state}</span>
+
+                                    <span className="text-caption">{request.state}</span>
                                 </div>
                             ))
                         ) : (
@@ -245,9 +241,11 @@ function GitLabSettings({ section }) {
                         'Webhook 事件触发规则 (GitLab / GitHub)',
                         'Webhook Trigger Rules (GitLab / GitHub)',
                     )}
-                    style={{ gridColumn: '1 / -1' }}
+
+                    className="col-span-full"
                 >
-                    <div style={{ fontSize: FS.hint, color: T.fg3, marginBottom: 10 }}>
+
+                    <div className="text-[11px] text-caption mb-2.5">
                         {bi(
                             '入口：POST /laep/api/webhooks/gitlab 与 POST /laep/api/webhooks/github（支持签名校验、delivery_id 幂等去重；GitHub 保持只读）。',
                             'Endpoints: POST /laep/api/webhooks/gitlab and POST /laep/api/webhooks/github (signature verified, delivery_id deduplicated; GitHub stays read-only).',
@@ -275,17 +273,14 @@ function GitLabSettings({ section }) {
                                 }),
                             );
                         }}
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: narrow ? '1fr' : 'repeat(3, minmax(0, 1fr))',
-                            gap: 10,
-                        }}
+
+                        className={`grid gap-2.5 ${narrow ? 'grid-cols-1' : 'grid-cols-3'}`}
                     >
                         <Field label={bi('默认领域包', 'Default Domain Pack')}>
                             <select
                                 name="default_pack_id"
                                 defaultValue={webhookRules?.default_pack_id ?? 'generic'}
-                                style={inputStyle}
+                                className="laep-input"
                             >
                                 {packs.map((p) => (
                                     <option key={p.id} value={p.id}>
@@ -298,7 +293,7 @@ function GitLabSettings({ section }) {
                             <select
                                 name="default_workflow_id"
                                 defaultValue={webhookRules?.default_workflow_id ?? 'repo.issue-fix'}
-                                style={inputStyle}
+                                className="laep-input"
                             >
                                 {allWfs.map((w) => (
                                     <option key={`${w.id}@${w.version}`} value={w.id}>
@@ -316,22 +311,11 @@ function GitLabSettings({ section }) {
                             />
                         </Field>
                         <div
-                            style={{
-                                gridColumn: '1 / -1',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 16,
-                                flexWrap: 'wrap',
-                            }}
+
+                            className="col-span-full flex items-center gap-4 flex-wrap"
                         >
-                            <label
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    fontSize: 12,
-                                }}
-                            >
+
+                            <label className="inline-flex items-center gap-[5px] text-[12px]">
                                 <input
                                     type="checkbox"
                                     name="enabled"
@@ -339,14 +323,8 @@ function GitLabSettings({ section }) {
                                 />
                                 {bi('启用 Webhook 自动触发', 'Enable Webhook triggers')}
                             </label>
-                            <label
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    fontSize: 12,
-                                }}
-                            >
+
+                            <label className="inline-flex items-center gap-[5px] text-[12px]">
                                 <input
                                     type="checkbox"
                                     name="auto_start_workflow"
@@ -357,46 +335,38 @@ function GitLabSettings({ section }) {
                                     'Auto-start Run on WorkItem creation',
                                 )}
                             </label>
-                            <span style={{ flex: 1 }} />
+
+                            <span className="flex-1" />
                             <PrimButton variant="primary" type="submit" disabled={busy != null}>
                                 {bi('保存 Webhook 规则', 'Save Webhook rules')}
                             </PrimButton>
                         </div>
                     </form>
                     {webhookLogs.length > 0 && (
-                        <div
-                            style={{
-                                marginTop: 12,
-                                borderTop: `1px solid ${T.hairline}`,
-                                paddingTop: 8,
-                            }}
-                        >
-                            <b style={{ fontSize: 11, color: T.fg2 }}>
+
+                        <div className="mt-3 border-t border-line pt-2">
+                            <b className="text-[11px] text-muted">
                                 {bi(
                                     `最近 Webhook 投递 (${webhookLogs.length})`,
                                     `Recent deliveries (${webhookLogs.length})`,
                                 )}
                             </b>
                             {webhookLogs.slice(0, 20).map((entry, idx) => (
+
                                 <div
                                     key={entry.id ?? entry.delivery_id ?? idx}
-                                    style={{
-                                        display: 'flex',
-                                        gap: 8,
-                                        fontSize: 11,
-                                        padding: '4px 0',
-                                        color: T.fg2,
-                                    }}
+                                    className="flex gap-2 text-[11px] py-1 text-muted"
                                 >
                                     <span>{entry.provider}</span>
                                     <span>{entry.event}</span>
                                     <Pill
                                         s={entry.status === 'processed' ? 'succeeded' : 'skipped'}
                                     />
-                                    <span style={{ color: T.fg3 }}>
+
+                                    <span className="text-caption">
                                         {entry.summary || entry.action}
                                     </span>
-                                    <span style={{ marginLeft: 'auto', color: T.fg3 }}>
+                                    <span className="ms-auto text-caption">
                                         {fmtTime(entry.received_at)}
                                     </span>
                                 </div>

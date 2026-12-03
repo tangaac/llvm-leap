@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { useHost } from './host.jsx';
 import { Section, Pill, PrimButton, EmptyState, Field, PrimInput } from './components.jsx';
-import { T, PAD, FS, inputStyle } from './styles.js';
 import { useLanguage } from './language.jsx';
 
 function Schedules() {
@@ -55,15 +54,15 @@ function Schedules() {
         <div className="laep-detail-stack">
             <div className="laep-list-toolbar">
                 <div
-                    className="laep-segments"
+                    className="inline-flex items-center flex-wrap gap-0.5 p-[3px] bg-inset border border-line rounded-lg max-w-full mb-0"
                     role="group"
                     aria-label={bi('调度页面', 'Schedule view')}
-                    style={{ marginBottom: 0 }}
                 >
                     <button
                         type="button"
                         aria-pressed={tab === 'schedules'}
                         onClick={() => setTab('schedules')}
+                        className="border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap py-[5px] px-2.5 text-muted rounded-md text-[12px] font-medium transition-[background-color,color,box-shadow] duration-[120ms] hover:text-ink aria-[pressed=true]:bg-paper aria-[pressed=true]:text-ink aria-[pressed=true]:font-semibold aria-[pressed=true]:shadow-[var(--wb-shadow-seg)]"
                     >
                         {bi('调度任务', 'Schedules')}
                     </button>
@@ -71,6 +70,7 @@ function Schedules() {
                         type="button"
                         aria-pressed={tab === 'history'}
                         onClick={() => setTab('history')}
+                        className="border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap py-[5px] px-2.5 text-muted rounded-md text-[12px] font-medium transition-[background-color,color,box-shadow] duration-[120ms] hover:text-ink aria-[pressed=true]:bg-paper aria-[pressed=true]:text-ink aria-[pressed=true]:font-semibold aria-[pressed=true]:shadow-[var(--wb-shadow-seg)]"
                     >
                         {bi('执行历史', 'Execution history')}
                     </button>
@@ -78,7 +78,7 @@ function Schedules() {
                 {tab === 'schedules' && (
                     <PrimButton
                         variant="primary"
-                        style={{ marginInlineStart: 'auto' }}
+                        className="ms-auto"
                         onClick={() => {
                             setEditingSchedule(null);
                             setShowEditor(true);
@@ -90,13 +90,11 @@ function Schedules() {
             </div>
             {tab === 'schedules' && (
                 <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns:
-                            narrow || !showEditor ? '1fr' : 'minmax(0, 1.4fr) minmax(280px, .85fr)',
-                        gap: 20,
-                        alignItems: 'start',
-                    }}
+                    className={`grid gap-5 items-start ${
+                        narrow || !showEditor
+                            ? 'grid-cols-1'
+                            : 'grid-cols-[minmax(0,1.4fr)_minmax(280px,.85fr)]'
+                    }`}
                 >
                     <section className="laep-sheet">
                     <Section
@@ -107,25 +105,12 @@ function Schedules() {
                             schedules.map((x) => (
                                 <div
                                     key={x.id}
-                                    style={{
-                                        borderTop: `1px solid ${T.hairline}`,
-                                        padding: PAD.row,
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: 6,
-                                    }}
+                                    className="border-t border-line py-[11px] flex flex-col gap-1.5"
                                 >
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 8,
-                                            flexWrap: 'wrap',
-                                        }}
-                                    >
-                                        <b style={{ fontSize: FS.title }}>{x.name}</b>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <b className="text-[13px]">{x.name}</b>
                                         <Pill s={x.enabled ? 'running' : 'paused'} />
-                                        <span style={{ flex: 1 }} />
+                                        <span className="flex-1" />
                                         <PrimButton
                                             disabled={busy != null}
                                             onClick={() => {
@@ -179,7 +164,7 @@ function Schedules() {
                                             {t('delete')}
                                         </PrimButton>
                                     </div>
-                                    <div style={{ fontSize: 11, color: T.fg3 }}>
+                                    <div className="text-[11px] text-caption">
                                         {(x.kind === 'interval'
                                             ? bi(
                                                   `每 ${x.interval_minutes} 分钟`,
@@ -191,15 +176,7 @@ function Schedules() {
                                                 ? `Workflow ${x.workflow_id}@${x.workflow_version}`
                                                 : `DSH Schedule Task ${x.dsh_task_id}`)}
                                     </div>
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            gap: 14,
-                                            flexWrap: 'wrap',
-                                            fontSize: 11,
-                                            color: T.fg3,
-                                        }}
-                                    >
+                                    <div className="flex gap-3.5 flex-wrap text-[11px] text-caption">
                                         <span>
                                             {bi('下次：', 'Next: ') +
                                                 ((x.retry_at ?? x.next_run_at)
@@ -256,7 +233,7 @@ function Schedules() {
                                     <select
                                         name="target_type"
                                         defaultValue={editingSchedule?.target_type ?? 'workflow'}
-                                        style={inputStyle}
+                                        className="laep-input"
                                     >
                                         <option value="workflow">
                                             {bi(
@@ -275,7 +252,7 @@ function Schedules() {
                                                 ? `${editingSchedule.workflow_id}@${editingSchedule.workflow_version}`
                                                 : undefined
                                         }
-                                        style={inputStyle}
+                                        className="laep-input"
                                     >
                                         {wfs.map((w) => (
                                             <option
@@ -298,7 +275,7 @@ function Schedules() {
                                         <select
                                             name="dsh_task_id"
                                             defaultValue={editingSchedule?.dsh_task_id ?? undefined}
-                                            style={inputStyle}
+                                            className="laep-input"
                                         >
                                             {dshSchedules.items.map((x) => (
                                                 <option key={x.id} value={x.id}>
@@ -330,7 +307,7 @@ function Schedules() {
                                     <select
                                         name="kind"
                                         defaultValue={editingSchedule?.kind ?? 'interval'}
-                                        style={inputStyle}
+                                        className="laep-input"
                                     >
                                         <option value="interval">
                                             {bi('固定间隔', 'Interval')}
@@ -371,7 +348,7 @@ function Schedules() {
                                         name="description"
                                         defaultValue={editingSchedule?.description ?? ''}
                                         rows={2}
-                                        style={inputStyle}
+                                        className="laep-input"
                                     />
                                 </Field>
                                 <Field label={bi('错过执行时间', 'Misfire policy')}>
@@ -380,7 +357,7 @@ function Schedules() {
                                         defaultValue={
                                             editingSchedule?.misfire_policy ?? 'fire_once'
                                         }
-                                        style={inputStyle}
+                                        className="laep-input"
                                     >
                                         <option value="fire_once">
                                             {bi('恢复后补执行一次', 'Fire once after recovery')}
@@ -399,13 +376,13 @@ function Schedules() {
                                         defaultValue={editingSchedule?.max_retries ?? 2}
                                     />
                                 </Field>
-                                <div style={{ fontSize: 11, color: T.fg3, marginBottom: 10 }}>
+                                <div className="text-[11px] text-caption mb-2.5">
                                     {bi(
                                         '调度定义、租约和运行历史由 LAEP 持久化。Workflow 目标会创建 LAEP WorkItem / Run；Agent 执行仍必须通过 DSH Harness。',
                                         'Schedule definitions, leases and run history are persisted by LAEP. Workflow targets create a WorkItem / Run; Agent execution still requires DSH Harness.',
                                     )}
                                 </div>
-                                <div style={{ display: 'flex', gap: 8 }}>
+                                <div className="flex gap-2">
                                     <PrimButton
                                         variant="primary"
                                         type="submit"
@@ -445,22 +422,15 @@ function Schedules() {
                         scheduleRuns.slice(0, 30).map((x) => (
                             <div
                                 key={x.id}
-                                style={{
-                                    borderTop: `1px solid ${T.hairline}`,
-                                    padding: PAD.rowSub,
-                                    display: 'flex',
-                                    gap: 8,
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                }}
+                                className="border-t border-line py-2 flex gap-2 items-center flex-wrap"
                             >
-                                <b style={{ fontSize: FS.title }}>{x.schedule_id}</b>
+                                <b className="text-[13px]">{x.schedule_id}</b>
                                 <Pill s={x.status} />
-                                <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                                <span className="text-[12px] text-caption">
                                     {fmtTime(x.started_at)}
                                 </span>
-                                <span style={{ flex: 1 }} />
-                                <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                                <span className="flex-1" />
+                                <span className="text-[12px] text-caption">
                                     {x.error ?? x.result?.summary ?? ''}
                                 </span>
                             </div>

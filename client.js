@@ -47,12 +47,10 @@ window.__ModuleLoader__.load({
         var import_react = __toESM(require("react"), 1);
 
         // client-src/styles.js
-        var MONO_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace';
         var T = {
           fg: "var(--wb-ink, var(--dsw-alias-label-primary, #192437))",
           fg2: "var(--wb-muted, var(--dsw-alias-label-secondary, #576479))",
           fg3: "var(--wb-muted, var(--laep-fg3, var(--dsw-alias-label-tertiary, #667387)))",
-          caption: "var(--wb-muted, var(--dsw-alias-label-caption, #667387))",
           link: "var(--wb-accent, var(--laep-link, var(--dsw-alias-link, #315cc9)))",
           surface: "var(--wb-paper, var(--dsw-alias-bg-module-platform, #ffffff))",
           surfaceInset: "var(--wb-inset, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.08)))",
@@ -70,23 +68,6 @@ window.__ModuleLoader__.load({
           err: "var(--wb-error, var(--laep-err, var(--dsw-alias-state-error-primary, #ad3734)))",
           violet: "var(--dsw-alias-state-done-primary, #8b5cf6)",
           idle: "var(--wb-muted, var(--laep-idle, var(--dsw-alias-state-idle-primary, #667387)))"
-        };
-        var mono = {
-          fontFamily: MONO_FONT,
-          fontSize: 12,
-          lineHeight: 1.55,
-          overflowWrap: "anywhere"
-        };
-        var R = { card: 10, inner: 7, chip: 5, modal: 12 };
-        var PAD = { row: "11px 0", rowSub: "8px 0" };
-        var FS = { title: 13, meta: 12, hint: 11 };
-        var TYPO = {
-          pageTitle: { fontSize: 22, lineHeight: 1.28, fontWeight: 680, letterSpacing: -0.3 },
-          sectionTitle: { fontSize: 14, lineHeight: 1.4, fontWeight: 650 },
-          body: { fontSize: 13, lineHeight: 1.6 },
-          meta: { fontSize: 12, lineHeight: 1.5 },
-          label: { fontSize: 11, lineHeight: 1.4, fontWeight: 600, letterSpacing: 0.2 },
-          mono: { fontSize: 12, lineHeight: 1.55, fontFamily: MONO_FONT, overflowWrap: "anywhere" }
         };
         var STATUS_META = {
           pending: { color: T.idle, zh: "待执行", en: "Pending" },
@@ -171,42 +152,6 @@ window.__ModuleLoader__.load({
           }
         };
         var SEV_COLOR = { critical: T.err, high: T.err, medium: T.warn, low: T.fg2, info: T.fg3 };
-        var inputStyle = {
-          background: "var(--wb-paper, var(--dsw-alias-bg-module-platform, rgba(128,128,128,.08)))",
-          border: `1px solid ${T.border}`,
-          borderRadius: R.inner,
-          color: T.fg,
-          padding: "6px 10px",
-          font: "inherit",
-          lineHeight: 1.45,
-          width: "100%",
-          boxSizing: "border-box"
-        };
-        function btnBase(kind) {
-          const isPrimary = kind === "primary";
-          const isDanger = kind === "danger";
-          const isText = kind === "text";
-          return {
-            border: `1px solid ${isPrimary || isText ? "transparent" : isDanger ? "color-mix(in srgb, var(--wb-error, #ad3734) 45%, transparent)" : T.border}`,
-            cursor: "pointer",
-            borderRadius: R.inner,
-            padding: isText ? "4px 6px" : "5px 12px",
-            font: "inherit",
-            fontSize: 12,
-            fontWeight: isPrimary || isDanger ? 600 : 500,
-            background: isPrimary ? "var(--dsw-alias-button-info-fill, #315cc9)" : isDanger ? "color-mix(in srgb, var(--wb-error, #ad3734) 11%, transparent)" : "transparent",
-            color: isPrimary ? "var(--dsw-alias-label-on-color, #fff)" : isDanger ? T.err : isText ? T.link : T.fg,
-            transition: "background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out"
-          };
-        }
-        var NODE = {
-          background: T.surface,
-          border: `1px solid ${T.hairline}`,
-          borderRadius: R.inner,
-          padding: "9px 11px",
-          minWidth: 130,
-          flex: "1 1 130px"
-        };
 
         // client-src/format.js
         var MOCK_PREFIX_RE = /^\[MOCK\](?:\[[^\]]+\])?\s*/i;
@@ -1249,55 +1194,9 @@ window.__ModuleLoader__.load({
 
         // client-src/components.jsx
         var import_react5 = __toESM(require("react"), 1);
-        var GLOBAL_STYLES = `
-        body {
-            --laep-fg3: color-mix(in srgb, var(--dsw-alias-label-tertiary) 72%, var(--dsw-alias-label-primary));
-            --laep-link: color-mix(in srgb, var(--dsw-alias-link) 80%, var(--dsw-alias-label-primary));
-            --laep-accent: color-mix(in srgb, var(--dsw-alias-state-business-primary) 75%, var(--dsw-alias-label-primary));
-            --laep-ok: color-mix(in srgb, var(--dsw-alias-state-success-primary) 60%, var(--dsw-alias-label-primary));
-            --laep-warn: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-label-primary));
-            --laep-err: color-mix(in srgb, var(--dsw-alias-state-error-primary) 70%, var(--dsw-alias-label-primary));
-            --laep-idle: var(--dsw-alias-label-secondary);
-            --laep-placeholder: color-mix(in srgb, var(--dsw-alias-label-tertiary) 72%, var(--dsw-alias-label-primary));
-        }
-        body[data-ds-dark-theme] {
-            --laep-fg3: var(--dsw-alias-label-tertiary);
-            --laep-link: var(--dsw-alias-link);
-            --laep-accent: var(--dsw-alias-state-business-primary);
-            --laep-ok: var(--dsw-alias-state-success-primary);
-            --laep-warn: var(--dsw-alias-state-warn-primary);
-            --laep-err: var(--dsw-alias-state-error-primary);
-            --laep-idle: var(--dsw-alias-label-tertiary);
-            --laep-placeholder: var(--dsw-alias-label-secondary);
-        }
-        .laep-panel input::placeholder {
-            color: var(--laep-placeholder, var(--dsw-alias-label-tertiary, #7a818c));
-            opacity: 1;
-        }
-        .laep-focus:focus-visible {
-            outline: 2px solid var(--dsw-alias-state-business-primary, #6f9dff);
-            outline-offset: 2px;
-            border-radius: 4px;
-        }
-        .laep-hover { transition: background-color 120ms ease-out, border-color 120ms ease-out; }
-        .laep-hover:hover { background-color: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.12)); }
-        .laep-hover:active { background-color: var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.2)); }
-        .laep-pulse { animation: laep-pulse 1.4s ease-in-out infinite; }
-        @keyframes laep-pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: .45; transform: scale(.82); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .laep-pulse { animation: none; }
-        }
-        `;
-        function LaepStyles() {
-          return /* @__PURE__ */ import_react5.default.createElement("style", null, GLOBAL_STYLES);
-        }
         function PrimInput(props) {
           const { primitives } = useHost();
-          const style = { ...inputStyle, ...props.style ?? {} };
-          return primitives?.Input ? /* @__PURE__ */ import_react5.default.createElement(primitives.Input, { ...props, className: "laep-input laep-focus", style }) : /* @__PURE__ */ import_react5.default.createElement("input", { className: "laep-input laep-focus", ...props, style });
+          return primitives?.Input ? /* @__PURE__ */ import_react5.default.createElement(primitives.Input, { ...props, className: "laep-input laep-focus", style: props.style }) : /* @__PURE__ */ import_react5.default.createElement("input", { className: "laep-input laep-focus", ...props });
         }
         function PrimButton({
           variant = "outline",
@@ -1307,6 +1206,7 @@ window.__ModuleLoader__.load({
           title,
           children,
           style,
+          className,
           type = "button",
           ...attributes
         }) {
@@ -1317,11 +1217,13 @@ window.__ModuleLoader__.load({
             borderColor: "color-mix(in srgb, var(--wb-error, #ad3734) 42%, transparent)",
             background: "color-mix(in srgb, var(--wb-error, #ad3734) 10%, transparent)"
           } : null;
+          const variantCls = variant === "primary" ? "laep-btn-primary" : variant === "danger" ? "laep-btn-danger" : variant === "text" ? "laep-btn-text" : "laep-btn-outline";
           if (primitives?.Button) {
             return /* @__PURE__ */ import_react5.default.createElement(
               primitives.Button,
               {
                 ...attributes,
+                className,
                 variant: variant === "text" ? "ghost" : variant === "danger" ? "outline" : variant,
                 size: "sm",
                 type,
@@ -1337,12 +1239,12 @@ window.__ModuleLoader__.load({
             "button",
             {
               ...attributes,
-              className: "laep-focus laep-hover",
+              className: `laep-focus laep-hover laep-btn ${variantCls}${className ? ` ${className}` : ""}`,
               type,
               onClick,
               disabled: disabled || !!busy,
               title,
-              style: { ...btnBase(variant), ...style || {} }
+              style
             },
             content
           );
@@ -1352,15 +1254,8 @@ window.__ModuleLoader__.load({
             "span",
             {
               "aria-hidden": "true",
-              className: pulse ? "laep-pulse" : void 0,
-              style: {
-                width: size,
-                height: size,
-                borderRadius: "50%",
-                background: color,
-                flex: "0 0 auto",
-                display: "inline-block"
-              }
+              className: `laep-dot${pulse ? " laep-pulse" : ""}`,
+              style: { width: size, height: size, "--tone": color }
             }
           );
         }
@@ -1373,22 +1268,10 @@ window.__ModuleLoader__.load({
             "span",
             {
               title,
-              style: {
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                fontSize: 11,
-                fontWeight: 500,
-                lineHeight: 1.4,
-                padding: "2px 8px",
-                borderRadius: 999,
-                background: isNeutral ? T.surfaceInset : `color-mix(in srgb, ${tone} 13%, transparent)`,
-                border: `1px solid ${isNeutral ? T.hairline : `color-mix(in srgb, ${tone} 28%, transparent)`}`,
-                color: isNeutral ? T.fg2 : tone,
-                whiteSpace: "nowrap"
-              }
+              className: `laep-pill${isNeutral ? " laep-pill-neutral" : ""}`,
+              style: { "--tone": tone }
             },
-            meta?.glyph ? /* @__PURE__ */ import_react5.default.createElement("span", { "aria-hidden": "true", style: { color: tone, fontWeight: 700, fontSize: 11 } }, meta.glyph) : /* @__PURE__ */ import_react5.default.createElement(Dot, { color: tone, size: 6, pulse: !!meta?.pulse }),
+            meta?.glyph ? /* @__PURE__ */ import_react5.default.createElement("span", { "aria-hidden": "true", className: "font-bold text-[11px]" }, meta.glyph) : /* @__PURE__ */ import_react5.default.createElement(Dot, { color: tone, size: 6, pulse: !!meta?.pulse }),
             label ?? statusLabel2(s)
           );
         }
@@ -1401,19 +1284,8 @@ window.__ModuleLoader__.load({
             "span",
             {
               title: priorityDesc(priority),
-              style: {
-                display: "inline-flex",
-                gap: 5,
-                alignItems: "center",
-                background: isLow ? T.surfaceInset : `color-mix(in srgb, ${meta.color} 12%, transparent)`,
-                border: `1px solid ${isLow ? T.hairline : `color-mix(in srgb, ${meta.color} 28%, transparent)`}`,
-                borderRadius: 999,
-                padding: isMd ? "3px 10px" : "2px 8px",
-                color: meta.color,
-                ...isMd ? TYPO.meta : TYPO.label,
-                fontWeight: 600,
-                whiteSpace: "nowrap"
-              }
+              className: `laep-chip${isMd ? " laep-chip-md" : ""}${isLow ? " laep-chip-neutral" : ""}`,
+              style: { "--tone": meta.color }
             },
             `${priority} · ${priorityLabel(priority)}`
           );
@@ -1422,200 +1294,78 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react5.default.createElement(
             "span",
             {
-              style: {
-                borderRadius: 999,
-                background: T.surfaceInset,
-                color: T.fg2,
-                padding: compact ? "2px 8px" : "2px 9px",
-                ...TYPO.label,
-                fontWeight: 500
-              }
+              className: `rounded-full bg-inset text-muted py-[2px] text-[11px] leading-[1.4] tracking-[0.2px] font-medium whitespace-nowrap ${compact ? "px-2" : "px-[9px]"}`
             },
             tag
           );
         }
         function TabBar({ tabs, active, onChange, label }) {
-          return /* @__PURE__ */ import_react5.default.createElement(
-            "div",
-            {
-              role: "tablist",
-              "aria-label": label,
-              style: {
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 18,
-                borderBottom: `1px solid ${T.hairline}`
-              }
-            },
-            tabs.map(([id, text]) => {
-              const selected = active === id;
-              return /* @__PURE__ */ import_react5.default.createElement(
-                "button",
-                {
-                  key: id,
-                  type: "button",
-                  role: "tab",
-                  "aria-selected": selected,
-                  tabIndex: selected ? 0 : -1,
-                  onClick: () => onChange(id),
-                  className: "laep-focus",
-                  style: {
-                    background: "transparent",
-                    border: "none",
-                    borderBottom: `2px solid ${selected ? T.accent : "transparent"}`,
-                    marginBottom: -1,
-                    padding: "8px 2px 8px",
-                    font: "inherit",
-                    ...TYPO.body,
-                    fontWeight: selected ? 600 : 500,
-                    color: selected ? T.fg : T.fg2,
-                    cursor: "pointer",
-                    transition: "color 120ms ease-out, border-color 120ms ease-out"
-                  }
-                },
-                text
-              );
-            })
-          );
+          return /* @__PURE__ */ import_react5.default.createElement("div", { role: "tablist", "aria-label": label, className: "flex flex-wrap gap-[18px] border-b border-line" }, tabs.map(([id, text]) => {
+            const selected = active === id;
+            return /* @__PURE__ */ import_react5.default.createElement(
+              "button",
+              {
+                key: id,
+                type: "button",
+                role: "tab",
+                "aria-selected": selected,
+                tabIndex: selected ? 0 : -1,
+                onClick: () => onChange(id),
+                className: `laep-focus bg-transparent border-0 border-b-2 pb-2 pt-2 px-[2px] -mb-px [font:inherit] text-body cursor-pointer transition-[color,border-color] duration-[120ms] ${selected ? "border-accent font-semibold text-ink" : "border-transparent font-medium text-muted"}`
+              },
+              text
+            );
+          }));
         }
         function Section({ title, count, extra, children, style }) {
-          return /* @__PURE__ */ import_react5.default.createElement("section", { style: { minWidth: 0, ...style || {} } }, title !== void 0 && title !== null && /* @__PURE__ */ import_react5.default.createElement(
-            "header",
-            {
-              style: {
-                display: "flex",
-                alignItems: "baseline",
-                gap: 8,
-                paddingBottom: 6,
-                marginBottom: 10,
-                borderBottom: `1px solid ${T.border}`
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: TYPO.sectionTitle }, title),
-            count != null && /* @__PURE__ */ import_react5.default.createElement(
-              "span",
-              {
-                style: {
-                  ...TYPO.meta,
-                  color: T.fg3,
-                  fontVariantNumeric: "tabular-nums"
-                }
-              },
-              count
-            ),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { flex: 1 } }),
-            extra
-          ), children);
+          return /* @__PURE__ */ import_react5.default.createElement("section", { className: "min-w-0", style }, title !== void 0 && title !== null && /* @__PURE__ */ import_react5.default.createElement("header", { className: "flex items-baseline gap-2 pb-1.5 mb-2.5 border-b border-line" }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-section" }, title), count != null && /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-meta text-caption tabular-nums" }, count), /* @__PURE__ */ import_react5.default.createElement("span", { className: "flex-1" }), extra), children);
         }
         function Card({ title, extra, children, style, variant = "surface" }) {
-          const shell = variant === "plain" ? {} : variant === "outline" ? {
-            background: "transparent",
-            border: `1px solid ${T.hairline}`,
-            borderRadius: R.card,
-            padding: 16
-          } : {
-            background: T.surface,
-            border: `1px solid ${T.hairline}`,
-            borderRadius: R.card,
-            padding: "16px 18px",
-            boxShadow: "var(--wb-shadow-card, none)"
-          };
-          return /* @__PURE__ */ import_react5.default.createElement("div", { style: { minWidth: 0, ...shell, ...style || {} } }, title && /* @__PURE__ */ import_react5.default.createElement(
-            "div",
-            {
-              style: {
-                display: "flex",
-                alignItems: "baseline",
-                gap: 8,
-                marginBottom: 12
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: TYPO.sectionTitle }, title),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { flex: 1 } }),
-            extra
-          ), children);
+          const shell = variant === "plain" ? "min-w-0" : variant === "outline" ? "min-w-0 bg-transparent border border-line rounded-card p-4" : "min-w-0 bg-paper border border-line rounded-card px-[18px] py-4 shadow-[var(--wb-shadow-card,none)]";
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: shell, style }, title && /* @__PURE__ */ import_react5.default.createElement("div", { className: "flex items-baseline gap-2 mb-3" }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-section" }, title), /* @__PURE__ */ import_react5.default.createElement("span", { className: "flex-1" }), extra), children);
         }
         function KpiStrip({ children, columns = 5, style }) {
           const items = import_react5.default.Children.toArray(children);
           return /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                gap: 1,
-                background: T.hairline,
-                border: `1px solid ${T.hairline}`,
-                borderRadius: R.card,
-                overflow: "hidden",
-                ...style || {}
-              }
+              className: "grid gap-px bg-line border border-line rounded-card overflow-hidden",
+              style: { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...style }
             },
             items.map(
               (child, index) => import_react5.default.isValidElement(child) ? import_react5.default.cloneElement(child, {
                 key: child.key ?? index,
-                style: {
-                  background: T.surface,
-                  borderRight: "none",
-                  ...child.props.style ?? {}
-                }
+                className: `${child.props.className ?? ""} bg-paper border-r-0`
               }) : child
             )
           );
         }
         function Kpi({ label, value, accent, hint, onClick, style }) {
-          const inner = /* @__PURE__ */ import_react5.default.createElement(import_react5.default.Fragment, null, /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...TYPO.label, color: T.fg3 } }, label), /* @__PURE__ */ import_react5.default.createElement(
+          const inner = /* @__PURE__ */ import_react5.default.createElement(import_react5.default.Fragment, null, /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-[11px] leading-[1.4] tracking-[0.2px] font-semibold text-caption" }, label), /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
-              style: {
-                fontSize: 25,
-                lineHeight: 1.2,
-                fontWeight: 700,
-                letterSpacing: -0.5,
-                color: accent || T.fg,
-                fontVariantNumeric: "tabular-nums",
-                marginTop: 4
-              }
+              className: "text-[25px] leading-[1.2] font-bold tracking-[-0.5px] text-ink tabular-nums mt-1",
+              style: accent ? { color: accent } : void 0
             },
             value
-          ), hint && /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginTop: 2 } }, hint));
-          const box = {
-            textAlign: "left",
-            background: T.surface,
-            border: "none",
-            padding: "13px 16px",
-            color: T.fg,
-            font: "inherit",
-            minWidth: 0,
-            cursor: onClick ? "pointer" : "default",
-            ...style || {}
-          };
-          if (!onClick) return /* @__PURE__ */ import_react5.default.createElement("div", { style: box }, inner);
-          return /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", className: "laep-focus laep-hover", onClick, style: box }, inner);
+          ), hint && /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-meta text-caption mt-0.5" }, hint));
+          const cls = "text-left bg-paper border-0 py-[13px] px-4 text-ink [font:inherit] min-w-0";
+          if (!onClick) return /* @__PURE__ */ import_react5.default.createElement("div", { className: cls, style }, inner);
+          return /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", className: `laep-focus laep-hover cursor-pointer ${cls}`, onClick, style }, inner);
         }
         function Meter({ value, max, color, height = 6, style }) {
           const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
           return /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
-              style: {
-                height,
-                borderRadius: R.chip,
-                background: T.surfaceInset,
-                overflow: "hidden",
-                ...style || {}
-              }
+              className: "rounded-chip bg-inset overflow-hidden",
+              style: { height, ...style }
             },
             /* @__PURE__ */ import_react5.default.createElement(
               "div",
               {
-                style: {
-                  width: `${ratio * 100}%`,
-                  height: "100%",
-                  background: color || T.accent,
-                  borderRadius: R.chip,
-                  transition: "width 200ms ease-out"
-                }
+                className: `h-full rounded-chip transition-[width] duration-200 ${color ? "" : "bg-accent"}`,
+                style: { width: `${ratio * 100}%`, ...color ? { background: color } : {} }
               }
             )
           );
@@ -1623,161 +1373,42 @@ window.__ModuleLoader__.load({
         function UsageMeter({ usage, compact = false, style }) {
           const { bi, lang } = useLanguage();
           if (!usage || usage.input_tokens == null && usage.output_tokens == null) {
-            return /* @__PURE__ */ import_react5.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, ...style || {} } }, bi("Token 用量未采集", "Token usage unavailable"));
+            return /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-meta text-caption", style }, bi("Token 用量未采集", "Token usage unavailable"));
           }
           const input = Number(usage.input_tokens ?? 0);
           const output = Number(usage.output_tokens ?? 0);
           const total = input + output;
           const fmt = (n) => n.toLocaleString(lang === "zh" ? "zh-CN" : "en-US");
           if (compact) {
-            return /* @__PURE__ */ import_react5.default.createElement(
-              "span",
-              {
-                style: {
-                  ...TYPO.meta,
-                  color: T.fg2,
-                  fontVariantNumeric: "tabular-nums",
-                  ...style || {}
-                }
-              },
-              `${fmt(input)} / ${fmt(output)}`
-            );
+            return /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-meta text-muted tabular-nums", style }, `${fmt(input)} / ${fmt(output)}`);
           }
-          return /* @__PURE__ */ import_react5.default.createElement("div", { style: { minWidth: 0, ...style || {} } }, /* @__PURE__ */ import_react5.default.createElement(
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: "min-w-0", style }, /* @__PURE__ */ import_react5.default.createElement("div", { className: "flex gap-2.5 items-baseline text-[11px] text-caption mb-1" }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "tabular-nums" }, `${bi("输入", "In")} ${fmt(input)}`), /* @__PURE__ */ import_react5.default.createElement("span", { className: "tabular-nums" }, `${bi("输出", "Out")} ${fmt(output)}`), /* @__PURE__ */ import_react5.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react5.default.createElement("span", { className: "tabular-nums" }, `${bi("合计", "Total")} ${fmt(total)}`)), /* @__PURE__ */ import_react5.default.createElement("div", { className: "flex h-1.5 rounded-chip overflow-hidden bg-inset" }, /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
-              style: {
-                display: "flex",
-                gap: 10,
-                alignItems: "baseline",
-                fontSize: 11,
-                color: T.fg3,
-                marginBottom: 4
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { fontVariantNumeric: "tabular-nums" } }, `${bi("输入", "In")} ${fmt(input)}`),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { fontVariantNumeric: "tabular-nums" } }, `${bi("输出", "Out")} ${fmt(output)}`),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { flex: 1 } }),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { fontVariantNumeric: "tabular-nums" } }, `${bi("合计", "Total")} ${fmt(total)}`)
+              className: "bg-accent",
+              style: { width: `${total ? input / total * 100 : 0}%` }
+            }
           ), /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
-              style: {
-                display: "flex",
-                height: 6,
-                borderRadius: R.chip,
-                overflow: "hidden",
-                background: T.surfaceInset
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement(
-              "div",
-              {
-                style: {
-                  width: `${total ? input / total * 100 : 0}%`,
-                  background: T.accent
-                }
-              }
-            ),
-            /* @__PURE__ */ import_react5.default.createElement(
-              "div",
-              {
-                style: {
-                  width: `${total ? output / total * 100 : 0}%`,
-                  background: T.violet
-                }
-              }
-            )
-          ));
+              className: "bg-violet",
+              style: { width: `${total ? output / total * 100 : 0}%` }
+            }
+          )));
         }
         function TimelineEvent({ event, tasks }) {
           const { eventLabel, eventSummary: eventSummary2, fmtTime: fmtTime2, t } = useLanguage();
           const [open, setOpen] = (0, import_react5.useState)(false);
-          return /* @__PURE__ */ import_react5.default.createElement(
-            "div",
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: "grid grid-cols-[15px_minmax(0,1fr)] gap-2 pb-2.5" }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "pt-[5px] flex justify-center relative z-[1]" }, /* @__PURE__ */ import_react5.default.createElement(Dot, { color: event.tone, size: 9 })), /* @__PURE__ */ import_react5.default.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ import_react5.default.createElement("div", { className: "flex gap-2 items-baseline" }, /* @__PURE__ */ import_react5.default.createElement("b", { className: "text-body font-semibold" }, eventLabel(event.type)), /* @__PURE__ */ import_react5.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react5.default.createElement("time", { className: "text-meta text-caption whitespace-nowrap tabular-nums" }, fmtTime2(event.at)), /* @__PURE__ */ import_react5.default.createElement(
+            "button",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: "15px minmax(0, 1fr)",
-                gap: 8,
-                paddingBottom: 10
-              }
+              type: "button",
+              className: "laep-focus bg-transparent border-0 p-0 cursor-pointer [font:inherit] text-[11px] leading-[1.4] text-caption whitespace-nowrap",
+              "aria-expanded": open,
+              onClick: () => setOpen(!open)
             },
-            /* @__PURE__ */ import_react5.default.createElement(
-              "span",
-              {
-                style: {
-                  paddingTop: 5,
-                  display: "flex",
-                  justifyContent: "center",
-                  position: "relative",
-                  zIndex: 1
-                }
-              },
-              /* @__PURE__ */ import_react5.default.createElement(Dot, { color: event.tone, size: 9 })
-            ),
-            /* @__PURE__ */ import_react5.default.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ import_react5.default.createElement("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } }, /* @__PURE__ */ import_react5.default.createElement("b", { style: { ...TYPO.body, fontWeight: 600 } }, eventLabel(event.type)), /* @__PURE__ */ import_react5.default.createElement("span", { style: { flex: 1 } }), /* @__PURE__ */ import_react5.default.createElement(
-              "time",
-              {
-                style: {
-                  ...TYPO.meta,
-                  color: T.fg3,
-                  whiteSpace: "nowrap",
-                  fontVariantNumeric: "tabular-nums"
-                }
-              },
-              fmtTime2(event.at)
-            ), /* @__PURE__ */ import_react5.default.createElement(
-              "button",
-              {
-                type: "button",
-                className: "laep-focus",
-                "aria-expanded": open,
-                onClick: () => setOpen(!open),
-                style: {
-                  background: "transparent",
-                  border: "none",
-                  padding: 0,
-                  cursor: "pointer",
-                  font: "inherit",
-                  fontSize: 11,
-                  lineHeight: 1.4,
-                  color: T.fg3,
-                  whiteSpace: "nowrap"
-                }
-              },
-              t("rawEvent")
-            )), /* @__PURE__ */ import_react5.default.createElement(
-              "div",
-              {
-                style: {
-                  ...TYPO.meta,
-                  color: T.fg2,
-                  marginTop: 1,
-                  overflowWrap: "anywhere"
-                }
-              },
-              eventSummary2(event.raw, tasks)
-            ), open && /* @__PURE__ */ import_react5.default.createElement(
-              "pre",
-              {
-                style: {
-                  ...mono,
-                  fontSize: 11,
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  maxHeight: 260,
-                  overflow: "auto",
-                  margin: "6px 0 0",
-                  padding: 9,
-                  borderRadius: R.inner,
-                  background: T.surfaceInset,
-                  color: T.fg2
-                }
-              },
-              JSON.stringify(event.payload, null, 2)
-            ))
-          );
+            t("rawEvent")
+          )), /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-meta text-muted mt-px [overflow-wrap:anywhere]" }, eventSummary2(event.raw, tasks)), open && /* @__PURE__ */ import_react5.default.createElement("pre", { className: "font-mono text-[11px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[260px] overflow-auto mt-1.5 p-[9px] rounded-inner bg-inset text-muted" }, JSON.stringify(event.payload, null, 2))));
         }
         function Timeline({ events, tasks = [], empty, limit, style }) {
           const { bi } = useLanguage();
@@ -1799,141 +1430,48 @@ window.__ModuleLoader__.load({
               payload
             };
           });
-          return /* @__PURE__ */ import_react5.default.createElement("div", { style: { position: "relative", minWidth: 0, ...style || {} } }, /* @__PURE__ */ import_react5.default.createElement(
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: "relative min-w-0", style }, /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
               "aria-hidden": "true",
-              style: {
-                position: "absolute",
-                left: 7,
-                top: 10,
-                bottom: 10,
-                width: 1,
-                background: T.border
-              }
+              className: "absolute left-[7px] top-2.5 bottom-2.5 w-px bg-line-strong"
             }
           ), rows.map((event) => /* @__PURE__ */ import_react5.default.createElement(TimelineEvent, { key: event.id, event, tasks })));
         }
         function AuditRow({ entry }) {
           const { auditAction, relTime: relTime2, t } = useLanguage();
-          return /* @__PURE__ */ import_react5.default.createElement(
-            "div",
-            {
-              style: {
-                borderTop: `1px solid ${T.hairline}`,
-                padding: PAD.rowSub,
-                display: "flex",
-                gap: 8,
-                alignItems: "baseline",
-                flexWrap: "wrap"
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement("b", { style: { ...TYPO.meta, fontWeight: 600 } }, auditAction(entry.action)),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, overflowWrap: "anywhere" } }, `${entry.actor} · ${entry.subject_type}:${entry.subject_id}`),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { flex: 1 } }),
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3, whiteSpace: "nowrap" } }, relTime2(entry.created_at)),
-            /* @__PURE__ */ import_react5.default.createElement("details", { style: { flexBasis: "100%" } }, /* @__PURE__ */ import_react5.default.createElement("summary", { style: { cursor: "pointer", ...TYPO.meta, color: T.link } }, t("rawEvent")), /* @__PURE__ */ import_react5.default.createElement(
-              "pre",
-              {
-                style: {
-                  ...mono,
-                  fontSize: 11,
-                  color: T.fg2,
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  margin: "6px 0 0"
-                }
-              },
-              JSON.stringify(entry.details ?? {}, null, 2)
-            ))
-          );
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: "border-t border-line py-2 flex gap-2 items-baseline flex-wrap" }, /* @__PURE__ */ import_react5.default.createElement("b", { className: "text-meta font-semibold" }, auditAction(entry.action)), /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-meta text-caption [overflow-wrap:anywhere]" }, `${entry.actor} · ${entry.subject_type}:${entry.subject_id}`), /* @__PURE__ */ import_react5.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react5.default.createElement("span", { className: "text-meta text-caption whitespace-nowrap" }, relTime2(entry.created_at)), /* @__PURE__ */ import_react5.default.createElement("details", { className: "basis-full" }, /* @__PURE__ */ import_react5.default.createElement("summary", { className: "cursor-pointer text-meta text-link" }, t("rawEvent")), /* @__PURE__ */ import_react5.default.createElement("pre", { className: "font-mono text-[11px] text-muted whitespace-pre-wrap [overflow-wrap:anywhere] mt-1.5" }, JSON.stringify(entry.details ?? {}, null, 2))));
         }
         function Skeleton({ rows = 3, height = 14, style }) {
-          return /* @__PURE__ */ import_react5.default.createElement(
+          return /* @__PURE__ */ import_react5.default.createElement("div", { "aria-hidden": "true", className: "flex flex-col gap-2 py-1.5", style }, Array.from({ length: rows }, (_, index) => /* @__PURE__ */ import_react5.default.createElement(
             "div",
             {
-              "aria-hidden": "true",
-              style: {
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-                padding: "6px 0",
-                ...style || {}
-              }
-            },
-            Array.from({ length: rows }, (_, index) => /* @__PURE__ */ import_react5.default.createElement(
-              "div",
-              {
-                key: index,
-                className: "laep-skeleton-bar",
-                style: {
-                  height,
-                  borderRadius: R.chip,
-                  width: `${100 - index * 12}%`
-                }
-              }
-            ))
-          );
+              key: index,
+              className: "laep-skeleton-bar rounded-chip",
+              style: { height, width: `${100 - index * 12}%` }
+            }
+          )));
         }
         function Evidence({ label, value, open }) {
-          return value == null ? null : /* @__PURE__ */ import_react5.default.createElement("details", { open, style: { minWidth: 0, marginTop: 7 } }, /* @__PURE__ */ import_react5.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.meta, color: T.fg2 } }, label), /* @__PURE__ */ import_react5.default.createElement(
+          return value == null ? null : /* @__PURE__ */ import_react5.default.createElement("details", { open, className: "min-w-0 mt-[7px]" }, /* @__PURE__ */ import_react5.default.createElement("summary", { className: "cursor-pointer text-[12px] text-muted" }, label), /* @__PURE__ */ import_react5.default.createElement(
             "pre",
             {
               tabIndex: 0,
-              style: {
-                ...mono,
-                fontSize: FS.meta,
-                whiteSpace: "pre-wrap",
-                overflowWrap: "anywhere",
-                maxHeight: 360,
-                overflow: "auto",
-                margin: "8px 0 0",
-                padding: 10,
-                borderRadius: R.inner,
-                background: T.surfaceInset,
-                color: T.fg2
-              }
+              className: "font-mono text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[360px] overflow-auto mt-2 p-2.5 rounded-inner bg-inset text-muted"
             },
             typeof value === "string" ? value : JSON.stringify(value, null, 2)
           ));
         }
         function EmptyState({ children, action }) {
-          return /* @__PURE__ */ import_react5.default.createElement("div", { style: { color: T.fg3, fontSize: 12, padding: "18px 0" } }, children, action && /* @__PURE__ */ import_react5.default.createElement("div", { style: { marginTop: 8 } }, action));
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-caption text-[12px] py-[18px]" }, children, action && /* @__PURE__ */ import_react5.default.createElement("div", { className: "mt-2" }, action));
         }
         function Field({ label, children, hint }) {
-          return /* @__PURE__ */ import_react5.default.createElement(
-            "label",
-            {
-              style: {
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "stretch",
-                flex: 1,
-                minWidth: 0,
-                marginBottom: 9
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...TYPO.label, color: T.fg3, marginBottom: 4 } }, label),
-            children,
-            hint && /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginTop: 4 } }, hint)
-          );
+          return /* @__PURE__ */ import_react5.default.createElement("label", { className: "flex flex-col items-stretch flex-1 min-w-0 mb-[9px]" }, /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-[11px] leading-[1.4] tracking-[0.2px] font-semibold text-caption mb-1" }, label), children, hint && /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-meta text-caption mt-1" }, hint));
         }
         function WorkspacePath({ path: wsPath, branch }) {
           const { t } = useLanguage();
           if (!wsPath) return null;
-          return /* @__PURE__ */ import_react5.default.createElement(
-            "div",
-            {
-              style: {
-                borderTop: `1px solid ${T.hairline}`,
-                marginTop: 9,
-                paddingTop: 8
-              }
-            },
-            /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, wsPath),
-            branch && /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...mono, fontSize: FS.hint, color: T.fg2, marginTop: 3 } }, branch),
-            /* @__PURE__ */ import_react5.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 6 } }, t("workspaceNote"))
-          );
+          return /* @__PURE__ */ import_react5.default.createElement("div", { className: "border-t border-line mt-[9px] pt-2" }, /* @__PURE__ */ import_react5.default.createElement("div", { className: "font-mono text-[11px] text-caption" }, wsPath), branch && /* @__PURE__ */ import_react5.default.createElement("div", { className: "font-mono text-[11px] text-muted mt-[3px]" }, branch), /* @__PURE__ */ import_react5.default.createElement("div", { className: "text-[11px] text-caption mt-1.5" }, t("workspaceNote")));
         }
 
         // client-src/checkpoint.jsx
@@ -1965,72 +1503,47 @@ window.__ModuleLoader__.load({
               if (onDone) await onDone();
             }
           };
-          return /* @__PURE__ */ import_react6.default.createElement(
-            "div",
+          return /* @__PURE__ */ import_react6.default.createElement("div", { className: "flex gap-2 items-center flex-wrap w-full" }, /* @__PURE__ */ import_react6.default.createElement("div", { className: "flex gap-1.5 items-center flex-wrap" }, !editing && /* @__PURE__ */ import_react6.default.createElement(
+            PrimButton,
             {
-              style: {
-                display: "flex",
-                gap: 8,
-                alignItems: "center",
-                flexWrap: "wrap",
-                width: "100%"
-              }
+              onClick: () => setEditing(true),
+              title: bi("填写检查结论", "Record the checkpoint conclusion")
             },
-            /* @__PURE__ */ import_react6.default.createElement("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } }, !editing && /* @__PURE__ */ import_react6.default.createElement(
-              PrimButton,
-              {
-                onClick: () => setEditing(true),
-                title: bi("填写检查结论", "Record the checkpoint conclusion")
-              },
-              bi("填写结论", "Record decision")
-            ), canPass && /* @__PURE__ */ import_react6.default.createElement(
-              PrimButton,
-              {
-                variant: "primary",
-                busy: busy === "task:" + task.id,
-                disabled: locked,
-                title: bi("完成人工检查点并继续流程", "Complete checkpoint and continue"),
-                onClick: () => decide("succeeded", "")
-              },
-              bi("通过检查点", "Pass checkpoint")
-            ), /* @__PURE__ */ import_react6.default.createElement(
-              PrimButton,
-              {
-                variant: "danger",
-                busy: busy === "task:" + task.id,
-                disabled: locked,
-                title: bi("以失败结束该检查点", "Fail this checkpoint"),
-                onClick: () => decide("failed", bi("人工否决", "Rejected by maintainer"))
-              },
-              bi("否决", "Reject")
-            )),
-            editing && /* @__PURE__ */ import_react6.default.createElement(
-              "textarea",
-              {
-                "aria-label": bi("人工检查结论备注", "Maintainer checkpoint note"),
-                placeholder: bi(
-                  "填写检查结论，否决时说明原因",
-                  "Record the decision, or explain why it was rejected"
-                ),
-                rows: 2,
-                value: note,
-                onChange: (event) => setNote(event.target.value),
-                style: {
-                  minWidth: 0,
-                  flex: "1 1 220px",
-                  boxSizing: "border-box",
-                  resize: "vertical",
-                  background: T.surfaceInset,
-                  border: `1px solid ${T.border}`,
-                  borderRadius: R.inner,
-                  color: T.fg,
-                  padding: "6px 9px",
-                  font: "inherit",
-                  fontSize: 12
-                }
-              }
-            )
-          );
+            bi("填写结论", "Record decision")
+          ), canPass && /* @__PURE__ */ import_react6.default.createElement(
+            PrimButton,
+            {
+              variant: "primary",
+              busy: busy === "task:" + task.id,
+              disabled: locked,
+              title: bi("完成人工检查点并继续流程", "Complete checkpoint and continue"),
+              onClick: () => decide("succeeded", "")
+            },
+            bi("通过检查点", "Pass checkpoint")
+          ), /* @__PURE__ */ import_react6.default.createElement(
+            PrimButton,
+            {
+              variant: "danger",
+              busy: busy === "task:" + task.id,
+              disabled: locked,
+              title: bi("以失败结束该检查点", "Fail this checkpoint"),
+              onClick: () => decide("failed", bi("人工否决", "Rejected by maintainer"))
+            },
+            bi("否决", "Reject")
+          )), editing && /* @__PURE__ */ import_react6.default.createElement(
+            "textarea",
+            {
+              "aria-label": bi("人工检查结论备注", "Maintainer checkpoint note"),
+              placeholder: bi(
+                "填写检查结论，否决时说明原因",
+                "Record the decision, or explain why it was rejected"
+              ),
+              rows: 2,
+              value: note,
+              onChange: (event) => setNote(event.target.value),
+              className: "min-w-0 flex-[1_1_220px] box-border resize-y bg-inset border border-line-strong rounded-inner text-ink px-[9px] py-1.5 [font:inherit] text-[12px]"
+            }
+          ));
         }
         function RunActionBar({ run, onDone, emphasizePrimary = false, mode = "all" }) {
           const { act, busy, reloadRun, openRun, view } = useWorkspace();
@@ -2100,46 +1613,23 @@ window.__ModuleLoader__.load({
           const { bi, relTime: relTime2 } = useLanguage();
           const pending = (approvals ?? []).filter((a) => a.status === "pending");
           if (!pending.length) {
-            return /* @__PURE__ */ import_react6.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, bi(
+            return /* @__PURE__ */ import_react6.default.createElement("div", { className: "text-meta text-caption" }, bi(
               "当前没有待审批的高危动作或卡死升级请求。",
               "No pending high-risk action approvals or stuck escalations."
             ));
           }
-          return /* @__PURE__ */ import_react6.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, pending.map((item) => /* @__PURE__ */ import_react6.default.createElement(
+          return /* @__PURE__ */ import_react6.default.createElement("div", { className: "flex flex-col gap-2" }, pending.map((item) => /* @__PURE__ */ import_react6.default.createElement(
             "div",
             {
               key: item.id,
-              style: {
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 8,
-                paddingLeft: 10,
-                borderLeft: `2px solid ${item.risk === "high" || item.risk === "critical" ? T.err : T.warn}`,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6
-              }
+              className: `border-t border-line pt-2 pl-2.5 flex flex-col gap-1.5 border-l-2 ${item.risk === "high" || item.risk === "critical" ? "border-l-err" : "border-l-warn"}`
             },
-            /* @__PURE__ */ import_react6.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  flexWrap: "wrap"
-                }
-              },
-              /* @__PURE__ */ import_react6.default.createElement("b", { style: { ...TYPO.body, fontWeight: 600 } }, item.tool ?? item.action_type ?? "action"),
-              /* @__PURE__ */ import_react6.default.createElement(Pill, { s: item.risk ?? "high" }),
-              /* @__PURE__ */ import_react6.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, [
-                item.run_id && `run:${item.run_id}`,
-                item.task_id && `task:${item.task_id}`
-              ].filter(Boolean).join(" · ")),
-              /* @__PURE__ */ import_react6.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react6.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, relTime2(item.created_at))
-            ),
-            /* @__PURE__ */ import_react6.default.createElement("div", { style: { ...TYPO.meta, color: T.fg2, overflowWrap: "anywhere" } }, item.action_summary || item.reason || item.command || item.file_path || ""),
-            /* @__PURE__ */ import_react6.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, /* @__PURE__ */ import_react6.default.createElement(
+            /* @__PURE__ */ import_react6.default.createElement("div", { className: "flex gap-2 items-center flex-wrap" }, /* @__PURE__ */ import_react6.default.createElement("b", { className: "text-body font-semibold" }, item.tool ?? item.action_type ?? "action"), /* @__PURE__ */ import_react6.default.createElement(Pill, { s: item.risk ?? "high" }), /* @__PURE__ */ import_react6.default.createElement("span", { className: "text-meta text-caption" }, [
+              item.run_id && `run:${item.run_id}`,
+              item.task_id && `task:${item.task_id}`
+            ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react6.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react6.default.createElement("span", { className: "text-meta text-caption" }, relTime2(item.created_at))),
+            /* @__PURE__ */ import_react6.default.createElement("div", { className: "text-meta text-muted [overflow-wrap:anywhere]" }, item.action_summary || item.reason || item.command || item.file_path || ""),
+            /* @__PURE__ */ import_react6.default.createElement("div", { className: "flex gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react6.default.createElement(
               PrimButton,
               {
                 variant: "primary",
@@ -2462,49 +1952,24 @@ window.__ModuleLoader__.load({
         }
         function AttemptEvidence({ attempt, task, openSession, open }) {
           const { bi, duration, fmtTime: fmtTime2 } = useLanguage();
-          const meta = { fontSize: FS.meta, color: T.fg3 };
+          const metaCls = "text-[12px] text-caption";
           const evidence = attempt.output?.execution_evidence;
           const observed = evidence?.observed_model;
           const usage = attemptUsage(attempt);
-          return /* @__PURE__ */ import_react10.default.createElement("details", { open, style: { borderTop: `1px solid ${T.hairline}`, padding: "9px 0" } }, /* @__PURE__ */ import_react10.default.createElement("summary", { style: { cursor: "pointer", color: T.fg, listStyle: "none" } }, /* @__PURE__ */ import_react10.default.createElement("b", { style: { fontSize: FS.title } }, `${bi("尝试", "Attempt")} ${attempt.number}`), /* @__PURE__ */ import_react10.default.createElement("span", { style: { margin: "0 7px" } }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react10.default.createElement("span", { style: meta }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react10.default.createElement("span", { style: { ...meta, marginLeft: 7 } }, bi("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react10.default.createElement("div", { style: { ...meta, marginTop: 7 } }, [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")), evidence && /* @__PURE__ */ import_react10.default.createElement("div", { style: meta }, bi("实际模型", "Observed model"), " ", observed ? [observed.provider, observed.model].filter(Boolean).join("/") : bi("未采集", "Unavailable"), evidence.executor ? ` · exec:${evidence.executor}` : "", evidence.preset ? ` · ${evidence.preset}` : "", evidence.condensed ? ` · ${bi("已压缩上下文", "Condensed")}` : ""), Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && /* @__PURE__ */ import_react10.default.createElement(
-            "div",
+          return /* @__PURE__ */ import_react10.default.createElement("details", { open, className: "border-t border-line py-[9px]" }, /* @__PURE__ */ import_react10.default.createElement("summary", { className: "cursor-pointer text-ink list-none" }, /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-[13px]" }, `${bi("尝试", "Attempt")} ${attempt.number}`), /* @__PURE__ */ import_react10.default.createElement("span", { className: "mx-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: attempt.status })), /* @__PURE__ */ import_react10.default.createElement("span", { className: metaCls }, duration(attempt.duration_ms)), attempt.retry_scheduled && /* @__PURE__ */ import_react10.default.createElement("span", { className: `${metaCls} ml-[7px]` }, bi("已安排重试", "Retry scheduled"))), /* @__PURE__ */ import_react10.default.createElement("div", { className: `${metaCls} mt-[7px]` }, [fmtTime2(attempt.started_at), fmtTime2(attempt.finished_at)].filter(Boolean).join(" → ")), evidence && /* @__PURE__ */ import_react10.default.createElement("div", { className: metaCls }, bi("实际模型", "Observed model"), " ", observed ? [observed.provider, observed.model].filter(Boolean).join("/") : bi("未采集", "Unavailable"), evidence.executor ? ` · exec:${evidence.executor}` : "", evidence.preset ? ` · ${evidence.preset}` : "", evidence.condensed ? ` · ${bi("已压缩上下文", "Condensed")}` : ""), Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px] px-2 py-1.5 bg-inset rounded-inner text-[11px]" }, /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-muted" }, bi("子任务清单 (TaskTracker)", "TaskTracker checklist")), /* @__PURE__ */ import_react10.default.createElement("ul", { className: "mt-1 mb-0 pl-[18px]" }, attempt.output.subtasks.map((st, idx) => /* @__PURE__ */ import_react10.default.createElement(
+            "li",
             {
-              style: {
-                marginTop: 7,
-                padding: "6px 8px",
-                background: T.layer1,
-                borderRadius: R.inner,
-                fontSize: FS.hint
-              }
+              key: st.id ?? idx,
+              className: st.status === "done" ? "text-ok" : "text-muted"
             },
-            /* @__PURE__ */ import_react10.default.createElement("b", { style: { color: T.fg2 } }, bi("子任务清单 (TaskTracker)", "TaskTracker checklist")),
-            /* @__PURE__ */ import_react10.default.createElement("ul", { style: { margin: "4px 0 0", paddingLeft: 18 } }, attempt.output.subtasks.map((st, idx) => /* @__PURE__ */ import_react10.default.createElement("li", { key: st.id ?? idx, style: { color: st.status === "done" ? T.ok : T.fg2 } }, `[${st.status ?? "todo"}] ${st.title ?? st.id}`)))
-          ), (attempt.output?.stuck_alert || attempt.output?.budget_alert) && /* @__PURE__ */ import_react10.default.createElement(
-            "div",
-            {
-              style: {
-                marginTop: 6,
-                padding: "5px 8px",
-                borderRadius: R.inner,
-                border: `1px solid ${T.warn}`,
-                fontSize: FS.hint,
-                color: T.warn
-              }
-            },
-            attempt.output?.stuck_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("卡死告警：", "Stuck alert: ") + (attempt.output.stuck_alert.reason ?? JSON.stringify(attempt.output.stuck_alert))),
-            attempt.output?.budget_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("预算告警：", "Budget alert: ") + (attempt.output.budget_alert.reason ?? JSON.stringify(attempt.output.budget_alert)))
-          ), /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react10.default.createElement(UsageMeter, { usage })), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("输入摘要", "Input summary"), value: attempt.input_summary }), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("执行结论", "Outcome"), value: attempt.output ?? attempt.error }), (attempt.error || attempt.output?.summary) && /* @__PURE__ */ import_react10.default.createElement(
+            `[${st.status ?? "todo"}] ${st.title ?? st.id}`
+          )))), (attempt.output?.stuck_alert || attempt.output?.budget_alert) && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-1.5 px-2 py-[5px] rounded-inner border border-warn text-[11px] text-warn" }, attempt.output?.stuck_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("卡死告警：", "Stuck alert: ") + (attempt.output.stuck_alert.reason ?? JSON.stringify(attempt.output.stuck_alert))), attempt.output?.budget_alert && /* @__PURE__ */ import_react10.default.createElement("div", null, bi("预算告警：", "Budget alert: ") + (attempt.output.budget_alert.reason ?? JSON.stringify(attempt.output.budget_alert)))), /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(UsageMeter, { usage })), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("输入摘要", "Input summary"), value: attempt.input_summary }), /* @__PURE__ */ import_react10.default.createElement(Evidence, { label: bi("执行结论", "Outcome"), value: attempt.output ?? attempt.error }), (attempt.error || attempt.output?.summary) && /* @__PURE__ */ import_react10.default.createElement(
             "p",
             {
-              style: {
-                ...meta,
-                color: attempt.error ? T.err : T.fg2,
-                margin: "6px 0",
-                overflowWrap: "anywhere"
-              }
+              className: `${metaCls} my-1.5 [overflow-wrap:anywhere] ${attempt.error ? "text-err" : "text-muted"}`
             },
             attempt.error || attempt.output.summary
-          ), attempt.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react10.default.createElement(
+          ), attempt.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(
             PrimButton,
             {
               onClick: () => openSession({
@@ -2564,22 +2029,22 @@ window.__ModuleLoader__.load({
           }
           const attempts = selected.attempts ?? [];
           const selectedTone = STATUS_META[selected.status]?.color ?? T.fg3;
-          return /* @__PURE__ */ import_react10.default.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ import_react10.default.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ import_react10.default.createElement(
+          return /* @__PURE__ */ import_react10.default.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ import_react10.default.createElement("div", { className: "relative" }, /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
               ref: scroller,
               tabIndex: 0,
-              className: "laep-dag-surface",
+              className: "laep-dag-surface overflow-auto",
               "aria-label": bi(
                 "任务依赖图，可横向滚动",
                 "Task dependency graph, scroll horizontally"
-              ),
-              style: { overflow: "auto", padding: "10px 12px" }
+              )
             },
             /* @__PURE__ */ import_react10.default.createElement(
               "div",
               {
-                style: { position: "relative", width: layout.width, height: layout.height }
+                className: "relative",
+                style: { width: layout.width, height: layout.height }
               },
               /* @__PURE__ */ import_react10.default.createElement(
                 "svg",
@@ -2587,7 +2052,7 @@ window.__ModuleLoader__.load({
                   width: layout.width,
                   height: layout.height,
                   "aria-hidden": true,
-                  style: { position: "absolute", inset: 0, pointerEvents: "none" }
+                  className: "absolute inset-0 pointer-events-none"
                 },
                 layout.edges.map((edge) => {
                   const onChain = chain.has(edge.toId) && chain.has(edge.fromId);
@@ -2617,61 +2082,25 @@ window.__ModuleLoader__.load({
                     key: task.id,
                     type: "button",
                     title: task.title,
-                    className: "laep-dag-node",
                     "aria-pressed": active,
                     "data-selected": active ? "true" : "false",
                     onClick: () => setSelectedId(task.id),
+                    className: `laep-dag-node laep-node absolute overflow-hidden box-border text-left cursor-pointer text-ink ${active ? "bg-paper border-accent" : onChain ? "bg-inset border-line-strongest" : "bg-inset border-line"}`,
                     style: {
-                      ...NODE,
-                      position: "absolute",
                       left: x,
                       top: y,
                       width: nodeWidth,
                       height: nodeHeight,
-                      boxSizing: "border-box",
-                      overflow: "hidden",
-                      textAlign: "left",
-                      cursor: "pointer",
-                      color: T.fg,
-                      background: active ? T.layer2 : T.surfaceInset,
-                      borderColor: active ? T.accent : onChain ? T.borderStrong : T.hairline,
                       borderLeft: `3px solid ${tone}`
                     }
                   },
-                  /* @__PURE__ */ import_react10.default.createElement(
-                    "b",
-                    {
-                      style: {
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                        fontSize: FS.title,
-                        lineHeight: 1.25,
-                        overflow: "hidden",
-                        color: T.fg
-                      }
-                    },
-                    task.title
-                  ),
-                  /* @__PURE__ */ import_react10.default.createElement(
-                    "div",
-                    {
-                      style: {
-                        fontSize: FS.hint,
-                        color: T.fg3,
-                        overflow: "hidden",
-                        margin: "3px 0 4px",
-                        whiteSpace: "nowrap",
-                        textOverflow: "ellipsis"
-                      }
-                    },
-                    [
-                      task.owner_role,
-                      task.attempt_count ? `×${task.attempt_count}` : null,
-                      formatElapsed(lastAttempt?.duration_ms)
-                    ].filter(Boolean).join(" · ")
-                  ),
-                  /* @__PURE__ */ import_react10.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 11, color: T.accent } }, `+${task.subagents.length} sub`))
+                  /* @__PURE__ */ import_react10.default.createElement("b", { className: "line-clamp-2 text-[13px] leading-[1.25]" }, task.title),
+                  /* @__PURE__ */ import_react10.default.createElement("div", { className: "truncate text-[11px] text-caption mt-[3px] mb-1" }, [
+                    task.owner_role,
+                    task.attempt_count ? `×${task.attempt_count}` : null,
+                    formatElapsed(lastAttempt?.duration_ms)
+                  ].filter(Boolean).join(" · ")),
+                  /* @__PURE__ */ import_react10.default.createElement("div", { className: "flex items-center gap-[5px] flex-wrap" }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[11px] text-caption" }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[11px] text-accent" }, `+${task.subagents.length} sub`))
                 );
               })
             )
@@ -2679,58 +2108,26 @@ window.__ModuleLoader__.load({
             "div",
             {
               "aria-hidden": true,
-              style: {
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                width: 40,
-                pointerEvents: "none",
-                background: "linear-gradient(to right, transparent, var(--wb-paper, rgba(0,0,0,.04)))"
-              }
+              className: "absolute top-0 right-0 bottom-0 w-10 pointer-events-none bg-[linear-gradient(to_right,transparent,var(--wb-paper,rgba(0,0,0,.04)))]"
             }
-          )), /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } }, overflowing ? bi(
+          )), /* @__PURE__ */ import_react10.default.createElement("div", { className: "text-[11px] text-caption mt-0.5" }, overflowing ? bi(
             "横向滚动查看完整依赖链，点击节点查看步骤详情",
             "Scroll horizontally for the full chain; select a node for details"
           ) : bi("点击节点查看步骤详情", "Select a node for details")), /* @__PURE__ */ import_react10.default.createElement(
             "section",
             {
               key: selected.id,
-              style: {
-                padding: "10px 12px",
-                marginTop: 10,
-                background: T.surface,
-                borderRadius: R.inner,
-                borderLeft: `3px solid ${selectedTone}`
-              }
+              className: "py-[10px] px-3 mt-2.5 bg-paper rounded-inner",
+              style: { borderLeft: `3px solid ${selectedTone}` }
             },
-            /* @__PURE__ */ import_react10.default.createElement(
-              "div",
+            /* @__PURE__ */ import_react10.default.createElement("div", { className: "flex items-baseline gap-[9px] flex-wrap pb-[7px]" }, /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-[13px]" }, selected.title), /* @__PURE__ */ import_react10.default.createElement(Pill, { s: selected.status }), selected.executor && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `exec:${selected.executor}`, compact: true }), selected.model_route && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `route:${selected.model_route}`, compact: true }), selected.verifier_profile && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `verify:${selected.verifier_profile}`, compact: true }), Array.isArray(selected.subagents) && selected.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement(
+              TagChip,
               {
-                style: {
-                  display: "flex",
-                  alignItems: "baseline",
-                  gap: 9,
-                  flexWrap: "wrap",
-                  paddingBottom: 7
-                }
-              },
-              /* @__PURE__ */ import_react10.default.createElement("b", { style: { fontSize: FS.title } }, selected.title),
-              /* @__PURE__ */ import_react10.default.createElement(Pill, { s: selected.status }),
-              selected.executor && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `exec:${selected.executor}`, compact: true }),
-              selected.model_route && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `route:${selected.model_route}`, compact: true }),
-              selected.verifier_profile && /* @__PURE__ */ import_react10.default.createElement(TagChip, { tag: `verify:${selected.verifier_profile}`, compact: true }),
-              Array.isArray(selected.subagents) && selected.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement(
-                TagChip,
-                {
-                  tag: `subagents:${selected.subagents.length}`,
-                  compact: true
-                }
-              ),
-              /* @__PURE__ */ import_react10.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, bi("节点时间线", "Task timeline"))
-            ),
-            selected.depends_on?.length > 0 && /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 7 } }, `${bi("依赖 · ", "Depends on · ")}${selected.depends_on.map((id) => layout.byId.get(id)?.title ?? id).join(", ")}`),
+                tag: `subagents:${selected.subagents.length}`,
+                compact: true
+              }
+            ), /* @__PURE__ */ import_react10.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[12px] text-caption" }, bi("节点时间线", "Task timeline"))),
+            selected.depends_on?.length > 0 && /* @__PURE__ */ import_react10.default.createElement("div", { className: "text-[12px] text-caption mb-[7px]" }, `${bi("依赖 · ", "Depends on · ")}${selected.depends_on.map((id) => layout.byId.get(id)?.title ?? id).join(", ")}`),
             attempts.length ? attempts.map((attempt, index) => /* @__PURE__ */ import_react10.default.createElement(
               AttemptEvidence,
               {
@@ -2740,11 +2137,11 @@ window.__ModuleLoader__.load({
                 openSession,
                 open: attempt.number === inspectedTask?.inspected_attempt && selected.id === inspectedTask?.id || index === attempts.length - 1
               }
-            )) : /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3 } }, selected.attempt_count ? bi(
+            )) : /* @__PURE__ */ import_react10.default.createElement("div", { className: "text-[12px] text-caption" }, selected.attempt_count ? bi(
               `已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`,
               `${selected.attempt_count} attempt(s) counted; structured details were not captured`
             ) : bi("暂无执行尝试", "No execution attempts recorded")),
-            !attempts.length && selected.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { style: { marginTop: 7 } }, /* @__PURE__ */ import_react10.default.createElement(PrimButton, { onClick: () => openSession(selected) }, bi("查看提示词与会话", "Open prompt and conversation")))
+            !attempts.length && selected.session_id && /* @__PURE__ */ import_react10.default.createElement("div", { className: "mt-[7px]" }, /* @__PURE__ */ import_react10.default.createElement(PrimButton, { onClick: () => openSession(selected) }, bi("查看提示词与会话", "Open prompt and conversation")))
           ));
         }
         function WorkflowGraph({ workflow }) {
@@ -2763,20 +2160,20 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react10.default.createElement(
             "div",
             {
-              style: { overflow: "auto", padding: "4px 0" },
+              className: "overflow-auto py-1",
               tabIndex: 0,
               "aria-label": bi(
                 "工作流依赖图，可横向滚动",
                 "Workflow dependency graph, scroll horizontally"
               )
             },
-            /* @__PURE__ */ import_react10.default.createElement("div", { style: { position: "relative", width: layout.width, height: layout.height } }, /* @__PURE__ */ import_react10.default.createElement(
+            /* @__PURE__ */ import_react10.default.createElement("div", { className: "relative", style: { width: layout.width, height: layout.height } }, /* @__PURE__ */ import_react10.default.createElement(
               "svg",
               {
                 width: layout.width,
                 height: layout.height,
                 "aria-hidden": "true",
-                style: { position: "absolute", inset: 0, pointerEvents: "none" }
+                className: "absolute inset-0 pointer-events-none"
               },
               layout.edges.map((edge) => /* @__PURE__ */ import_react10.default.createElement(
                 "path",
@@ -2794,28 +2191,17 @@ window.__ModuleLoader__.load({
                 "article",
                 {
                   key: task.id,
-                  style: {
-                    ...NODE,
-                    position: "absolute",
-                    left: x,
-                    top: y,
-                    width: nodeWidth,
-                    height: nodeHeight,
-                    boxSizing: "border-box",
-                    overflow: "hidden",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 3
-                  }
+                  className: "laep-node absolute overflow-hidden box-border flex flex-col gap-[3px]",
+                  style: { left: x, top: y, width: nodeWidth, height: nodeHeight }
                 },
-                /* @__PURE__ */ import_react10.default.createElement("b", { style: { fontSize: FS.title } }, task.title ?? task.id),
-                /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, task.role ?? task.type ?? ""),
-                /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, [
+                /* @__PURE__ */ import_react10.default.createElement("b", { className: "text-[13px]" }, task.title ?? task.id),
+                /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[12px] text-caption" }, task.role ?? task.type ?? ""),
+                /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[12px] text-caption" }, [
                   task.executor && `exec:${task.executor}`,
                   task.model_route && `model:${task.model_route}`,
                   task.tool_policy
                 ].filter(Boolean).join(" · ") || "—"),
-                /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, [
+                /* @__PURE__ */ import_react10.default.createElement("span", { className: "text-[11px] text-caption" }, [
                   bi(
                     `${task.acceptance?.length ?? 0} 项验收标准`,
                     `${task.acceptance?.length ?? 0} acceptance criteria`
@@ -3254,26 +2640,9 @@ window.__ModuleLoader__.load({
               onClick: (event) => {
                 if (event.target === event.currentTarget) setInline(null);
               },
-              style: {
-                position: "fixed",
-                inset: 0,
-                zIndex: 60,
-                background: "rgba(8, 12, 20, .5)",
-                overflow: "auto",
-                padding: "4vh 4vw"
-              }
+              className: "fixed inset-0 z-[60] overflow-auto px-[4vw] py-[4vh] bg-[rgba(8,12,20,.5)]"
             },
-            /* @__PURE__ */ import_react12.default.createElement(
-              "div",
-              {
-                style: {
-                  borderRadius: 10,
-                  overflow: "hidden",
-                  boxShadow: "0 24px 64px rgba(0, 0, 0, .35)"
-                }
-              },
-              /* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) })
-            )
+            /* @__PURE__ */ import_react12.default.createElement("div", { className: "rounded-card overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,.35)]" }, /* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) }))
           ));
         }
         function useDiffViewer() {
@@ -3281,38 +2650,21 @@ window.__ModuleLoader__.load({
         }
 
         // client-src/patch-review.jsx
-        var SMALL = { fontSize: 11, color: T.fg3 };
+        var SMALL_CLS = "text-[11px] text-caption";
         function PatchChangedFiles({ files }) {
           if (!files.length) return null;
-          return /* @__PURE__ */ import_react13.default.createElement(
-            "div",
-            {
-              style: {
-                background: T.layer1,
-                borderRadius: R.inner,
-                padding: 8,
-                marginBottom: 8
-              }
-            },
-            files.map((file, i) => {
-              const fp = typeof file === "string" ? file : file.path ?? file.new_path ?? file.old_path ?? "";
-              const { dir, base } = splitFilePath(fp);
-              return /* @__PURE__ */ import_react13.default.createElement(
-                "div",
-                {
-                  key: i,
-                  style: {
-                    ...mono,
-                    fontSize: 12,
-                    padding: "4px 0",
-                    borderTop: `1px solid ${T.hairline}`,
-                    color: T.fg2
-                  }
-                },
-                typeof file === "string" || fp ? /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, dir && /* @__PURE__ */ import_react13.default.createElement("span", { style: { color: T.fg3 } }, dir), /* @__PURE__ */ import_react13.default.createElement("span", { style: { color: T.fg } }, base)) : `${file.status ?? "M"}  ${file.old_path ?? JSON.stringify(file)}`
-              );
-            })
-          );
+          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "bg-inset rounded-inner p-2 mb-2" }, files.map((file, i) => {
+            const fp = typeof file === "string" ? file : file.path ?? file.new_path ?? file.old_path ?? "";
+            const { dir, base } = splitFilePath(fp);
+            return /* @__PURE__ */ import_react13.default.createElement(
+              "div",
+              {
+                key: i,
+                className: "font-mono text-[12px] py-1 border-t border-line text-muted"
+              },
+              typeof file === "string" || fp ? /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, dir && /* @__PURE__ */ import_react13.default.createElement("span", { className: "text-caption" }, dir), /* @__PURE__ */ import_react13.default.createElement("span", { className: "text-ink" }, base)) : `${file.status ?? "M"}  ${file.old_path ?? JSON.stringify(file)}`
+            );
+          }));
         }
         function PatchGateSummary({ gate }) {
           const { bi } = useLanguage();
@@ -3345,135 +2697,53 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, reviews.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
-              style: {
-                margin: "10px 0",
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 8
-              }
+              className: "my-2.5 border-t border-line pt-2"
             },
-            /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("审查结论", "Reviews")),
+            /* @__PURE__ */ import_react13.default.createElement("b", { className: "text-[11px] text-muted" }, bi("审查结论", "Reviews")),
             reviews.slice().reverse().map((review) => /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 key: review.id,
-                style: {
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 6,
-                  alignItems: "baseline",
-                  paddingTop: 5
-                }
+                className: "flex flex-wrap gap-1.5 items-baseline pt-[5px]"
               },
               /* @__PURE__ */ import_react13.default.createElement(Pill, { s: review.status }),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL }, `${review.kind ?? "review"} · ${review.reviewer_id ?? "reviewer"}`),
-              /* @__PURE__ */ import_react13.default.createElement(
-                "span",
-                {
-                  style: {
-                    flex: "1 1 100%",
-                    fontSize: 12,
-                    color: T.fg2,
-                    whiteSpace: "pre-wrap"
-                  }
-                },
-                review.summary || bi("未填写审查摘要", "No review summary")
-              )
+              /* @__PURE__ */ import_react13.default.createElement("span", { className: SMALL_CLS }, `${review.kind ?? "review"} · ${review.reviewer_id ?? "reviewer"}`),
+              /* @__PURE__ */ import_react13.default.createElement("span", { className: "flex-[1_1_100%] text-[12px] text-muted whitespace-pre-wrap" }, review.summary || bi("未填写审查摘要", "No review summary"))
             ))
           ), checks.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
-              style: {
-                margin: "10px 0",
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 8
-              }
+              className: "my-2.5 border-t border-line pt-2"
             },
-            /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("质量检查", "Quality checks")),
+            /* @__PURE__ */ import_react13.default.createElement("b", { className: "text-[11px] text-muted" }, bi("质量检查", "Quality checks")),
             checks.slice().reverse().map((check) => /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 key: check.id,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: "6px 0"
-                }
+                className: "border-t border-line py-1.5"
               },
-              /* @__PURE__ */ import_react13.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "flex",
-                    gap: 7,
-                    alignItems: "center",
-                    flexWrap: "wrap"
-                  }
-                },
-                /* @__PURE__ */ import_react13.default.createElement(Pill, { s: check.status }),
-                /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11 } }, check.check_type ?? bi("检查", "Check")),
-                /* @__PURE__ */ import_react13.default.createElement(
-                  "span",
-                  {
-                    style: {
-                      ...mono,
-                      fontSize: 11,
-                      color: T.fg3,
-                      overflowWrap: "anywhere"
-                    }
-                  },
-                  check.command || bi("未记录命令", "No command recorded")
-                )
-              ),
-              /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 3 } }, check.summary || bi("未填写检查摘要", "No check summary")),
-              (check.evidence ?? []).length > 0 && /* @__PURE__ */ import_react13.default.createElement("details", { style: { marginTop: 3 } }, /* @__PURE__ */ import_react13.default.createElement(
-                "summary",
-                {
-                  style: {
-                    cursor: "pointer",
-                    fontSize: 11,
-                    color: T.fg3
-                  }
-                },
-                bi(
-                  `查看证据 · ${check.evidence.length} 项`,
-                  `View evidence · ${check.evidence.length} item(s)`
-                )
-              ), /* @__PURE__ */ import_react13.default.createElement(
-                "ul",
-                {
-                  style: {
-                    margin: "4px 0",
-                    paddingLeft: 18,
-                    fontSize: 11,
-                    color: T.fg2
-                  }
-                },
-                check.evidence.map((evidence, i) => /* @__PURE__ */ import_react13.default.createElement("li", { key: i, style: { overflowWrap: "anywhere" } }, typeof evidence === "string" ? evidence : JSON.stringify(evidence)))
-              ))
+              /* @__PURE__ */ import_react13.default.createElement("div", { className: "flex gap-[7px] items-center flex-wrap" }, /* @__PURE__ */ import_react13.default.createElement(Pill, { s: check.status }), /* @__PURE__ */ import_react13.default.createElement("b", { className: "text-[11px]" }, check.check_type ?? bi("检查", "Check")), /* @__PURE__ */ import_react13.default.createElement("span", { className: "font-mono text-[11px] text-caption [overflow-wrap:anywhere]" }, check.command || bi("未记录命令", "No command recorded"))),
+              /* @__PURE__ */ import_react13.default.createElement("div", { className: "text-[11px] text-muted mt-[3px]" }, check.summary || bi("未填写检查摘要", "No check summary")),
+              (check.evidence ?? []).length > 0 && /* @__PURE__ */ import_react13.default.createElement("details", { className: "mt-[3px]" }, /* @__PURE__ */ import_react13.default.createElement("summary", { className: "cursor-pointer text-[11px] text-caption" }, bi(
+                `查看证据 · ${check.evidence.length} 项`,
+                `View evidence · ${check.evidence.length} item(s)`
+              )), /* @__PURE__ */ import_react13.default.createElement("ul", { className: "my-1 pl-[18px] text-[11px] text-muted" }, check.evidence.map((evidence, i) => /* @__PURE__ */ import_react13.default.createElement("li", { key: i, className: "[overflow-wrap:anywhere]" }, typeof evidence === "string" ? evidence : JSON.stringify(evidence)))))
             ))
           ), approvals.length > 0 && /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
-              style: {
-                margin: "10px 0",
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 8
-              }
+              className: "my-2.5 border-t border-line pt-2"
             },
-            /* @__PURE__ */ import_react13.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi("批准记录", "Approvals")),
+            /* @__PURE__ */ import_react13.default.createElement("b", { className: "text-[11px] text-muted" }, bi("批准记录", "Approvals")),
             approvals.slice().reverse().map((approval) => /* @__PURE__ */ import_react13.default.createElement(
               "div",
               {
                 key: approval.id,
-                style: {
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 7,
-                  paddingTop: 5
-                }
+                className: "flex flex-wrap gap-[7px] pt-[5px]"
               },
               /* @__PURE__ */ import_react13.default.createElement(Pill, { s: approval.decision }),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL }, `${approval.actor_id ?? bi("维护者", "Maintainer")} · ${approval.actor_role ?? ""}`),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: { flex: "1 1 100%", fontSize: 11, color: T.fg2 } }, approval.reason || bi("未填写批准理由", "No approval reason"))
+              /* @__PURE__ */ import_react13.default.createElement("span", { className: SMALL_CLS }, `${approval.actor_id ?? bi("维护者", "Maintainer")} · ${approval.actor_role ?? ""}`),
+              /* @__PURE__ */ import_react13.default.createElement("span", { className: "flex-[1_1_100%] text-[11px] text-muted" }, approval.reason || bi("未填写批准理由", "No approval reason"))
             ))
           ));
         }
@@ -3486,12 +2756,12 @@ window.__ModuleLoader__.load({
             {
               onSubmit,
               onClick: (e) => e.stopPropagation(),
-              style: { flex: "1 1 100%", display: "grid", gap: 8, marginTop: 8 }
+              className: "flex-[1_1_100%] grid gap-2 mt-2"
             },
             kind === "test" && /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(
               "select",
               {
-                style: inputStyle,
+                className: "laep-input",
                 "aria-label": bi("验证配置 (VerifierProfile)", "VerifierProfile"),
                 value: draft.check_type,
                 onChange: (e) => setDraft((v) => ({ ...v, check_type: e.target.value }))
@@ -3501,7 +2771,7 @@ window.__ModuleLoader__.load({
             ), /* @__PURE__ */ import_react13.default.createElement(
               "input",
               {
-                style: inputStyle,
+                className: "laep-input",
                 "aria-label": bi("实际检查命令", "Check command"),
                 placeholder: bi(
                   "实际检查命令，例如 npm test / cargo test / go test ./...",
@@ -3514,7 +2784,7 @@ window.__ModuleLoader__.load({
             /* @__PURE__ */ import_react13.default.createElement(
               "textarea",
               {
-                style: inputStyle,
+                className: "laep-input",
                 "aria-label": summaryLabel,
                 placeholder: summaryPlaceholder,
                 rows: 3,
@@ -3525,7 +2795,7 @@ window.__ModuleLoader__.load({
             kind === "changes" && /* @__PURE__ */ import_react13.default.createElement(
               "textarea",
               {
-                style: inputStyle,
+                className: "laep-input",
                 "aria-label": bi("审查发现", "Findings"),
                 placeholder: bi(
                   "每行填写一条审查发现标题，可留空",
@@ -3536,39 +2806,30 @@ window.__ModuleLoader__.load({
                 onChange: (e) => setDraft((v) => ({ ...v, findings: e.target.value }))
               }
             ),
-            /* @__PURE__ */ import_react13.default.createElement("div", { style: { display: "flex", gap: 6 } }, /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "primary", disabled: busy != null, type: "submit" }, bi("确认记录", "Save decision")), /* @__PURE__ */ import_react13.default.createElement(PrimButton, { disabled: busy != null, onClick: onCancel }, t("cancel")))
+            /* @__PURE__ */ import_react13.default.createElement("div", { className: "flex gap-1.5" }, /* @__PURE__ */ import_react13.default.createElement(PrimButton, { variant: "primary", disabled: busy != null, type: "submit" }, bi("确认记录", "Save decision")), /* @__PURE__ */ import_react13.default.createElement(PrimButton, { disabled: busy != null, onClick: onCancel }, t("cancel")))
           );
         }
         function PatchFindingsList({ findings, busy, onResolve }) {
           const { bi } = useLanguage();
           if (!findings.length) return null;
-          return /* @__PURE__ */ import_react13.default.createElement("div", { style: { marginTop: 10 } }, /* @__PURE__ */ import_react13.default.createElement("div", { style: { fontSize: 12, fontWeight: 600, color: T.fg2, marginBottom: 4 } }, `Findings (${findings.length})`), findings.map((f) => /* @__PURE__ */ import_react13.default.createElement(
+          return /* @__PURE__ */ import_react13.default.createElement("div", { className: "mt-2.5" }, /* @__PURE__ */ import_react13.default.createElement("div", { className: "text-[12px] font-semibold text-muted mb-1" }, `Findings (${findings.length})`), findings.map((f) => /* @__PURE__ */ import_react13.default.createElement(
             "div",
             {
               key: f.id,
-              style: {
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "4px 0",
-                flexWrap: "wrap"
-              }
+              className: "flex items-center gap-2 py-1 flex-wrap"
             },
             /* @__PURE__ */ import_react13.default.createElement(
               "span",
               {
-                style: {
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: SEV_COLOR[f.severity] ?? T.fg2
-                }
+                className: "text-[11px] font-bold",
+                style: { color: SEV_COLOR[f.severity] ?? T.fg2 }
               },
               f.severity
             ),
-            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 12 } }, f.title),
-            f.file_path && /* @__PURE__ */ import_react13.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3 } }, f.file_path + (f.line_start ? ":" + f.line_start : "")),
-            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${f.kind}/${f.reviewer}`),
-            /* @__PURE__ */ import_react13.default.createElement("span", { style: { flex: 1 } }),
+            /* @__PURE__ */ import_react13.default.createElement("span", { className: "text-[12px]" }, f.title),
+            f.file_path && /* @__PURE__ */ import_react13.default.createElement("span", { className: "font-mono text-[11px] text-caption" }, f.file_path + (f.line_start ? ":" + f.line_start : "")),
+            /* @__PURE__ */ import_react13.default.createElement("span", { className: "text-[11px] text-caption" }, `${f.kind}/${f.reviewer}`),
+            /* @__PURE__ */ import_react13.default.createElement("span", { className: "flex-1" }),
             f.resolution_status === "open" && ["critical", "high"].includes(f.severity) ? /* @__PURE__ */ import_react13.default.createElement(
               PrimButton,
               {
@@ -3820,7 +3081,7 @@ window.__ModuleLoader__.load({
 
         // client-src/sessions.jsx
         var import_react14 = __toESM(require("react"), 1);
-        var META = { fontSize: FS.meta, color: T.fg3, overflowWrap: "anywhere" };
+        var META_CLS = "text-[12px] text-caption [overflow-wrap:anywhere]";
         function SessionRunTree({
           sessions,
           runById,
@@ -3849,10 +3110,10 @@ window.__ModuleLoader__.load({
               {
                 key: group.key,
                 open: active || index === 0,
-                style: { borderTop: `1px solid ${T.hairline}`, padding: "8px 0 4px" }
+                className: "border-t border-line pt-2 pb-1"
               },
-              /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 650 } }, showIssueTitle ? issueTitle : workflowVersion ? `${wfTitle} · v${workflowVersion}` : wfTitle, /* @__PURE__ */ import_react14.default.createElement("span", { style: { ...META, marginLeft: 8, fontWeight: 400 } }, showIssueTitle ? first.run_id ? `${wfTitle}${workflowVersion ? " · v" + workflowVersion : ""}` : bi("未关联运行", "Unlinked run") : `${group.count} ${bi("个会话", "sessions")}${run ? " · " + fmtTime2(run.created_at) : ""}`), run && /* @__PURE__ */ import_react14.default.createElement("span", { style: { marginLeft: 8 } }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: run.status }))),
-              showIssueTitle && /* @__PURE__ */ import_react14.default.createElement("details", { style: { marginTop: 4 } }, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("运行标识与来源", "Run identifiers and source")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, padding: "4px 0" } }, `${bi("运行", "Run")}: ${first.run_id ?? "—"}${first.work_item_id ? ` · ${bi("工作项", "Work item")}: ${first.work_item_id}` : ""}`)),
+              /* @__PURE__ */ import_react14.default.createElement("summary", { className: "cursor-pointer text-[13px] font-[650]" }, showIssueTitle ? issueTitle : workflowVersion ? `${wfTitle} · v${workflowVersion}` : wfTitle, /* @__PURE__ */ import_react14.default.createElement("span", { className: META_CLS + " ml-2 font-normal" }, showIssueTitle ? first.run_id ? `${wfTitle}${workflowVersion ? " · v" + workflowVersion : ""}` : bi("未关联运行", "Unlinked run") : `${group.count} ${bi("个会话", "sessions")}${run ? " · " + fmtTime2(run.created_at) : ""}`), run && /* @__PURE__ */ import_react14.default.createElement("span", { className: "ml-2" }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: run.status }))),
+              showIssueTitle && /* @__PURE__ */ import_react14.default.createElement("details", { className: "mt-1" }, /* @__PURE__ */ import_react14.default.createElement("summary", { className: "cursor-pointer " + META_CLS }, bi("运行标识与来源", "Run identifiers and source")), /* @__PURE__ */ import_react14.default.createElement("div", { className: META_CLS + " py-1" }, `${bi("运行", "Run")}: ${first.run_id ?? "—"}${first.work_item_id ? ` · ${bi("工作项", "Work item")}: ${first.work_item_id}` : ""}`)),
               group.tasks.map(({ taskKey, rows }) => {
                 const task = taskById?.get(taskKey);
                 const heading = task?.title ?? rows[0].task_title ?? roleLabel(rows[0].role ?? rows[0].agent_role, roles, lang);
@@ -3860,13 +3121,9 @@ window.__ModuleLoader__.load({
                   "section",
                   {
                     key: taskKey,
-                    style: {
-                      borderLeft: `2px solid ${T.hairline}`,
-                      paddingLeft: 10,
-                      margin: "8px 0 6px 4px"
-                    }
+                    className: "border-l-2 border-l-line pl-2.5 mt-2 mb-1.5 ml-1"
                   },
-                  /* @__PURE__ */ import_react14.default.createElement("b", { style: { fontSize: FS.meta } }, heading),
+                  /* @__PURE__ */ import_react14.default.createElement("b", { className: "text-[12px]" }, heading),
                   rows.map((row, rowIndex) => {
                     const attemptNum = row.attempt_number ?? row.attempt_count ?? row.round;
                     const isSelected = row.id === selectedSessionId;
@@ -3875,15 +3132,9 @@ window.__ModuleLoader__.load({
                       "div",
                       {
                         key: row.id,
-                        style: {
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "6px 10px",
-                          flexWrap: "wrap",
-                          paddingTop: 6
-                        }
+                        className: "flex items-center gap-x-2.5 gap-y-1.5 flex-wrap pt-1.5"
                       },
-                      showTechDetails && /* @__PURE__ */ import_react14.default.createElement("span", { style: { fontSize: FS.meta, fontWeight: 600 } }, attemptNum || rows.length > 1 ? `${bi("尝试", "Attempt")} #${attemptNum ?? rowIndex + 1}` : bi("执行会话", "Execution session")),
+                      showTechDetails && /* @__PURE__ */ import_react14.default.createElement("span", { className: "text-[12px] font-semibold" }, attemptNum || rows.length > 1 ? `${bi("尝试", "Attempt")} #${attemptNum ?? rowIndex + 1}` : bi("执行会话", "Execution session")),
                       !showTechDetails && /* @__PURE__ */ import_react14.default.createElement(
                         PrimButton,
                         {
@@ -3896,14 +3147,11 @@ window.__ModuleLoader__.load({
                       /* @__PURE__ */ import_react14.default.createElement(
                         "span",
                         {
-                          style: {
-                            ...META,
-                            flex: showTechDetails ? 1 : void 0
-                          }
+                          className: META_CLS + (showTechDetails ? " flex-1" : "")
                         },
                         fmtTime2(row.started_at)
                       ),
-                      showTechDetails && /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("details", null, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("技术信息", "Technical details")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, padding: "4px 0" } }, `${bi("会话", "Session")}: ${row.id} · ${bi("步骤", "Step")}: ${row.task_id ?? "—"} · ${bi("运行", "Run")}: ${row.run_id ?? "—"}`)), /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: () => onSelect(row, task) }, buttonLabel))
+                      showTechDetails && /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("details", null, /* @__PURE__ */ import_react14.default.createElement("summary", { className: "cursor-pointer " + META_CLS }, bi("技术信息", "Technical details")), /* @__PURE__ */ import_react14.default.createElement("div", { className: META_CLS + " py-1" }, `${bi("会话", "Session")}: ${row.id} · ${bi("步骤", "Step")}: ${row.task_id ?? "—"} · ${bi("运行", "Run")}: ${row.run_id ?? "—"}`)), /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: () => onSelect(row, task) }, buttonLabel))
                     );
                   })
                 );
@@ -3933,14 +3181,14 @@ window.__ModuleLoader__.load({
           const attempt = detail.attempt;
           const task = detail.task;
           const unknown = bi("未采集", "Unavailable");
-          return /* @__PURE__ */ import_react14.default.createElement("div", { key: detail.meta.id }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontSize: FS.title, fontWeight: 650, marginBottom: 6 } }, task?.title ?? roleLabel(detail.meta.role, roles, lang)), /* @__PURE__ */ import_react14.default.createElement("details", { style: { marginBottom: 8 } }, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { cursor: "pointer", ...META } }, bi("会话技术标识", "Session identifiers")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, padding: "4px 0" } }, detail.meta.id)), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...META, margin: "8px 0", lineHeight: 1.7 } }, [
+          return /* @__PURE__ */ import_react14.default.createElement("div", { key: detail.meta.id }, /* @__PURE__ */ import_react14.default.createElement("div", { className: "text-[13px] font-[650] mb-1.5" }, task?.title ?? roleLabel(detail.meta.role, roles, lang)), /* @__PURE__ */ import_react14.default.createElement("details", { className: "mb-2" }, /* @__PURE__ */ import_react14.default.createElement("summary", { className: "cursor-pointer " + META_CLS }, bi("会话技术标识", "Session identifiers")), /* @__PURE__ */ import_react14.default.createElement("div", { className: META_CLS + " py-1" }, detail.meta.id)), /* @__PURE__ */ import_react14.default.createElement("div", { className: META_CLS + " my-2 leading-[1.7]" }, [
             roleLabel(detail.meta.role, roles, lang),
             duration(metrics?.duration_ms ?? attempt?.duration_ms),
             `${bi("输入 token", "Input tokens")} ${usage?.input_tokens ?? unknown}`,
             `${bi("输出 token", "Output tokens")} ${usage?.output_tokens ?? unknown}`,
             `${bi("成本", "Cost")} ${usage?.cost_usd == null ? unknown : "$" + usage.cost_usd}`,
             usage?.partial ? bi("部分 token 数据", "Partial token data") : null
-          ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, sessionReturn && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onReturn }, sessionReturn === "issues" ? bi("返回工单", "Back to issue") : sessionReturn === "runs" ? bi("返回运行", "Back to runs") : bi("返回自动化配置", "Back to automation")), /* @__PURE__ */ import_react14.default.createElement(
+          ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react14.default.createElement("div", { className: "flex gap-1.5 flex-wrap mb-2.5" }, sessionReturn && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onReturn }, sessionReturn === "issues" ? bi("返回工单", "Back to issue") : sessionReturn === "runs" ? bi("返回运行", "Back to runs") : bi("返回自动化配置", "Back to automation")), /* @__PURE__ */ import_react14.default.createElement(
             PrimButton,
             {
               onClick: () => {
@@ -3958,26 +3206,14 @@ window.__ModuleLoader__.load({
               }
             },
             t("copyTarget")
-          )), detail.message && /* @__PURE__ */ import_react14.default.createElement("p", { style: { ...META, color: T.warn } }, t("conversationUnavailable")), evidence ? /* @__PURE__ */ import_react14.default.createElement(
-            "section",
+          )), detail.message && /* @__PURE__ */ import_react14.default.createElement("p", { className: "text-[12px] text-caption [overflow-wrap:anywhere] text-warn" }, t("conversationUnavailable")), evidence ? /* @__PURE__ */ import_react14.default.createElement("section", { className: "bg-paper rounded-inner p-2.5 mb-2.5" }, /* @__PURE__ */ import_react14.default.createElement("div", { className: META_CLS }, [evidence.path, evidence.mode, evidence.version?.slice(0, 12)].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react14.default.createElement(
+            Evidence,
             {
-              style: {
-                background: T.layer2,
-                borderRadius: R.inner,
-                padding: 10,
-                marginBottom: 10
-              }
-            },
-            /* @__PURE__ */ import_react14.default.createElement("div", { style: META }, [evidence.path, evidence.mode, evidence.version?.slice(0, 12)].filter(Boolean).join(" · ")),
-            /* @__PURE__ */ import_react14.default.createElement(
-              Evidence,
-              {
-                label: bi("实际发送的提示词（脱敏）", "Rendered prompt (redacted)"),
-                value: evidence.text,
-                open: sessionReturn === "workflows"
-              }
-            )
-          ) : /* @__PURE__ */ import_react14.default.createElement("p", { style: META }, bi(
+              label: bi("实际发送的提示词（脱敏）", "Rendered prompt (redacted)"),
+              value: evidence.text,
+              open: sessionReturn === "workflows"
+            }
+          )) : /* @__PURE__ */ import_react14.default.createElement("p", { className: META_CLS }, bi(
             "该会话没有归档实际提示词。",
             "No rendered prompt was archived for this session."
           )), task && /* @__PURE__ */ import_react14.default.createElement(
@@ -3992,39 +3228,23 @@ window.__ModuleLoader__.load({
               label: bi("执行结论", "Outcome"),
               value: attempt ? attempt.output ?? attempt.error : task.session_id === detail.meta.id ? task.output ?? task.error : null
             }
-          ), detail.tool_calls?.length > 0 && /* @__PURE__ */ import_react14.default.createElement("details", { style: { margin: "12px 0" } }, /* @__PURE__ */ import_react14.default.createElement("summary", { style: { fontSize: FS.title, fontWeight: 650, cursor: "pointer" } }, `${bi("工具调用", "Tool calls")} · ${detail.tool_calls.length}`), detail.tool_calls.map((call, index) => /* @__PURE__ */ import_react14.default.createElement(
+          ), detail.tool_calls?.length > 0 && /* @__PURE__ */ import_react14.default.createElement("details", { className: "my-3" }, /* @__PURE__ */ import_react14.default.createElement("summary", { className: "text-[13px] font-[650] cursor-pointer" }, `${bi("工具调用", "Tool calls")} · ${detail.tool_calls.length}`), detail.tool_calls.map((call, index) => /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
               key: index,
-              style: {
-                ...META,
-                borderTop: `1px solid ${T.hairline}`,
-                padding: PAD.rowSub
-              }
+              className: META_CLS + " border-t border-line py-2"
             },
-            /* @__PURE__ */ import_react14.default.createElement("b", { style: { color: T.fg2, marginRight: 8 } }, call.name),
+            /* @__PURE__ */ import_react14.default.createElement("b", { className: "text-muted mr-2" }, call.name),
             duration(call.duration_ms),
-            call.status && /* @__PURE__ */ import_react14.default.createElement("span", { style: { marginLeft: 6 } }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: call.status }))
+            call.status && /* @__PURE__ */ import_react14.default.createElement("span", { className: "ml-1.5" }, /* @__PURE__ */ import_react14.default.createElement(Pill, { s: call.status }))
           ))), /* @__PURE__ */ import_react14.default.createElement("div", null, (detail.timeline ?? []).map((event, index) => /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
               key: index,
-              style: { borderTop: `1px solid ${T.hairline}`, padding: PAD.rowSub }
+              className: "border-t border-line py-2"
             },
-            /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 8, justifyContent: "space-between" } }, /* @__PURE__ */ import_react14.default.createElement("b", { style: { fontSize: FS.meta } }, event.type), /* @__PURE__ */ import_react14.default.createElement("span", { style: META }, event.time ? new Date(event.time).toLocaleTimeString() : "")),
-            /* @__PURE__ */ import_react14.default.createElement(
-              "div",
-              {
-                style: {
-                  fontSize: FS.title,
-                  color: T.fg2,
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  marginTop: 4
-                }
-              },
-              event.summary
-            )
+            /* @__PURE__ */ import_react14.default.createElement("div", { className: "flex gap-2 justify-between" }, /* @__PURE__ */ import_react14.default.createElement("b", { className: "text-[12px]" }, event.type), /* @__PURE__ */ import_react14.default.createElement("span", { className: META_CLS }, event.time ? new Date(event.time).toLocaleTimeString() : "")),
+            /* @__PURE__ */ import_react14.default.createElement("div", { className: "text-[13px] text-muted whitespace-pre-wrap [overflow-wrap:anywhere] mt-1" }, event.summary)
           )), detail.next_offset != null && selectedSession && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onLoadMore }, bi("加载更多事件", "Load more events"))));
         }
         function Sessions() {
@@ -4061,12 +3281,7 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react14.default.createElement(
             "div",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "minmax(0, .9fr) minmax(0, 1.3fr)",
-                gap: 18,
-                alignItems: "start"
-              }
+              className: `grid gap-[18px] items-start ${narrow ? "grid-cols-1" : "grid-cols-[minmax(0,.9fr)_minmax(0,1.3fr)]"}`
             },
             /* @__PURE__ */ import_react14.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react14.default.createElement(Section, { title: bi("运行轨迹", "Run traces"), count: sessions.length }, sessions.length ? /* @__PURE__ */ import_react14.default.createElement(
               SessionRunTree,
@@ -4119,84 +3334,14 @@ window.__ModuleLoader__.load({
           const { bi, t, fmtTime: fmtTime2, relTime: relTime2, kindLabel } = useLanguage();
           const isMock = isMockTitle(w.title);
           const title = stripMockPrefix(w.title);
-          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet laep-issue-header" }, /* @__PURE__ */ import_react15.default.createElement("button", { className: "laep-plain-button laep-issue-back", type: "button", onClick: onBack }, "‹ ", bi("工单列表", "Work items")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: "1 1 360px", minWidth: 0 } }, /* @__PURE__ */ import_react15.default.createElement("h1", { className: "laep-issue-title" }, title), /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet laep-issue-header" }, /* @__PURE__ */ import_react15.default.createElement("button", { className: "laep-plain-button laep-issue-back", type: "button", onClick: onBack }, "‹ ", bi("工单列表", "Work items")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "flex gap-2.5 items-start flex-wrap" }, /* @__PURE__ */ import_react15.default.createElement("div", { className: "flex-[1_1_360px] min-w-0" }, /* @__PURE__ */ import_react15.default.createElement("h1", { className: "laep-issue-title" }, title), /* @__PURE__ */ import_react15.default.createElement("div", { className: "flex gap-[7px] flex-wrap items-center" }, /* @__PURE__ */ import_react15.default.createElement(Pill, { s: w.status }), /* @__PURE__ */ import_react15.default.createElement(PriorityChip, { priority: w.priority, size: "md" }), /* @__PURE__ */ import_react15.default.createElement(Pill, { s: kindLabel(w.kind), color: T.fg3 }), isMock && /* @__PURE__ */ import_react15.default.createElement(Pill, { s: bi("模拟数据", "Mock data"), color: T.fg3 })))), w.description && /* @__PURE__ */ import_react15.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("问题描述", "Description")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "mt-2 text-body text-muted whitespace-pre-wrap [overflow-wrap:anywhere] max-w-[760px]" }, w.description)), /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
-              style: { display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }
-            },
-            /* @__PURE__ */ import_react15.default.createElement(Pill, { s: w.status }),
-            /* @__PURE__ */ import_react15.default.createElement(PriorityChip, { priority: w.priority, size: "md" }),
-            /* @__PURE__ */ import_react15.default.createElement(Pill, { s: kindLabel(w.kind), color: T.fg3 }),
-            isMock && /* @__PURE__ */ import_react15.default.createElement(Pill, { s: bi("模拟数据", "Mock data"), color: T.fg3 })
-          ))), w.description && /* @__PURE__ */ import_react15.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react15.default.createElement("summary", null, bi("问题描述", "Description")), /* @__PURE__ */ import_react15.default.createElement(
-            "div",
-            {
-              style: {
-                marginTop: 8,
-                ...TYPO.body,
-                color: T.fg2,
-                whiteSpace: "pre-wrap",
-                overflowWrap: "anywhere",
-                maxWidth: 760
-              }
-            },
-            w.description
-          )), /* @__PURE__ */ import_react15.default.createElement(
-            "div",
-            {
-              style: {
-                display: "flex",
-                gap: 10,
-                alignItems: "center",
-                flexWrap: "wrap",
-                marginTop: 8,
-                ...TYPO.meta,
-                color: T.fg3
-              }
+              className: "flex gap-2.5 items-center flex-wrap mt-2 text-meta text-caption"
             },
             /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("updated")}: ${relTime2(w.updated_at)}`),
-            w.subsystem_tags?.length > 0 && /* @__PURE__ */ import_react15.default.createElement("span", { style: { display: "inline-flex", gap: 5, flexWrap: "wrap" } }, w.subsystem_tags.map((tag) => /* @__PURE__ */ import_react15.default.createElement(TagChip, { key: tag, tag })))
-          ), /* @__PURE__ */ import_react15.default.createElement(
-            "details",
-            {
-              style: {
-                marginTop: 10,
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 4,
-                color: T.fg3
-              }
-            },
-            /* @__PURE__ */ import_react15.default.createElement(
-              "summary",
-              {
-                style: {
-                  cursor: "pointer",
-                  fontSize: 11,
-                  minHeight: 34,
-                  display: "flex",
-                  alignItems: "center"
-                }
-              },
-              bi("创建、来源与技术信息", "Created, source and technical details")
-            ),
-            /* @__PURE__ */ import_react15.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  gap: 12,
-                  flexWrap: "wrap",
-                  fontSize: 11,
-                  paddingBottom: 6
-                }
-              },
-              /* @__PURE__ */ import_react15.default.createElement("span", null, `${bi("工单 ID", "Work item ID")}: ${w.id}`),
-              /* @__PURE__ */ import_react15.default.createElement("span", null, `v${w.version}`),
-              /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("created")}: ${fmtTime2(w.created_at)}`),
-              /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("owner")}: ${w.created_by ?? "system"}`),
-              w.source_ref && /* @__PURE__ */ import_react15.default.createElement("span", null, `${bi("来源", "Source")}: ${w.source_ref.system ?? "—"}${w.source_ref.id ? " · " + w.source_ref.id : ""}`)
-            )
-          ));
+            w.subsystem_tags?.length > 0 && /* @__PURE__ */ import_react15.default.createElement("span", { className: "inline-flex gap-[5px] flex-wrap" }, w.subsystem_tags.map((tag) => /* @__PURE__ */ import_react15.default.createElement(TagChip, { key: tag, tag })))
+          ), /* @__PURE__ */ import_react15.default.createElement("details", { className: "mt-2.5 border-t border-line pt-1 text-caption" }, /* @__PURE__ */ import_react15.default.createElement("summary", { className: "cursor-pointer text-[11px] min-h-[34px] flex items-center" }, bi("创建、来源与技术信息", "Created, source and technical details")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "flex gap-3 flex-wrap text-[11px] pb-1.5" }, /* @__PURE__ */ import_react15.default.createElement("span", null, `${bi("工单 ID", "Work item ID")}: ${w.id}`), /* @__PURE__ */ import_react15.default.createElement("span", null, `v${w.version}`), /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("created")}: ${fmtTime2(w.created_at)}`), /* @__PURE__ */ import_react15.default.createElement("span", null, `${t("owner")}: ${w.created_by ?? "system"}`), w.source_ref && /* @__PURE__ */ import_react15.default.createElement("span", null, `${bi("来源", "Source")}: ${w.source_ref.system ?? "—"}${w.source_ref.id ? " · " + w.source_ref.id : ""}`))));
         }
         function IssueOverviewTab({ w, newestRuns, refreshIssue, onPatch, activePatch, patchReady }) {
           const { allWfs, busy, act, openRun, openTaskSession, selectedTask } = useWorkspace();
@@ -4310,7 +3455,7 @@ window.__ModuleLoader__.load({
           const taskById = new Map(
             newestRuns.flatMap((run) => (run.tasks ?? []).map((task) => [task.id, task]))
           );
-          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(Section, { title: t("conversations"), count: sessionsForIssue.length }, /* @__PURE__ */ import_react15.default.createElement("p", { style: { ...TYPO.meta, color: T.fg3, margin: "0 0 8px" } }, bi("按工作流运行和任务步骤归档", "Grouped by workflow run and task step")), sessionsForIssue.length ? /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(Section, { title: t("conversations"), count: sessionsForIssue.length }, /* @__PURE__ */ import_react15.default.createElement("p", { className: "text-meta text-caption mb-2" }, bi("按工作流运行和任务步骤归档", "Grouped by workflow run and task step")), sessionsForIssue.length ? /* @__PURE__ */ import_react15.default.createElement(
             SessionRunTree,
             {
               sessions: sessionsForIssue,
@@ -4337,7 +3482,7 @@ window.__ModuleLoader__.load({
             {
               title: bi("活动时间线", "Activity timeline"),
               count: timelineEvents.length,
-              extra: /* @__PURE__ */ import_react15.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, `${events.length} ${bi("个事件", "events")}`)
+              extra: /* @__PURE__ */ import_react15.default.createElement("span", { className: "text-meta text-caption" }, `${events.length} ${bi("个事件", "events")}`)
             },
             /* @__PURE__ */ import_react15.default.createElement(Timeline, { events: timelineEvents, tasks, empty: t("noHistory") })
           )), /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(Section, { title: bi("操作审计", "Audit trail"), count: audits.length }, audits.length ? audits.map((entry) => /* @__PURE__ */ import_react15.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无相关审计操作。", "No related audit actions.")))));
@@ -4422,7 +3567,7 @@ window.__ModuleLoader__.load({
             ["sessions", bi("会话", "Sessions")],
             ["history", t("history")]
           ];
-          return /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("div", { className: "flex flex-col gap-3" }, /* @__PURE__ */ import_react15.default.createElement(
             IssueHeader,
             {
               w,
@@ -4645,7 +3790,7 @@ window.__ModuleLoader__.load({
             )), !canStart && /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-muted" }, bi(
               "此类型暂无可用工作流，可以先登记工单。",
               "You can save this item now. No workflow is available for this type."
-            )), /* @__PURE__ */ import_react16.default.createElement("details", { className: "laep-disclosure laep-create-advanced" }, /* @__PURE__ */ import_react16.default.createElement("summary", null, bi("高级运行设置", "Advanced run settings")), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields", style: { marginTop: 10 } }, /* @__PURE__ */ import_react16.default.createElement(
+            )), /* @__PURE__ */ import_react16.default.createElement("details", { className: "laep-disclosure laep-create-advanced" }, /* @__PURE__ */ import_react16.default.createElement("summary", null, bi("高级运行设置", "Advanced run settings")), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields mt-2.5" }, /* @__PURE__ */ import_react16.default.createElement(
               Field,
               {
                 label: bi("Git 仓库或项目路径", "Git repository or project path")
@@ -4739,11 +3884,7 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react17.default.createElement(
             "div",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow || section === "webhooks" ? "1fr" : "repeat(2, minmax(0, 1fr))",
-                gap: 16
-              }
+              className: `grid gap-4 ${narrow || section === "webhooks" ? "grid-cols-1" : "grid-cols-2"}`
             },
             section === "gitlab" && /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement(Card, { title: bi("GitLab 项目连接", "GitLab project connection") }, /* @__PURE__ */ import_react17.default.createElement("form", { onSubmit: save }, /* @__PURE__ */ import_react17.default.createElement(
               Field,
@@ -4785,7 +3926,7 @@ window.__ModuleLoader__.load({
             )), gitlabProjects.length > 0 && /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("可访问项目", "Accessible projects") }, /* @__PURE__ */ import_react17.default.createElement(
               "select",
               {
-                style: inputStyle,
+                className: "laep-input",
                 value: value("gitlabProject"),
                 onChange: (event) => act(
                   "gitlab:project",
@@ -4806,7 +3947,7 @@ window.__ModuleLoader__.load({
                 },
                 project.path_with_namespace
               ))
-            )), /* @__PURE__ */ import_react17.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8 } }, /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存连接配置", "Save connection settings")), /* @__PURE__ */ import_react17.default.createElement(
+            )), /* @__PURE__ */ import_react17.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存连接配置", "Save connection settings")), /* @__PURE__ */ import_react17.default.createElement(
               PrimButton,
               {
                 disabled: busy != null,
@@ -4824,7 +3965,7 @@ window.__ModuleLoader__.load({
                 })
               },
               bi("测试连接", "Test connection")
-            )))), /* @__PURE__ */ import_react17.default.createElement(Card, { title: "GitLab Personal Access Token" }, /* @__PURE__ */ import_react17.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 8 } }, bi("当前 Token：", "Current token: ") + (gitlabConfig?.token?.masked ?? bi("未配置", "Not configured"))), /* @__PURE__ */ import_react17.default.createElement(
+            )))), /* @__PURE__ */ import_react17.default.createElement(Card, { title: "GitLab Personal Access Token" }, /* @__PURE__ */ import_react17.default.createElement("div", { className: "text-[11px] text-caption mb-2" }, bi("当前 Token：", "Current token: ") + (gitlabConfig?.token?.masked ?? bi("未配置", "Not configured"))), /* @__PURE__ */ import_react17.default.createElement(
               "form",
               {
                 onSubmit: async (event) => {
@@ -4863,7 +4004,7 @@ window.__ModuleLoader__.load({
                 )
               ),
               /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("安全保存 Token", "Save token securely"))
-            ), gitlabTest && /* @__PURE__ */ import_react17.default.createElement("div", { style: { marginTop: 10, fontSize: FS.meta } }, /* @__PURE__ */ import_react17.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", gitlabTest.project ?? bi("GitLab 连接测试", "GitLab connection test"))), /* @__PURE__ */ import_react17.default.createElement("section", { className: "laep-sheet", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ import_react17.default.createElement(
+            ), gitlabTest && /* @__PURE__ */ import_react17.default.createElement("div", { className: "mt-2.5 text-[12px]" }, /* @__PURE__ */ import_react17.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", gitlabTest.project ?? bi("GitLab 连接测试", "GitLab connection test"))), /* @__PURE__ */ import_react17.default.createElement("section", { className: "laep-sheet col-span-full" }, /* @__PURE__ */ import_react17.default.createElement(
               Section,
               {
                 title: "Merge Requests",
@@ -4882,14 +4023,7 @@ window.__ModuleLoader__.load({
                 "div",
                 {
                   key: request.id,
-                  style: {
-                    borderTop: `1px solid ${T.hairline}`,
-                    padding: PAD.rowSub,
-                    fontSize: FS.meta,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: 10
-                  }
+                  className: "border-t border-line py-2 text-[12px] flex justify-between gap-2.5"
                 },
                 /* @__PURE__ */ import_react17.default.createElement(
                   "a",
@@ -4897,11 +4031,11 @@ window.__ModuleLoader__.load({
                     href: request.web_url,
                     target: "_blank",
                     rel: "noreferrer",
-                    style: { color: T.link }
+                    className: "text-link"
                   },
                   `!${request.iid} ${request.title}`
                 ),
-                /* @__PURE__ */ import_react17.default.createElement("span", { style: { color: T.fg3 } }, request.state)
+                /* @__PURE__ */ import_react17.default.createElement("span", { className: "text-caption" }, request.state)
               )) : /* @__PURE__ */ import_react17.default.createElement(EmptyState, null, bi("没有已加载的 Merge Request。", "No Merge Requests loaded."))
             ))),
             section === "webhooks" && /* @__PURE__ */ import_react17.default.createElement(
@@ -4911,9 +4045,9 @@ window.__ModuleLoader__.load({
                   "Webhook 事件触发规则 (GitLab / GitHub)",
                   "Webhook Trigger Rules (GitLab / GitHub)"
                 ),
-                style: { gridColumn: "1 / -1" }
+                className: "col-span-full"
               },
-              /* @__PURE__ */ import_react17.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginBottom: 10 } }, bi(
+              /* @__PURE__ */ import_react17.default.createElement("div", { className: "text-[11px] text-caption mb-2.5" }, bi(
                 "入口：POST /laep/api/webhooks/gitlab 与 POST /laep/api/webhooks/github（支持签名校验、delivery_id 幂等去重；GitHub 保持只读）。",
                 "Endpoints: POST /laep/api/webhooks/gitlab and POST /laep/api/webhooks/github (signature verified, delivery_id deduplicated; GitHub stays read-only)."
               )),
@@ -4938,18 +4072,14 @@ window.__ModuleLoader__.load({
                       })
                     );
                   },
-                  style: {
-                    display: "grid",
-                    gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))",
-                    gap: 10
-                  }
+                  className: `grid gap-2.5 ${narrow ? "grid-cols-1" : "grid-cols-3"}`
                 },
                 /* @__PURE__ */ import_react17.default.createElement(Field, { label: bi("默认领域包", "Default Domain Pack") }, /* @__PURE__ */ import_react17.default.createElement(
                   "select",
                   {
                     name: "default_pack_id",
                     defaultValue: webhookRules?.default_pack_id ?? "generic",
-                    style: inputStyle
+                    className: "laep-input"
                   },
                   packs.map((p) => /* @__PURE__ */ import_react17.default.createElement("option", { key: p.id, value: p.id }, `${p.name} (${p.id})`))
                 )),
@@ -4958,7 +4088,7 @@ window.__ModuleLoader__.load({
                   {
                     name: "default_workflow_id",
                     defaultValue: webhookRules?.default_workflow_id ?? "repo.issue-fix",
-                    style: inputStyle
+                    className: "laep-input"
                   },
                   allWfs.map((w) => /* @__PURE__ */ import_react17.default.createElement("option", { key: `${w.id}@${w.version}`, value: w.id }, `${w.name} (${w.id})`))
                 )),
@@ -4972,98 +4102,51 @@ window.__ModuleLoader__.load({
                 /* @__PURE__ */ import_react17.default.createElement(
                   "div",
                   {
-                    style: {
-                      gridColumn: "1 / -1",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 16,
-                      flexWrap: "wrap"
-                    }
+                    className: "col-span-full flex items-center gap-4 flex-wrap"
                   },
-                  /* @__PURE__ */ import_react17.default.createElement(
-                    "label",
+                  /* @__PURE__ */ import_react17.default.createElement("label", { className: "inline-flex items-center gap-[5px] text-[12px]" }, /* @__PURE__ */ import_react17.default.createElement(
+                    "input",
                     {
-                      style: {
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 5,
-                        fontSize: 12
-                      }
-                    },
-                    /* @__PURE__ */ import_react17.default.createElement(
-                      "input",
-                      {
-                        type: "checkbox",
-                        name: "enabled",
-                        defaultChecked: webhookRules?.enabled ?? true
-                      }
-                    ),
-                    bi("启用 Webhook 自动触发", "Enable Webhook triggers")
-                  ),
-                  /* @__PURE__ */ import_react17.default.createElement(
-                    "label",
+                      type: "checkbox",
+                      name: "enabled",
+                      defaultChecked: webhookRules?.enabled ?? true
+                    }
+                  ), bi("启用 Webhook 自动触发", "Enable Webhook triggers")),
+                  /* @__PURE__ */ import_react17.default.createElement("label", { className: "inline-flex items-center gap-[5px] text-[12px]" }, /* @__PURE__ */ import_react17.default.createElement(
+                    "input",
                     {
-                      style: {
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 5,
-                        fontSize: 12
-                      }
-                    },
-                    /* @__PURE__ */ import_react17.default.createElement(
-                      "input",
-                      {
-                        type: "checkbox",
-                        name: "auto_start_workflow",
-                        defaultChecked: webhookRules?.auto_start_workflow ?? true
-                      }
-                    ),
-                    bi(
-                      "创建工单后自动启动 Run",
-                      "Auto-start Run on WorkItem creation"
-                    )
-                  ),
-                  /* @__PURE__ */ import_react17.default.createElement("span", { style: { flex: 1 } }),
+                      type: "checkbox",
+                      name: "auto_start_workflow",
+                      defaultChecked: webhookRules?.auto_start_workflow ?? true
+                    }
+                  ), bi(
+                    "创建工单后自动启动 Run",
+                    "Auto-start Run on WorkItem creation"
+                  )),
+                  /* @__PURE__ */ import_react17.default.createElement("span", { className: "flex-1" }),
                   /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存 Webhook 规则", "Save Webhook rules"))
                 )
               ),
-              webhookLogs.length > 0 && /* @__PURE__ */ import_react17.default.createElement(
+              webhookLogs.length > 0 && /* @__PURE__ */ import_react17.default.createElement("div", { className: "mt-3 border-t border-line pt-2" }, /* @__PURE__ */ import_react17.default.createElement("b", { className: "text-[11px] text-muted" }, bi(
+                `最近 Webhook 投递 (${webhookLogs.length})`,
+                `Recent deliveries (${webhookLogs.length})`
+              )), webhookLogs.slice(0, 20).map((entry, idx) => /* @__PURE__ */ import_react17.default.createElement(
                 "div",
                 {
-                  style: {
-                    marginTop: 12,
-                    borderTop: `1px solid ${T.hairline}`,
-                    paddingTop: 8
-                  }
+                  key: entry.id ?? entry.delivery_id ?? idx,
+                  className: "flex gap-2 text-[11px] py-1 text-muted"
                 },
-                /* @__PURE__ */ import_react17.default.createElement("b", { style: { fontSize: 11, color: T.fg2 } }, bi(
-                  `最近 Webhook 投递 (${webhookLogs.length})`,
-                  `Recent deliveries (${webhookLogs.length})`
-                )),
-                webhookLogs.slice(0, 20).map((entry, idx) => /* @__PURE__ */ import_react17.default.createElement(
-                  "div",
+                /* @__PURE__ */ import_react17.default.createElement("span", null, entry.provider),
+                /* @__PURE__ */ import_react17.default.createElement("span", null, entry.event),
+                /* @__PURE__ */ import_react17.default.createElement(
+                  Pill,
                   {
-                    key: entry.id ?? entry.delivery_id ?? idx,
-                    style: {
-                      display: "flex",
-                      gap: 8,
-                      fontSize: 11,
-                      padding: "4px 0",
-                      color: T.fg2
-                    }
-                  },
-                  /* @__PURE__ */ import_react17.default.createElement("span", null, entry.provider),
-                  /* @__PURE__ */ import_react17.default.createElement("span", null, entry.event),
-                  /* @__PURE__ */ import_react17.default.createElement(
-                    Pill,
-                    {
-                      s: entry.status === "processed" ? "succeeded" : "skipped"
-                    }
-                  ),
-                  /* @__PURE__ */ import_react17.default.createElement("span", { style: { color: T.fg3 } }, entry.summary || entry.action),
-                  /* @__PURE__ */ import_react17.default.createElement("span", { style: { marginLeft: "auto", color: T.fg3 } }, fmtTime2(entry.received_at))
-                ))
-              )
+                    s: entry.status === "processed" ? "succeeded" : "skipped"
+                  }
+                ),
+                /* @__PURE__ */ import_react17.default.createElement("span", { className: "text-caption" }, entry.summary || entry.action),
+                /* @__PURE__ */ import_react17.default.createElement("span", { className: "ms-auto text-caption" }, fmtTime2(entry.received_at))
+              )))
             )
           );
         }
@@ -5079,7 +4162,7 @@ window.__ModuleLoader__.load({
             ["gitlab", "GitLab"],
             ["webhooks", "Webhooks"]
           ];
-          return /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react18.default.createElement(
+          return /* @__PURE__ */ import_react18.default.createElement("div", { className: "flex flex-col gap-4" }, /* @__PURE__ */ import_react18.default.createElement(
             TabBar,
             {
               tabs,
@@ -5090,13 +4173,9 @@ window.__ModuleLoader__.load({
           ), section !== "general" ? /* @__PURE__ */ import_react18.default.createElement(GitLabSettings, { section }) : /* @__PURE__ */ import_react18.default.createElement(
             "div",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "1fr 1fr",
-                gap: 12
-              }
+              className: `grid gap-3 ${narrow ? "grid-cols-1" : "grid-cols-2"}`
             },
-            /* @__PURE__ */ import_react18.default.createElement(Card, { title: bi("自动化控制", "Automation Control") }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react18.default.createElement("b", { style: { fontSize: FS.title } }, "Automatic AI Fix"), /* @__PURE__ */ import_react18.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+            /* @__PURE__ */ import_react18.default.createElement(Card, { title: bi("自动化控制", "Automation Control") }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "flex flex-col gap-2.5" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "flex-1" }, /* @__PURE__ */ import_react18.default.createElement("b", { className: "text-[13px]" }, "Automatic AI Fix"), /* @__PURE__ */ import_react18.default.createElement("div", { className: "text-[11px] text-caption" }, bi(
               "允许定时任务创建并启动 AI 修复 Workflow",
               "Allow schedules to create and start AI-fix workflows"
             ))), /* @__PURE__ */ import_react18.default.createElement(Pill, { s: automation.auto_fix_enabled ? "enabled" : "disabled" }), /* @__PURE__ */ import_react18.default.createElement(
@@ -5114,11 +4193,11 @@ window.__ModuleLoader__.load({
                 })
               },
               automation.auto_fix_enabled ? bi("关闭", "Disable") : bi("开启", "Enable")
-            )), /* @__PURE__ */ import_react18.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+            )), /* @__PURE__ */ import_react18.default.createElement("div", { className: "text-[11px] text-caption" }, bi(
               "此开关只控制自动调度；人工启动的 Workflow 不受影响。",
               "This switch only controls automatic schedules; manually started Workflows are unaffected."
             )))),
-            /* @__PURE__ */ import_react18.default.createElement(Card, { title: bi("运行时与安全边界", "Runtime & Safety") }, /* @__PURE__ */ import_react18.default.createElement("div", { style: { fontSize: 11, color: T.fg3, lineHeight: 1.6 } }, bi(
+            /* @__PURE__ */ import_react18.default.createElement(Card, { title: bi("运行时与安全边界", "Runtime & Safety") }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "text-[11px] text-caption leading-[1.6]" }, bi(
               "Agent 通过 DSH Harness Tool Context 执行；HTTP API 默认不执行 Agent。GitHub 上游自动化只读；异步投递与发件箱操作统一在「可观测性」页管理。",
               "Agents run through the DSH Harness tool context; HTTP APIs do not execute Agents by default. GitHub upstream is read-only for automation; background Outbox queue controls live under Observability."
             )))
@@ -5174,17 +4253,17 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react19.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "laep-list-toolbar" }, /* @__PURE__ */ import_react19.default.createElement(
             "div",
             {
-              className: "laep-segments",
+              className: "inline-flex items-center flex-wrap gap-0.5 p-[3px] bg-inset border border-line rounded-lg max-w-full mb-0",
               role: "group",
-              "aria-label": bi("调度页面", "Schedule view"),
-              style: { marginBottom: 0 }
+              "aria-label": bi("调度页面", "Schedule view")
             },
             /* @__PURE__ */ import_react19.default.createElement(
               "button",
               {
                 type: "button",
                 "aria-pressed": tab === "schedules",
-                onClick: () => setTab("schedules")
+                onClick: () => setTab("schedules"),
+                className: "border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap py-[5px] px-2.5 text-muted rounded-md text-[12px] font-medium transition-[background-color,color,box-shadow] duration-[120ms] hover:text-ink aria-[pressed=true]:bg-paper aria-[pressed=true]:text-ink aria-[pressed=true]:font-semibold aria-[pressed=true]:shadow-[var(--wb-shadow-seg)]"
               },
               bi("调度任务", "Schedules")
             ),
@@ -5193,7 +4272,8 @@ window.__ModuleLoader__.load({
               {
                 type: "button",
                 "aria-pressed": tab === "history",
-                onClick: () => setTab("history")
+                onClick: () => setTab("history"),
+                className: "border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap py-[5px] px-2.5 text-muted rounded-md text-[12px] font-medium transition-[background-color,color,box-shadow] duration-[120ms] hover:text-ink aria-[pressed=true]:bg-paper aria-[pressed=true]:text-ink aria-[pressed=true]:font-semibold aria-[pressed=true]:shadow-[var(--wb-shadow-seg)]"
               },
               bi("执行历史", "Execution history")
             )
@@ -5201,7 +4281,7 @@ window.__ModuleLoader__.load({
             PrimButton,
             {
               variant: "primary",
-              style: { marginInlineStart: "auto" },
+              className: "ms-auto",
               onClick: () => {
                 setEditingSchedule(null);
                 setShowEditor(true);
@@ -5211,12 +4291,7 @@ window.__ModuleLoader__.load({
           )), tab === "schedules" && /* @__PURE__ */ import_react19.default.createElement(
             "div",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow || !showEditor ? "1fr" : "minmax(0, 1.4fr) minmax(280px, .85fr)",
-                gap: 20,
-                alignItems: "start"
-              }
+              className: `grid gap-5 items-start ${narrow || !showEditor ? "grid-cols-1" : "grid-cols-[minmax(0,1.4fr)_minmax(280px,.85fr)]"}`
             },
             /* @__PURE__ */ import_react19.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react19.default.createElement(
               Section,
@@ -5228,104 +4303,67 @@ window.__ModuleLoader__.load({
                 "div",
                 {
                   key: x.id,
-                  style: {
-                    borderTop: `1px solid ${T.hairline}`,
-                    padding: PAD.row,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6
-                  }
+                  className: "border-t border-line py-[11px] flex flex-col gap-1.5"
                 },
-                /* @__PURE__ */ import_react19.default.createElement(
-                  "div",
+                /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react19.default.createElement("b", { className: "text-[13px]" }, x.name), /* @__PURE__ */ import_react19.default.createElement(Pill, { s: x.enabled ? "running" : "paused" }), /* @__PURE__ */ import_react19.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react19.default.createElement(
+                  PrimButton,
                   {
-                    style: {
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap"
+                    disabled: busy != null,
+                    onClick: () => {
+                      setEditingSchedule(x);
+                      setShowEditor(true);
                     }
                   },
-                  /* @__PURE__ */ import_react19.default.createElement("b", { style: { fontSize: FS.title } }, x.name),
-                  /* @__PURE__ */ import_react19.default.createElement(Pill, { s: x.enabled ? "running" : "paused" }),
-                  /* @__PURE__ */ import_react19.default.createElement("span", { style: { flex: 1 } }),
-                  /* @__PURE__ */ import_react19.default.createElement(
-                    PrimButton,
-                    {
-                      disabled: busy != null,
-                      onClick: () => {
-                        setEditingSchedule(x);
-                        setShowEditor(true);
+                  bi("编辑", "Edit")
+                ), /* @__PURE__ */ import_react19.default.createElement(
+                  PrimButton,
+                  {
+                    disabled: busy != null,
+                    onClick: () => act(
+                      "schedule:run:" + x.id,
+                      () => api(`schedules/${x.id}/run`, { body: {} })
+                    )
+                  },
+                  bi("立即执行", "Run now")
+                ), /* @__PURE__ */ import_react19.default.createElement(
+                  PrimButton,
+                  {
+                    disabled: busy != null,
+                    onClick: () => act(
+                      "schedule:toggle:" + x.id,
+                      () => api(`schedules/${x.id}`, {
+                        body: { enabled: !x.enabled }
+                      })
+                    )
+                  },
+                  x.enabled ? t("pause") : bi("启用", "Enable")
+                ), /* @__PURE__ */ import_react19.default.createElement(
+                  PrimButton,
+                  {
+                    disabled: busy != null,
+                    onClick: () => {
+                      if (confirm(
+                        bi(
+                          "删除该调度配置？不会删除 DSH 原生任务。",
+                          "Delete this schedule? The native DSH task will not be deleted."
+                        )
+                      )) {
+                        act(
+                          "schedule:delete:" + x.id,
+                          () => api(`schedules/${x.id}`, {
+                            method: "DELETE"
+                          })
+                        );
                       }
-                    },
-                    bi("编辑", "Edit")
-                  ),
-                  /* @__PURE__ */ import_react19.default.createElement(
-                    PrimButton,
-                    {
-                      disabled: busy != null,
-                      onClick: () => act(
-                        "schedule:run:" + x.id,
-                        () => api(`schedules/${x.id}/run`, { body: {} })
-                      )
-                    },
-                    bi("立即执行", "Run now")
-                  ),
-                  /* @__PURE__ */ import_react19.default.createElement(
-                    PrimButton,
-                    {
-                      disabled: busy != null,
-                      onClick: () => act(
-                        "schedule:toggle:" + x.id,
-                        () => api(`schedules/${x.id}`, {
-                          body: { enabled: !x.enabled }
-                        })
-                      )
-                    },
-                    x.enabled ? t("pause") : bi("启用", "Enable")
-                  ),
-                  /* @__PURE__ */ import_react19.default.createElement(
-                    PrimButton,
-                    {
-                      disabled: busy != null,
-                      onClick: () => {
-                        if (confirm(
-                          bi(
-                            "删除该调度配置？不会删除 DSH 原生任务。",
-                            "Delete this schedule? The native DSH task will not be deleted."
-                          )
-                        )) {
-                          act(
-                            "schedule:delete:" + x.id,
-                            () => api(`schedules/${x.id}`, {
-                              method: "DELETE"
-                            })
-                          );
-                        }
-                      }
-                    },
-                    t("delete")
-                  )
-                ),
-                /* @__PURE__ */ import_react19.default.createElement("div", { style: { fontSize: 11, color: T.fg3 } }, (x.kind === "interval" ? bi(
+                    }
+                  },
+                  t("delete")
+                )),
+                /* @__PURE__ */ import_react19.default.createElement("div", { className: "text-[11px] text-caption" }, (x.kind === "interval" ? bi(
                   `每 ${x.interval_minutes} 分钟`,
                   `Every ${x.interval_minutes} min`
                 ) : `Cron ${x.cron}`) + ` · ${x.timezone} · ` + (x.target_type === "workflow" ? `Workflow ${x.workflow_id}@${x.workflow_version}` : `DSH Schedule Task ${x.dsh_task_id}`)),
-                /* @__PURE__ */ import_react19.default.createElement(
-                  "div",
-                  {
-                    style: {
-                      display: "flex",
-                      gap: 14,
-                      flexWrap: "wrap",
-                      fontSize: 11,
-                      color: T.fg3
-                    }
-                  },
-                  /* @__PURE__ */ import_react19.default.createElement("span", null, bi("下次：", "Next: ") + (x.retry_at ?? x.next_run_at ? fmtTime2(x.retry_at ?? x.next_run_at) : t("pause"))),
-                  /* @__PURE__ */ import_react19.default.createElement("span", null, bi("上次：", "Previous: ") + (x.last_run_at ? fmtTime2(x.last_run_at) : bi("从未执行", "Never run"))),
-                  /* @__PURE__ */ import_react19.default.createElement("span", null, bi("结果：", "Result: ") + x.last_status + (x.last_error ? " · " + x.last_error : ""))
-                )
+                /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex gap-3.5 flex-wrap text-[11px] text-caption" }, /* @__PURE__ */ import_react19.default.createElement("span", null, bi("下次：", "Next: ") + (x.retry_at ?? x.next_run_at ? fmtTime2(x.retry_at ?? x.next_run_at) : t("pause"))), /* @__PURE__ */ import_react19.default.createElement("span", null, bi("上次：", "Previous: ") + (x.last_run_at ? fmtTime2(x.last_run_at) : bi("从未执行", "Never run"))), /* @__PURE__ */ import_react19.default.createElement("span", null, bi("结果：", "Result: ") + x.last_status + (x.last_error ? " · " + x.last_error : "")))
               )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi(
                 "暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。",
                 "No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools."
@@ -5352,7 +4390,7 @@ window.__ModuleLoader__.load({
                 {
                   name: "target_type",
                   defaultValue: editingSchedule?.target_type ?? "workflow",
-                  style: inputStyle
+                  className: "laep-input"
                 },
                 /* @__PURE__ */ import_react19.default.createElement("option", { value: "workflow" }, bi(
                   "LAEP Workflow（推荐）",
@@ -5364,7 +4402,7 @@ window.__ModuleLoader__.load({
                 {
                   name: "workflow_ref",
                   defaultValue: editingSchedule ? `${editingSchedule.workflow_id}@${editingSchedule.workflow_version}` : void 0,
-                  style: inputStyle
+                  className: "laep-input"
                 },
                 wfs.map((w) => /* @__PURE__ */ import_react19.default.createElement(
                   "option",
@@ -5388,7 +4426,7 @@ window.__ModuleLoader__.load({
                   {
                     name: "dsh_task_id",
                     defaultValue: editingSchedule?.dsh_task_id ?? void 0,
-                    style: inputStyle
+                    className: "laep-input"
                   },
                   dshSchedules.items.map((x) => /* @__PURE__ */ import_react19.default.createElement("option", { key: x.id, value: x.id }, `${x.title} · ${x.id}`))
                 ) : /* @__PURE__ */ import_react19.default.createElement(
@@ -5414,7 +4452,7 @@ window.__ModuleLoader__.load({
                 {
                   name: "kind",
                   defaultValue: editingSchedule?.kind ?? "interval",
-                  style: inputStyle
+                  className: "laep-input"
                 },
                 /* @__PURE__ */ import_react19.default.createElement("option", { value: "interval" }, bi("固定间隔", "Interval")),
                 /* @__PURE__ */ import_react19.default.createElement("option", { value: "cron" }, bi("Cron 表达式", "Cron expression"))
@@ -5454,14 +4492,14 @@ window.__ModuleLoader__.load({
                   name: "description",
                   defaultValue: editingSchedule?.description ?? "",
                   rows: 2,
-                  style: inputStyle
+                  className: "laep-input"
                 }
               )), /* @__PURE__ */ import_react19.default.createElement(Field, { label: bi("错过执行时间", "Misfire policy") }, /* @__PURE__ */ import_react19.default.createElement(
                 "select",
                 {
                   name: "misfire_policy",
                   defaultValue: editingSchedule?.misfire_policy ?? "fire_once",
-                  style: inputStyle
+                  className: "laep-input"
                 },
                 /* @__PURE__ */ import_react19.default.createElement("option", { value: "fire_once" }, bi("恢复后补执行一次", "Fire once after recovery")),
                 /* @__PURE__ */ import_react19.default.createElement("option", { value: "skip" }, bi("跳过过期执行", "Skip missed runs"))
@@ -5474,10 +4512,10 @@ window.__ModuleLoader__.load({
                   max: 10,
                   defaultValue: editingSchedule?.max_retries ?? 2
                 }
-              )), /* @__PURE__ */ import_react19.default.createElement("div", { style: { fontSize: 11, color: T.fg3, marginBottom: 10 } }, bi(
+              )), /* @__PURE__ */ import_react19.default.createElement("div", { className: "text-[11px] text-caption mb-2.5" }, bi(
                 "调度定义、租约和运行历史由 LAEP 持久化。Workflow 目标会创建 LAEP WorkItem / Run；Agent 执行仍必须通过 DSH Harness。",
                 "Schedule definitions, leases and run history are persisted by LAEP. Workflow targets create a WorkItem / Run; Agent execution still requires DSH Harness."
-              )), /* @__PURE__ */ import_react19.default.createElement("div", { style: { display: "flex", gap: 8 } }, /* @__PURE__ */ import_react19.default.createElement(
+              )), /* @__PURE__ */ import_react19.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react19.default.createElement(
                 PrimButton,
                 {
                   variant: "primary",
@@ -5506,20 +4544,13 @@ window.__ModuleLoader__.load({
               "div",
               {
                 key: x.id,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: PAD.rowSub,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  flexWrap: "wrap"
-                }
+                className: "border-t border-line py-2 flex gap-2 items-center flex-wrap"
               },
-              /* @__PURE__ */ import_react19.default.createElement("b", { style: { fontSize: FS.title } }, x.schedule_id),
+              /* @__PURE__ */ import_react19.default.createElement("b", { className: "text-[13px]" }, x.schedule_id),
               /* @__PURE__ */ import_react19.default.createElement(Pill, { s: x.status }),
-              /* @__PURE__ */ import_react19.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, fmtTime2(x.started_at)),
-              /* @__PURE__ */ import_react19.default.createElement("span", { style: { flex: 1 } }),
-              /* @__PURE__ */ import_react19.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, x.error ?? x.result?.summary ?? "")
+              /* @__PURE__ */ import_react19.default.createElement("span", { className: "text-[12px] text-caption" }, fmtTime2(x.started_at)),
+              /* @__PURE__ */ import_react19.default.createElement("span", { className: "flex-1" }),
+              /* @__PURE__ */ import_react19.default.createElement("span", { className: "text-[12px] text-caption" }, x.error ?? x.result?.summary ?? "")
             )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi("暂无调度执行记录。", "No schedule execution records."))
           )));
         }
@@ -5546,16 +4577,9 @@ window.__ModuleLoader__.load({
               "div",
               {
                 key: k,
-                style: {
-                  display: "grid",
-                  gridTemplateColumns: "minmax(0, 128px) minmax(0, 1fr) 48px",
-                  gap: 10,
-                  alignItems: "center",
-                  padding: "6px 0",
-                  borderTop: `1px solid ${T.hairline}`
-                }
+                className: "grid grid-cols-[minmax(0,128px)_minmax(0,1fr)_48px] gap-2.5 items-center py-1.5 border-t border-line"
               },
-              /* @__PURE__ */ import_react20.default.createElement("span", { style: { ...TYPO.meta, color: T.fg2 } }, labeler(k)),
+              /* @__PURE__ */ import_react20.default.createElement("span", { className: "text-meta text-muted" }, labeler(k)),
               /* @__PURE__ */ import_react20.default.createElement(
                 Meter,
                 {
@@ -5564,77 +4588,18 @@ window.__ModuleLoader__.load({
                   color: STATUS_META[k]?.color ?? T.accent
                 }
               ),
-              /* @__PURE__ */ import_react20.default.createElement(
-                "span",
-                {
-                  style: {
-                    ...TYPO.meta,
-                    color: T.fg,
-                    fontWeight: 600,
-                    textAlign: "right",
-                    fontVariantNumeric: "tabular-nums"
-                  }
-                },
-                v
-              )
-            )) : /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("noData"))));
+              /* @__PURE__ */ import_react20.default.createElement("span", { className: "text-meta text-ink font-semibold text-right tabular-nums" }, v)
+            )) : /* @__PURE__ */ import_react20.default.createElement("div", { className: "text-meta text-caption" }, t("noData"))));
           };
-          return /* @__PURE__ */ import_react20.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react20.default.createElement(KpiStrip, { columns: narrow ? 2 : 4 }, metrics.map((metric) => /* @__PURE__ */ import_react20.default.createElement(Kpi, { key: metric.label, label: metric.label, value: metric.value ?? "—" }))), /* @__PURE__ */ import_react20.default.createElement(
-            "div",
+          return /* @__PURE__ */ import_react20.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react20.default.createElement(KpiStrip, { columns: narrow ? 2 : 4 }, metrics.map((metric) => /* @__PURE__ */ import_react20.default.createElement(Kpi, { key: metric.label, label: metric.label, value: metric.value ?? "—" }))), /* @__PURE__ */ import_react20.default.createElement("div", { className: `grid gap-[18px] ${narrow ? "grid-cols-1" : "grid-cols-2"}` }, bars(t("workItemStatus"), a.work_items?.by_status, statusLabel2), bars(t("runStatus"), a.runs?.by_status, statusLabel2), bars(t("taskStatus"), a.tasks?.by_status, statusLabel2), /* @__PURE__ */ import_react20.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react20.default.createElement(Section, { title: t("qualityChecks") }, a.quality_checks?.total == null ? /* @__PURE__ */ import_react20.default.createElement("div", { className: "text-meta text-caption" }, t("noData")) : /* @__PURE__ */ import_react20.default.createElement(import_react20.default.Fragment, null, /* @__PURE__ */ import_react20.default.createElement("div", { className: "flex justify-between items-baseline mb-2" }, /* @__PURE__ */ import_react20.default.createElement("span", { className: "text-meta text-muted" }, t("passRate")), /* @__PURE__ */ import_react20.default.createElement("span", { className: "text-[18px] font-bold text-ok tabular-nums" }, a.quality_checks.pass_rate == null ? "—" : `${a.quality_checks.pass_rate}%`)), /* @__PURE__ */ import_react20.default.createElement(
+            Meter,
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "1fr 1fr",
-                gap: 18
-              }
-            },
-            bars(t("workItemStatus"), a.work_items?.by_status, statusLabel2),
-            bars(t("runStatus"), a.runs?.by_status, statusLabel2),
-            bars(t("taskStatus"), a.tasks?.by_status, statusLabel2),
-            /* @__PURE__ */ import_react20.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react20.default.createElement(Section, { title: t("qualityChecks") }, a.quality_checks?.total == null ? /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("noData")) : /* @__PURE__ */ import_react20.default.createElement(import_react20.default.Fragment, null, /* @__PURE__ */ import_react20.default.createElement(
-              "div",
-              {
-                style: {
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "baseline",
-                  marginBottom: 8
-                }
-              },
-              /* @__PURE__ */ import_react20.default.createElement("span", { style: { ...TYPO.meta, color: T.fg2 } }, t("passRate")),
-              /* @__PURE__ */ import_react20.default.createElement(
-                "span",
-                {
-                  style: {
-                    fontSize: 18,
-                    fontWeight: 700,
-                    color: T.ok,
-                    fontVariantNumeric: "tabular-nums"
-                  }
-                },
-                a.quality_checks.pass_rate == null ? "—" : `${a.quality_checks.pass_rate}%`
-              )
-            ), /* @__PURE__ */ import_react20.default.createElement(
-              Meter,
-              {
-                value: Number(a.quality_checks.pass_rate) || 0,
-                max: 100,
-                color: T.ok,
-                height: 8
-              }
-            ), /* @__PURE__ */ import_react20.default.createElement(
-              "div",
-              {
-                style: {
-                  ...TYPO.meta,
-                  color: T.fg3,
-                  marginTop: 8,
-                  fontVariantNumeric: "tabular-nums"
-                }
-              },
-              `${t("checkCount")} ${a.quality_checks.total}`
-            ))))
-          ), /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("analyticsNote")));
+              value: Number(a.quality_checks.pass_rate) || 0,
+              max: 100,
+              color: T.ok,
+              height: 8
+            }
+          ), /* @__PURE__ */ import_react20.default.createElement("div", { className: "text-meta text-caption mt-2 tabular-nums" }, `${t("checkCount")} ${a.quality_checks.total}`))))), /* @__PURE__ */ import_react20.default.createElement("div", { className: "text-meta text-caption" }, t("analyticsNote")));
         }
 
         // client-src/knowledge.jsx
@@ -5652,12 +4617,7 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react21.default.createElement(
             "div",
             {
-              style: {
-                display: "grid",
-                gridTemplateColumns: narrow ? "1fr" : "minmax(0,1.4fr) minmax(280px,.8fr)",
-                gap: 20,
-                alignItems: "start"
-              }
+              className: `grid gap-5 items-start ${narrow ? "grid-cols-1" : "grid-cols-[minmax(0,1.4fr)_minmax(280px,.8fr)]"}`
             },
             /* @__PURE__ */ import_react21.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react21.default.createElement(
               Section,
@@ -5671,7 +4631,7 @@ window.__ModuleLoader__.load({
                     value: query,
                     onChange: (e) => setQuery(e.target.value),
                     placeholder: bi("搜索知识条目…", "Search knowledge entries…"),
-                    style: { maxWidth: 220 }
+                    className: "laep-input max-w-[220px]"
                   }
                 )
               },
@@ -5679,83 +4639,42 @@ window.__ModuleLoader__.load({
                 "div",
                 {
                   key: k.id,
-                  style: { borderTop: `1px solid ${T.hairline}`, padding: PAD.row }
+                  className: "border-t border-line py-[11px]"
                 },
-                /* @__PURE__ */ import_react21.default.createElement(
-                  "div",
+                /* @__PURE__ */ import_react21.default.createElement("div", { className: "flex gap-2 items-center flex-wrap" }, /* @__PURE__ */ import_react21.default.createElement("b", { className: "text-[13px]" }, k.title), /* @__PURE__ */ import_react21.default.createElement(Pill, { s: k.status }), /* @__PURE__ */ import_react21.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react21.default.createElement("span", { className: "text-[11px] text-caption" }, k.category)),
+                /* @__PURE__ */ import_react21.default.createElement("div", { className: "text-[12px] text-muted leading-[1.55] whitespace-pre-wrap mt-[5px]" }, String(k.content).slice(0, 500)),
+                /* @__PURE__ */ import_react21.default.createElement("div", { className: "flex gap-[5px] flex-wrap items-center mt-1.5" }, (k.tags ?? []).map((tag) => /* @__PURE__ */ import_react21.default.createElement(TagChip, { key: tag, tag, compact: true })), /* @__PURE__ */ import_react21.default.createElement("span", { className: "flex-1" }), k.status === "draft" && /* @__PURE__ */ import_react21.default.createElement(
+                  PrimButton,
                   {
-                    style: {
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "center",
-                      flexWrap: "wrap"
-                    }
+                    onClick: () => act(
+                      "knowledge:approve:" + k.id,
+                      () => api(`knowledge/${k.id}/approve`, {
+                        body: { actor: "maintainer" }
+                      })
+                    )
                   },
-                  /* @__PURE__ */ import_react21.default.createElement("b", { style: { fontSize: FS.title } }, k.title),
-                  /* @__PURE__ */ import_react21.default.createElement(Pill, { s: k.status }),
-                  /* @__PURE__ */ import_react21.default.createElement("span", { style: { flex: 1 } }),
-                  /* @__PURE__ */ import_react21.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, k.category)
-                ),
-                /* @__PURE__ */ import_react21.default.createElement(
-                  "div",
+                  bi("批准发布", "Approve and publish")
+                ), k.status !== "archived" && /* @__PURE__ */ import_react21.default.createElement(
+                  PrimButton,
                   {
-                    style: {
-                      fontSize: 12,
-                      color: T.fg2,
-                      lineHeight: 1.55,
-                      whiteSpace: "pre-wrap",
-                      marginTop: 5
-                    }
-                  },
-                  String(k.content).slice(0, 500)
-                ),
-                /* @__PURE__ */ import_react21.default.createElement(
-                  "div",
-                  {
-                    style: {
-                      display: "flex",
-                      gap: 5,
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      marginTop: 6
-                    }
-                  },
-                  (k.tags ?? []).map((tag) => /* @__PURE__ */ import_react21.default.createElement(TagChip, { key: tag, tag, compact: true })),
-                  /* @__PURE__ */ import_react21.default.createElement("span", { style: { flex: 1 } }),
-                  k.status === "draft" && /* @__PURE__ */ import_react21.default.createElement(
-                    PrimButton,
-                    {
-                      onClick: () => act(
-                        "knowledge:approve:" + k.id,
-                        () => api(`knowledge/${k.id}/approve`, {
-                          body: { actor: "maintainer" }
-                        })
-                      )
-                    },
-                    bi("批准发布", "Approve and publish")
-                  ),
-                  k.status !== "archived" && /* @__PURE__ */ import_react21.default.createElement(
-                    PrimButton,
-                    {
-                      onClick: () => {
-                        if (confirm(
-                          bi(
-                            "归档该知识条目？",
-                            "Archive this knowledge entry?"
-                          )
-                        )) {
-                          act(
-                            "knowledge:archive:" + k.id,
-                            () => api(`knowledge/${k.id}/archive`, {
-                              body: { actor: "maintainer" }
-                            })
-                          );
-                        }
+                    onClick: () => {
+                      if (confirm(
+                        bi(
+                          "归档该知识条目？",
+                          "Archive this knowledge entry?"
+                        )
+                      )) {
+                        act(
+                          "knowledge:archive:" + k.id,
+                          () => api(`knowledge/${k.id}/archive`, {
+                            body: { actor: "maintainer" }
+                          })
+                        );
                       }
-                    },
-                    bi("归档", "Archive")
-                  )
-                )
+                    }
+                  },
+                  bi("归档", "Archive")
+                ))
               )),
               filtered.length === 0 && /* @__PURE__ */ import_react21.default.createElement(EmptyState, null, bi("暂无匹配知识条目。", "No matching knowledge entries."))
             )),
@@ -5809,7 +4728,7 @@ window.__ModuleLoader__.load({
                   name: "content",
                   required: true,
                   rows: 14,
-                  style: { ...inputStyle, fontFamily: MONO_FONT, fontSize: 12 },
+                  className: "laep-input font-mono text-[12px]",
                   placeholder: bi(
                     "背景、规则、示例、来源和注意事项",
                     "Background, rules, examples, sources and caveats"
@@ -5817,7 +4736,7 @@ window.__ModuleLoader__.load({
                 }
               )),
               /* @__PURE__ */ import_react21.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("保存为待审核草稿", "Save draft for review"))
-            ), /* @__PURE__ */ import_react21.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 8 } }, bi(
+            ), /* @__PURE__ */ import_react21.default.createElement("div", { className: "text-[11px] text-caption mt-2" }, bi(
               "只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。",
               "Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions."
             ))))
@@ -5864,66 +4783,29 @@ window.__ModuleLoader__.load({
               count: stats?.total,
               extra: /* @__PURE__ */ import_react22.default.createElement(PrimButton, { variant: "text", disabled: busy != null, onClick: reload }, t("refresh"))
             },
-            stats && /* @__PURE__ */ import_react22.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, bi(
+            stats && /* @__PURE__ */ import_react22.default.createElement("div", { className: "text-[12px] text-caption mb-2" }, bi(
               `共 ${stats.total} · 引用中 ${stats.referenced} · 孤儿 ${stats.orphans} · 脏孤儿 ${stats.orphan_dirty} · 可回收 ${stats.reclaimable} · 宽限期 ${stats.grace_days} 天`,
               `total ${stats.total} · referenced ${stats.referenced} · orphans ${stats.orphans} · dirty ${stats.orphan_dirty} · reclaimable ${stats.reclaimable} · grace ${stats.grace_days}d`
             )),
             !audit ? /* @__PURE__ */ import_react22.default.createElement(EmptyState, null, t("wtAuditEmpty")) : audit.entries.length === 0 ? /* @__PURE__ */ import_react22.default.createElement(EmptyState, null, "—") : audit.entries.map((e) => {
               const [label, color, note] = statusView(e);
-              return /* @__PURE__ */ import_react22.default.createElement(
-                "div",
+              return /* @__PURE__ */ import_react22.default.createElement("div", { key: e.path, className: "border-t border-line py-2" }, /* @__PURE__ */ import_react22.default.createElement("div", { className: "flex gap-2 items-center flex-wrap" }, /* @__PURE__ */ import_react22.default.createElement("span", { className: "font-mono text-[11px] text-muted flex-1 min-w-0 [overflow-wrap:anywhere]" }, e.path), /* @__PURE__ */ import_react22.default.createElement("span", { className: "text-[12px] font-semibold", style: { color } }, label), e.status === "orphan" && e.reclaimable && /* @__PURE__ */ import_react22.default.createElement(
+                PrimButton,
                 {
-                  key: e.path,
-                  style: {
-                    borderTop: `1px solid ${T.hairline}`,
-                    padding: PAD.rowSub
-                  }
+                  disabled: busy != null,
+                  onClick: () => act("wt:reclaim:" + e.path, async () => {
+                    const out = await api("worktrees/reclaim", {
+                      method: "POST",
+                      body: { path: e.path }
+                    });
+                    await reload();
+                    return {
+                      summary: out.ok ? t("wtReclaimed") : `${t("wtReclaimBtn")} → ${out.reason}`
+                    };
+                  })
                 },
-                /* @__PURE__ */ import_react22.default.createElement(
-                  "div",
-                  {
-                    style: {
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "center",
-                      flexWrap: "wrap"
-                    }
-                  },
-                  /* @__PURE__ */ import_react22.default.createElement(
-                    "span",
-                    {
-                      style: {
-                        ...mono,
-                        fontSize: 11,
-                        color: T.fg2,
-                        flex: 1,
-                        minWidth: 0,
-                        overflowWrap: "anywhere"
-                      }
-                    },
-                    e.path
-                  ),
-                  /* @__PURE__ */ import_react22.default.createElement("span", { style: { fontSize: FS.meta, color, fontWeight: 600 } }, label),
-                  e.status === "orphan" && e.reclaimable && /* @__PURE__ */ import_react22.default.createElement(
-                    PrimButton,
-                    {
-                      disabled: busy != null,
-                      onClick: () => act("wt:reclaim:" + e.path, async () => {
-                        const out = await api("worktrees/reclaim", {
-                          method: "POST",
-                          body: { path: e.path }
-                        });
-                        await reload();
-                        return {
-                          summary: out.ok ? t("wtReclaimed") : `${t("wtReclaimBtn")} → ${out.reason}`
-                        };
-                      })
-                    },
-                    t("wtReclaimBtn")
-                  )
-                ),
-                /* @__PURE__ */ import_react22.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } }, [e.branch || null, note || null, e.referenced_by || null].filter(Boolean).join(" · "))
-              );
+                t("wtReclaimBtn")
+              )), /* @__PURE__ */ import_react22.default.createElement("div", { className: "text-[11px] text-caption mt-0.5" }, [e.branch || null, note || null, e.referenced_by || null].filter(Boolean).join(" · ")));
             })
           );
         }
@@ -5939,16 +4821,10 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react23.default.createElement(
             "div",
             {
-              style: {
-                marginLeft: depth * 18,
-                borderLeft: depth > 0 ? `2px solid ${T.border}` : "none",
-                paddingLeft: depth > 0 ? 10 : 0,
-                borderTop: `1px solid ${T.hairline}`,
-                paddingTop: 8,
-                paddingBottom: 8
-              }
+              className: `border-t border-line py-2 ${depth > 0 ? "ml-[var(--depth-indent)] border-l-2 border-l-line-strong pl-2.5" : ""}`,
+              style: { "--depth-indent": `${depth * 18}px` }
             },
-            /* @__PURE__ */ import_react23.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ import_react23.default.createElement("b", { style: { fontSize: FS.title } }, node.role ?? "subagent"), /* @__PURE__ */ import_react23.default.createElement(Pill, { s: node.status ?? "running" }), node.executor && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: `exec:${node.executor}`, compact: true }), node.model && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: node.model, compact: true }), node.condensed && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: bi("已压缩", "condensed"), compact: true }), /* @__PURE__ */ import_react23.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3 } }, node.child_session_id ?? node.id), /* @__PURE__ */ import_react23.default.createElement("span", { style: { flex: 1 } }), totalTokens != null && /* @__PURE__ */ import_react23.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${totalTokens.toLocaleString()} tok`, usage?.cost_usd != null ? ` · $${Number(usage.cost_usd).toFixed(4)}` : ""), isActive && /* @__PURE__ */ import_react23.default.createElement(import_react23.default.Fragment, null, node.status === "paused" ? /* @__PURE__ */ import_react23.default.createElement(
+            /* @__PURE__ */ import_react23.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react23.default.createElement("b", { className: "text-[13px]" }, node.role ?? "subagent"), /* @__PURE__ */ import_react23.default.createElement(Pill, { s: node.status ?? "running" }), node.executor && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: `exec:${node.executor}`, compact: true }), node.model && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: node.model, compact: true }), node.condensed && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: bi("已压缩", "condensed"), compact: true }), /* @__PURE__ */ import_react23.default.createElement("span", { className: "font-mono text-[11px] text-caption" }, node.child_session_id ?? node.id), /* @__PURE__ */ import_react23.default.createElement("span", { className: "flex-1" }), totalTokens != null && /* @__PURE__ */ import_react23.default.createElement("span", { className: "text-[11px] text-caption" }, `${totalTokens.toLocaleString()} tok`, usage?.cost_usd != null ? ` · $${Number(usage.cost_usd).toFixed(4)}` : ""), isActive && /* @__PURE__ */ import_react23.default.createElement(import_react23.default.Fragment, null, node.status === "paused" ? /* @__PURE__ */ import_react23.default.createElement(
               PrimButton,
               {
                 busy: busy === `sub:resume:${node.id}`,
@@ -5996,13 +4872,13 @@ window.__ModuleLoader__.load({
               },
               t("cancel")
             ))),
-            /* @__PURE__ */ import_react23.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 4 } }, [
+            /* @__PURE__ */ import_react23.default.createElement("div", { className: "text-[11px] text-caption mt-1" }, [
               node.run_id && `run:${node.run_id}`,
               node.task_id && `task:${node.task_id}`,
               node.attempt_id && `attempt:${node.attempt_id}`,
               node.parent_session_id && `parent:${node.parent_session_id}`
             ].filter(Boolean).join(" · ")),
-            Array.isArray(node.steering_messages) && node.steering_messages.length > 0 && /* @__PURE__ */ import_react23.default.createElement("div", { style: { fontSize: FS.hint, color: T.accent, marginTop: 4 } }, bi("运行中引导：", "Steering: ") + node.steering_messages.map((m) => m.instruction ?? m).join(" | ")),
+            Array.isArray(node.steering_messages) && node.steering_messages.length > 0 && /* @__PURE__ */ import_react23.default.createElement("div", { className: "text-[11px] text-accent mt-1" }, bi("运行中引导：", "Steering: ") + node.steering_messages.map((m) => m.instruction ?? m).join(" | ")),
             steeringId === node.id && /* @__PURE__ */ import_react23.default.createElement(
               "form",
               {
@@ -6019,13 +4895,13 @@ window.__ModuleLoader__.load({
                   setSteerText("");
                   setSteeringId(null);
                 },
-                style: { display: "flex", gap: 6, marginTop: 8 }
+                className: "flex gap-1.5 mt-2"
               },
               /* @__PURE__ */ import_react23.default.createElement(
                 "input",
                 {
                   "aria-label": bi("运行中引导指令", "Mid-run steering instruction"),
-                  style: { ...inputStyle, flex: 1 },
+                  className: "laep-input flex-1",
                   value: steerText,
                   onChange: (e) => setSteerText(e.target.value),
                   placeholder: bi(
@@ -6098,36 +4974,20 @@ window.__ModuleLoader__.load({
                 setSteerText
               }
             )) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("暂无子代理会话。", "No subagent sessions recorded.")),
-            (stuckAlerts.length > 0 || budgetSnapshots.length > 0) && /* @__PURE__ */ import_react23.default.createElement(
-              "div",
-              {
-                style: {
-                  marginTop: 10,
-                  paddingTop: 8,
-                  borderTop: `1px solid ${T.hairline}`,
-                  display: "flex",
-                  gap: 12,
-                  flexWrap: "wrap",
-                  fontSize: FS.hint,
-                  color: T.fg2
-                }
-              },
-              stuckAlerts.length > 0 && /* @__PURE__ */ import_react23.default.createElement("span", { style: { color: T.warn } }, bi(
-                `StuckDetector 告警：${stuckAlerts.length} 条`,
-                `StuckDetector alerts: ${stuckAlerts.length}`
-              )),
-              budgetSnapshots.length > 0 && /* @__PURE__ */ import_react23.default.createElement("span", null, bi(
-                `BudgetGuard 监控作用域：${budgetSnapshots.length} 个`,
-                `BudgetGuard active scopes: ${budgetSnapshots.length}`
-              ))
-            )
-          ), section === "events" && /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("领域事件", "Domain Events"), count: eventRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 10 } }, t("logsExplain")), /* @__PURE__ */ import_react23.default.createElement(
+            (stuckAlerts.length > 0 || budgetSnapshots.length > 0) && /* @__PURE__ */ import_react23.default.createElement("div", { className: "mt-2.5 pt-2 border-t border-line flex gap-3 flex-wrap text-[11px] text-muted" }, stuckAlerts.length > 0 && /* @__PURE__ */ import_react23.default.createElement("span", { className: "text-warn" }, bi(
+              `StuckDetector 告警：${stuckAlerts.length} 条`,
+              `StuckDetector alerts: ${stuckAlerts.length}`
+            )), budgetSnapshots.length > 0 && /* @__PURE__ */ import_react23.default.createElement("span", null, bi(
+              `BudgetGuard 监控作用域：${budgetSnapshots.length} 个`,
+              `BudgetGuard active scopes: ${budgetSnapshots.length}`
+            )))
+          ), section === "events" && /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("领域事件", "Domain Events"), count: eventRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "text-meta text-caption mb-2.5" }, t("logsExplain")), /* @__PURE__ */ import_react23.default.createElement(
             Timeline,
             {
               events: eventRows,
               empty: bi("暂无领域事件。", "No domain events yet.")
             }
-          )), section === "audit" && /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("审计日志", "Audit Log"), count: auditRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 10 } }, t("auditExplain")), auditRows.length ? auditRows.map((entry) => /* @__PURE__ */ import_react23.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("暂无审计记录。", "No audit records yet."))), section === "outbox" && /* @__PURE__ */ import_react23.default.createElement(
+          )), section === "audit" && /* @__PURE__ */ import_react23.default.createElement(Section, { title: bi("审计日志", "Audit Log"), count: auditRows.length }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "text-meta text-caption mb-2.5" }, t("auditExplain")), auditRows.length ? auditRows.map((entry) => /* @__PURE__ */ import_react23.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react23.default.createElement(EmptyState, null, bi("暂无审计记录。", "No audit records yet."))), section === "outbox" && /* @__PURE__ */ import_react23.default.createElement(
             Section,
             {
               title: bi("发件箱", "Outbox"),
@@ -6146,7 +5006,7 @@ window.__ModuleLoader__.load({
                 bi("立即处理事件队列", "Process event queue now")
               )
             },
-            /* @__PURE__ */ import_react23.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginBottom: 8 } }, bi(
+            /* @__PURE__ */ import_react23.default.createElement("div", { className: "text-meta text-caption mb-2" }, bi(
               `待处理 ${cc?.counts?.pending_outbox ?? 0} 条`,
               `${cc?.counts?.pending_outbox ?? 0} pending`
             )),
@@ -6154,29 +5014,12 @@ window.__ModuleLoader__.load({
               "div",
               {
                 key: x.id,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: PAD.rowSub,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  flexWrap: "wrap"
-                }
+                className: "border-t border-line py-2 flex gap-2 items-center flex-wrap"
               },
-              /* @__PURE__ */ import_react23.default.createElement("b", { style: { ...TYPO.meta, fontWeight: 600 } }, x.kind),
+              /* @__PURE__ */ import_react23.default.createElement("b", { className: "text-meta font-semibold" }, x.kind),
               /* @__PURE__ */ import_react23.default.createElement(Pill, { s: x.status }),
-              /* @__PURE__ */ import_react23.default.createElement(
-                "span",
-                {
-                  style: {
-                    ...TYPO.meta,
-                    color: T.fg3,
-                    overflowWrap: "anywhere"
-                  }
-                },
-                x.last_error ?? x.id
-              ),
-              /* @__PURE__ */ import_react23.default.createElement("span", { style: { flex: 1 } }),
+              /* @__PURE__ */ import_react23.default.createElement("span", { className: "text-meta text-caption [overflow-wrap:anywhere]" }, x.last_error ?? x.id),
+              /* @__PURE__ */ import_react23.default.createElement("span", { className: "flex-1" }),
               x.status === "dead" && /* @__PURE__ */ import_react23.default.createElement(
                 PrimButton,
                 {
@@ -6203,7 +5046,7 @@ window.__ModuleLoader__.load({
             {
               title: bi("执行器目录 (Executors)", "Agent Executors"),
               count: executors.length,
-              extra: /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+              extra: /* @__PURE__ */ import_react24.default.createElement("span", { className: "text-[11px] text-caption" }, bi(
                 "默认启用 DSH 执行器；其余执行器为可插拔待命适配器",
                 "DSH is active by default; additional executors are pluggable standby adapters"
               ))
@@ -6211,36 +5054,24 @@ window.__ModuleLoader__.load({
             executors.length ? /* @__PURE__ */ import_react24.default.createElement(
               "div",
               {
-                style: {
-                  display: "grid",
-                  gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))",
-                  gap: 10
-                }
+                className: `grid gap-2.5 ${narrow ? "grid-cols-1" : "grid-cols-3"}`
               },
               executors.map((ex) => /* @__PURE__ */ import_react24.default.createElement(
                 "div",
                 {
                   key: ex.id,
-                  style: {
-                    border: `1px solid ${ex.status === "active" ? T.accent : T.hairline}`,
-                    background: T.layer1,
-                    borderRadius: R.inner,
-                    padding: 12,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6
-                  }
+                  className: `flex flex-col gap-1.5 rounded-inner p-3 bg-inset border ${ex.status === "active" ? "border-accent" : "border-line"}`
                 },
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ import_react24.default.createElement("b", { style: { fontSize: 13 } }, ex.name ?? ex.id), /* @__PURE__ */ import_react24.default.createElement("span", { style: { flex: 1 } }), /* @__PURE__ */ import_react24.default.createElement(
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ import_react24.default.createElement("b", { className: "text-[13px]" }, ex.name ?? ex.id), /* @__PURE__ */ import_react24.default.createElement("span", { className: "flex-1" }), /* @__PURE__ */ import_react24.default.createElement(
                   Pill,
                   {
                     s: ex.status === "active" ? "succeeded" : "paused",
                     label: ex.status === "active" ? bi("已启用", "Active") : bi("待命", "Standby")
                   }
                 )),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, ex.id),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg2 } }, ex.description ?? bi("统一 AgentExecutor 适配实现", "Unified AgentExecutor adapter")),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 2 } }, ex.capabilities && Object.entries(ex.capabilities).filter(([, enabled]) => Boolean(enabled)).map(([cap]) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: cap, tag: cap, compact: true })))
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "font-mono text-[11px] text-caption" }, ex.id),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[12px] text-muted" }, ex.description ?? bi("统一 AgentExecutor 适配实现", "Unified AgentExecutor adapter")),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex gap-1.5 flex-wrap mt-0.5" }, ex.capabilities && Object.entries(ex.capabilities).filter(([, enabled]) => Boolean(enabled)).map(([cap]) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: cap, tag: cap, compact: true })))
               ))
             ) : /* @__PURE__ */ import_react24.default.createElement(EmptyState, null, bi("暂无已注册执行器。", "No registered executors."))
           );
@@ -6252,7 +5083,7 @@ window.__ModuleLoader__.load({
             {
               title: bi("技能库 (.agents/skills/)", "Skills Registry (.agents/skills/)"),
               count: skills.length,
-              extra: /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+              extra: /* @__PURE__ */ import_react24.default.createElement("span", { className: "text-[11px] text-caption" }, bi(
                 "自动发现仓库与用户级 SKILL.md，按角色/路径/关键词动态注入提示词",
                 "Auto-discovered SKILL.md modules injected by role, path, and keyword triggers"
               ))
@@ -6260,41 +5091,18 @@ window.__ModuleLoader__.load({
             skills.length ? /* @__PURE__ */ import_react24.default.createElement(
               "div",
               {
-                style: {
-                  display: "grid",
-                  gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))",
-                  gap: 10
-                }
+                className: `grid gap-2.5 ${narrow ? "grid-cols-1" : "grid-cols-2"}`
               },
               skills.map((skill) => /* @__PURE__ */ import_react24.default.createElement(
                 "details",
                 {
                   key: skill.name,
-                  style: {
-                    border: `1px solid ${T.hairline}`,
-                    background: T.layer1,
-                    borderRadius: R.inner,
-                    padding: 10
-                  }
+                  className: "border border-line bg-inset rounded-inner p-2.5"
                 },
-                /* @__PURE__ */ import_react24.default.createElement(
-                  "summary",
-                  {
-                    style: {
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap"
-                    }
-                  },
-                  /* @__PURE__ */ import_react24.default.createElement("b", { style: { fontSize: 12 } }, skill.name),
-                  skill.pack && /* @__PURE__ */ import_react24.default.createElement(TagChip, { tag: `pack:${skill.pack}`, compact: true }),
-                  /* @__PURE__ */ import_react24.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3, marginLeft: "auto" } }, skill.source ?? "repo")
-                ),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg2, marginTop: 6 } }, skill.description || bi("无描述", "No description")),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } }, (skill.roles ?? []).map((role) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `r:${role}`, tag: `role:${role}`, compact: true })), (skill.keywords ?? []).map((kw) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `k:${kw}`, tag: `#${kw}`, compact: true })), (skill.paths ?? []).map((p) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `p:${p}`, tag: `path:${p}`, compact: true }))),
-                (skill.source_path ?? skill.path) && /* @__PURE__ */ import_react24.default.createElement("div", { style: { ...mono, fontSize: 11, color: T.fg3, marginTop: 6 } }, skill.source_path ?? skill.path),
+                /* @__PURE__ */ import_react24.default.createElement("summary", { className: "cursor-pointer flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react24.default.createElement("b", { className: "text-[12px]" }, skill.name), skill.pack && /* @__PURE__ */ import_react24.default.createElement(TagChip, { tag: `pack:${skill.pack}`, compact: true }), /* @__PURE__ */ import_react24.default.createElement("span", { className: "font-mono text-[11px] text-caption ms-auto" }, skill.source ?? "repo")),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[12px] text-muted mt-1.5" }, skill.description || bi("无描述", "No description")),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex gap-1.5 flex-wrap mt-1.5" }, (skill.roles ?? []).map((role) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `r:${role}`, tag: `role:${role}`, compact: true })), (skill.keywords ?? []).map((kw) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `k:${kw}`, tag: `#${kw}`, compact: true })), (skill.paths ?? []).map((p) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `p:${p}`, tag: `path:${p}`, compact: true }))),
+                (skill.source_path ?? skill.path) && /* @__PURE__ */ import_react24.default.createElement("div", { className: "font-mono text-[11px] text-caption mt-1.5" }, skill.source_path ?? skill.path),
                 (skill.content ?? skill.body) && /* @__PURE__ */ import_react24.default.createElement(
                   Evidence,
                   {
@@ -6323,13 +5131,13 @@ window.__ModuleLoader__.load({
           const { bi, fmtTime: fmtTime2, t } = useLanguage();
           const [subTab, setSubTab] = (0, import_react24.useState)("roles");
           const [selectedRole, setSelectedRole] = (0, import_react24.useState)(null);
-          const roleExecutions = (role, source) => sessions.filter((row) => row.source === source && row.role === role).slice(0, 5).map((row) => /* @__PURE__ */ import_react24.default.createElement("div", { key: row.id, style: { marginTop: 7 } }, /* @__PURE__ */ import_react24.default.createElement(PrimButton, { onClick: () => openSession(row, "workflows") }, bi("查看实际提示词", "Open rendered prompt") + (row.task_title ? " · " + row.task_title : "")), /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3, marginLeft: 8 } }, fmtTime2(row.started_at))));
+          const roleExecutions = (role, source) => sessions.filter((row) => row.source === source && row.role === role).slice(0, 5).map((row) => /* @__PURE__ */ import_react24.default.createElement("div", { key: row.id, className: "mt-[7px]" }, /* @__PURE__ */ import_react24.default.createElement(PrimButton, { onClick: () => openSession(row, "workflows") }, bi("查看实际提示词", "Open rendered prompt") + (row.task_title ? " · " + row.task_title : "")), /* @__PURE__ */ import_react24.default.createElement("span", { className: "text-[12px] text-caption ml-2" }, fmtTime2(row.started_at))));
           const tabs = [
             ["roles", bi(`角色与 Subagents (${roles.length})`, `Roles & Subagents (${roles.length})`)],
             ["executors", bi(`执行器 (${executors.length})`, `Executors (${executors.length})`)],
             ["skills", bi(`技能库 (${skills.length})`, `Skills (${skills.length})`)]
           ];
-          return /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react24.default.createElement(
+          return /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex flex-col gap-4" }, /* @__PURE__ */ import_react24.default.createElement(
             TabBar,
             {
               tabs,
@@ -6337,12 +5145,12 @@ window.__ModuleLoader__.load({
               onChange: setSubTab,
               label: bi("Agent 与能力目录", "Agent & capability catalog")
             }
-          ), subTab === "executors" && /* @__PURE__ */ import_react24.default.createElement(ExecutorsTab, { executors, narrow }), subTab === "skills" && /* @__PURE__ */ import_react24.default.createElement(SkillsTab, { skills, narrow }), subTab === "roles" && /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react24.default.createElement(
+          ), subTab === "executors" && /* @__PURE__ */ import_react24.default.createElement(ExecutorsTab, { executors, narrow }), subTab === "skills" && /* @__PURE__ */ import_react24.default.createElement(SkillsTab, { skills, narrow }), subTab === "roles" && /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex flex-col gap-5" }, /* @__PURE__ */ import_react24.default.createElement(
             Section,
             {
               title: bi("Agent 角色与 Subagent 预设", "Agent roles & Subagent presets"),
               count: roles.length,
-              extra: /* @__PURE__ */ import_react24.default.createElement("span", { style: { fontSize: FS.hint, color: T.fg3 } }, bi(
+              extra: /* @__PURE__ */ import_react24.default.createElement("span", { className: "text-[11px] text-caption" }, bi(
                 "选择角色查看职责、工具策略与领域包归属",
                 "Select a role to inspect its mission, tool scope, and domain pack"
               ))
@@ -6350,11 +5158,7 @@ window.__ModuleLoader__.load({
             /* @__PURE__ */ import_react24.default.createElement(
               "div",
               {
-                style: {
-                  display: "grid",
-                  gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))",
-                  gap: 8
-                }
+                className: `grid gap-2 ${narrow ? "grid-cols-1" : "grid-cols-2"}`
               },
               roles.map((role) => /* @__PURE__ */ import_react24.default.createElement(
                 "button",
@@ -6363,49 +5167,18 @@ window.__ModuleLoader__.load({
                   type: "button",
                   onClick: () => setSelectedRole(role),
                   "aria-pressed": selectedRole?.id === role.id,
-                  style: {
-                    textAlign: "left",
-                    border: `1px solid ${selectedRole?.id === role.id ? T.accent : T.hairline}`,
-                    background: selectedRole?.id === role.id ? T.layer2 : T.layer1,
-                    borderRadius: R.inner,
-                    padding: 10,
-                    color: T.fg,
-                    cursor: "pointer"
-                  }
+                  className: `text-left cursor-pointer rounded-inner p-2.5 text-ink border ${selectedRole?.id === role.id ? "bg-paper border-accent" : "bg-inset border-line"}`
                 },
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6 } }, /* @__PURE__ */ import_react24.default.createElement("b", { style: { fontSize: 12 } }, role.name), role.pack_id && /* @__PURE__ */ import_react24.default.createElement(TagChip, { tag: role.pack_id, compact: true })),
-                /* @__PURE__ */ import_react24.default.createElement(
-                  "div",
-                  {
-                    style: {
-                      ...mono,
-                      fontSize: FS.hint,
-                      color: T.fg3,
-                      marginTop: 3
-                    }
-                  },
-                  role.id
-                ),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg2, marginTop: 5 } }, role.mission),
-                /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 5 } }, `${role.tools?.length ?? 0} ${bi("项工具权限", "tool permissions")} · ${role.prompt_file || bi("动态组装提示词", "dynamic prompt")}`)
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ import_react24.default.createElement("b", { className: "text-[12px]" }, role.name), role.pack_id && /* @__PURE__ */ import_react24.default.createElement(TagChip, { tag: role.pack_id, compact: true })),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "font-mono text-[11px] text-caption mt-[3px]" }, role.id),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[12px] text-muted mt-[5px]" }, role.mission),
+                /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[11px] text-caption mt-[5px]" }, `${role.tools?.length ?? 0} ${bi("项工具权限", "tool permissions")} · ${role.prompt_file || bi("动态组装提示词", "dynamic prompt")}`)
               ))
             )
-          ), selectedRole && /* @__PURE__ */ import_react24.default.createElement(Section, { title: `${selectedRole.name} · ${bi("角色定义", "Role details")}` }, /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, bi(
+          ), selectedRole && /* @__PURE__ */ import_react24.default.createElement(Section, { title: `${selectedRole.name} · ${bi("角色定义", "Role details")}` }, /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[12px] text-caption mb-2" }, bi(
             "目录描述职责与工具范围；实际执行提示词按角色、Pack 与触发 Skills 动态组装。",
             "Catalog describes responsibilities and tool scope; runtime prompts assemble role contract, pack context, and triggered skills."
-          )), /* @__PURE__ */ import_react24.default.createElement(
-            "div",
-            {
-              style: {
-                display: "flex",
-                gap: 16,
-                flexWrap: "wrap",
-                fontSize: FS.meta
-              }
-            },
-            /* @__PURE__ */ import_react24.default.createElement("span", null, `${t("tools")}: ${(selectedRole.tools ?? []).join(", ")}`),
-            /* @__PURE__ */ import_react24.default.createElement("span", { style: { color: T.err } }, `${t("forbidden")}: ${(selectedRole.forbidden ?? []).join(", ") || "—"}`)
-          ), /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg2, marginTop: 8 } }, selectedRole.mission), /* @__PURE__ */ import_react24.default.createElement(
+          )), /* @__PURE__ */ import_react24.default.createElement("div", { className: "flex gap-4 flex-wrap text-[12px]" }, /* @__PURE__ */ import_react24.default.createElement("span", null, `${t("tools")}: ${(selectedRole.tools ?? []).join(", ")}`), /* @__PURE__ */ import_react24.default.createElement("span", { className: "text-err" }, `${t("forbidden")}: ${(selectedRole.forbidden ?? []).join(", ") || "—"}`)), /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[12px] text-muted mt-2" }, selectedRole.mission), /* @__PURE__ */ import_react24.default.createElement(
             Evidence,
             {
               label: bi("LAEP 提示词模板", "LAEP prompt template"),
@@ -6417,7 +5190,7 @@ window.__ModuleLoader__.load({
               title: bi("版本化执行提示词", "Versioned runtime prompts"),
               count: promptFiles.length
             },
-            /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg3, marginBottom: 8 } }, bi(
+            /* @__PURE__ */ import_react24.default.createElement("div", { className: "text-[12px] text-caption mb-2" }, bi(
               "这些版本化 Markdown 模板按领域包发布资源加载并校验 SHA-256。",
               "These versioned Markdown templates are loaded from domain pack release bundles and SHA-256 verified."
             )),
@@ -6425,22 +5198,9 @@ window.__ModuleLoader__.load({
               "details",
               {
                 key: prompt.id,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: PAD.rowSub
-                }
+                className: "border-t border-line py-2"
               },
-              /* @__PURE__ */ import_react24.default.createElement(
-                "summary",
-                {
-                  style: {
-                    cursor: "pointer",
-                    fontSize: FS.meta,
-                    fontWeight: 600
-                  }
-                },
-                `${prompt.id} · ${prompt.file}`
-              ),
+              /* @__PURE__ */ import_react24.default.createElement("summary", { className: "cursor-pointer text-[12px] font-semibold" }, `${prompt.id} · ${prompt.file}`),
               /* @__PURE__ */ import_react24.default.createElement(
                 Evidence,
                 {
@@ -6504,7 +5264,7 @@ window.__ModuleLoader__.load({
             ["definitions", bi("工作流定义", "Workflow definitions")],
             ["agents", bi("执行器、角色与 Skills", "Executors, Agents & Skills")]
           ];
-          return /* @__PURE__ */ import_react25.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "laep-sheet" }, /* @__PURE__ */ import_react25.default.createElement("div", { style: { marginBottom: 16 } }, /* @__PURE__ */ import_react25.default.createElement(
+          return /* @__PURE__ */ import_react25.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "laep-sheet" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "mb-4" }, /* @__PURE__ */ import_react25.default.createElement(
             TabBar,
             {
               tabs,
@@ -6512,7 +5272,7 @@ window.__ModuleLoader__.load({
               onChange: setTab,
               label: bi("自动化配置分区", "Automation configuration")
             }
-          )), tab === "agents" ? /* @__PURE__ */ import_react25.default.createElement(AgentCatalog, null) : /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react25.default.createElement(
+          )), tab === "agents" ? /* @__PURE__ */ import_react25.default.createElement(AgentCatalog, null) : /* @__PURE__ */ import_react25.default.createElement("div", { className: "flex flex-col gap-4" }, /* @__PURE__ */ import_react25.default.createElement(
             Section,
             {
               title: bi("可用工作流", "Available workflows"),
@@ -6532,146 +5292,66 @@ window.__ModuleLoader__.load({
               "div",
               {
                 key: `${w.id}@${w.version}`,
-                style: {
-                  borderTop: `1px solid ${T.hairline}`,
-                  padding: PAD.rowSub
-                }
+                className: "border-t border-line py-2"
               },
-              /* @__PURE__ */ import_react25.default.createElement(
-                "div",
+              /* @__PURE__ */ import_react25.default.createElement("div", { className: "flex gap-2 items-center flex-wrap" }, /* @__PURE__ */ import_react25.default.createElement("b", { className: "text-[13px]" }, w.name), /* @__PURE__ */ import_react25.default.createElement("span", { className: "font-mono text-[11px] text-caption" }, `${w.id}@v${w.version}`), w.pack_id && /* @__PURE__ */ import_react25.default.createElement(TagChip, { tag: `pack:${w.pack_id}`, compact: true }), w.verifier_profile && /* @__PURE__ */ import_react25.default.createElement(
+                TagChip,
                 {
-                  style: {
-                    display: "flex",
-                    gap: 8,
-                    alignItems: "center",
-                    flexWrap: "wrap"
+                  tag: `verifier:${w.verifier_profile}`,
+                  compact: true
+                }
+              ), /* @__PURE__ */ import_react25.default.createElement("span", { className: "flex-1" }), !w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
+                PrimButton,
+                {
+                  onClick: () => {
+                    setWorkflowJson(
+                      JSON.stringify(
+                        { ...w, version: w.version + 1 },
+                        null,
+                        2
+                      )
+                    );
+                    setEditorOpen(true);
                   }
                 },
-                /* @__PURE__ */ import_react25.default.createElement("b", { style: { fontSize: FS.title } }, w.name),
-                /* @__PURE__ */ import_react25.default.createElement("span", { style: { ...mono, fontSize: FS.hint, color: T.fg3 } }, `${w.id}@v${w.version}`),
-                w.pack_id && /* @__PURE__ */ import_react25.default.createElement(TagChip, { tag: `pack:${w.pack_id}`, compact: true }),
-                w.verifier_profile && /* @__PURE__ */ import_react25.default.createElement(
+                bi("创建下一版本", "Fork next version")
+              )),
+              /* @__PURE__ */ import_react25.default.createElement("div", { className: "text-[11px] text-muted mt-1" }, w.description),
+              /* @__PURE__ */ import_react25.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react25.default.createElement("summary", null, bi("步骤与配置", "Steps & configuration"), " (", w.tasks?.length ?? 0, ")"), /* @__PURE__ */ import_react25.default.createElement(WorkflowGraph, { workflow: w }), /* @__PURE__ */ import_react25.default.createElement("div", { className: "grid gap-[7px] mt-2 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]" }, (w.tasks ?? []).map((task) => /* @__PURE__ */ import_react25.default.createElement(
+                "details",
+                {
+                  key: task.id,
+                  className: "border border-line rounded-inner px-2.5 py-2"
+                },
+                /* @__PURE__ */ import_react25.default.createElement("summary", { className: "cursor-pointer text-[12px] font-semibold" }, task.title || task.id),
+                /* @__PURE__ */ import_react25.default.createElement("div", { className: "text-[11px] text-caption mt-1.5" }, [
+                  task.role,
+                  task.executor && `exec:${task.executor}`,
+                  task.model_route && `model:${task.model_route}`,
+                  task.verifier_profile && `verify:${task.verifier_profile}`,
+                  task.tool_policy
+                ].filter(Boolean).join(" · ") || task.type),
+                Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react25.default.createElement("div", { className: "flex gap-1 flex-wrap mt-[5px]" }, task.subagents.map((sub, i) => /* @__PURE__ */ import_react25.default.createElement(
                   TagChip,
                   {
-                    tag: `verifier:${w.verifier_profile}`,
+                    key: i,
+                    tag: `subagent:${sub.role ?? sub.id ?? i}`,
                     compact: true
                   }
-                ),
-                /* @__PURE__ */ import_react25.default.createElement("span", { style: { flex: 1 } }),
-                !w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
-                  PrimButton,
+                ))),
+                (task.acceptance ?? []).length ? /* @__PURE__ */ import_react25.default.createElement(
+                  "ul",
                   {
-                    onClick: () => {
-                      setWorkflowJson(
-                        JSON.stringify(
-                          { ...w, version: w.version + 1 },
-                          null,
-                          2
-                        )
-                      );
-                      setEditorOpen(true);
-                    }
+                    className: "text-[11px] text-muted pl-[18px] my-1.5"
                   },
-                  bi("创建下一版本", "Fork next version")
-                )
-              ),
-              /* @__PURE__ */ import_react25.default.createElement("div", { style: { fontSize: 11, color: T.fg2, marginTop: 4 } }, w.description),
-              /* @__PURE__ */ import_react25.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react25.default.createElement("summary", null, bi("步骤与配置", "Steps & configuration"), " (", w.tasks?.length ?? 0, ")"), /* @__PURE__ */ import_react25.default.createElement(WorkflowGraph, { workflow: w }), /* @__PURE__ */ import_react25.default.createElement(
-                "div",
-                {
-                  style: {
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%, 220px),1fr))",
-                    gap: 7,
-                    marginTop: 8
-                  }
-                },
-                (w.tasks ?? []).map((task) => /* @__PURE__ */ import_react25.default.createElement(
-                  "details",
-                  {
-                    key: task.id,
-                    style: {
-                      border: `1px solid ${T.hairline}`,
-                      borderRadius: R.inner,
-                      padding: "8px 10px"
-                    }
-                  },
-                  /* @__PURE__ */ import_react25.default.createElement(
-                    "summary",
-                    {
-                      style: {
-                        cursor: "pointer",
-                        fontSize: FS.meta,
-                        fontWeight: 600
-                      }
-                    },
-                    task.title || task.id
-                  ),
-                  /* @__PURE__ */ import_react25.default.createElement(
-                    "div",
-                    {
-                      style: {
-                        fontSize: FS.hint,
-                        color: T.fg3,
-                        marginTop: 6
-                      }
-                    },
-                    [
-                      task.role,
-                      task.executor && `exec:${task.executor}`,
-                      task.model_route && `model:${task.model_route}`,
-                      task.verifier_profile && `verify:${task.verifier_profile}`,
-                      task.tool_policy
-                    ].filter(Boolean).join(" · ") || task.type
-                  ),
-                  Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react25.default.createElement(
-                    "div",
-                    {
-                      style: {
-                        display: "flex",
-                        gap: 4,
-                        flexWrap: "wrap",
-                        marginTop: 5
-                      }
-                    },
-                    task.subagents.map((sub, i) => /* @__PURE__ */ import_react25.default.createElement(
-                      TagChip,
-                      {
-                        key: i,
-                        tag: `subagent:${sub.role ?? sub.id ?? i}`,
-                        compact: true
-                      }
-                    ))
-                  ),
-                  (task.acceptance ?? []).length ? /* @__PURE__ */ import_react25.default.createElement(
-                    "ul",
-                    {
-                      style: {
-                        fontSize: FS.hint,
-                        color: T.fg2,
-                        paddingLeft: 18,
-                        margin: "6px 0"
-                      }
-                    },
-                    task.acceptance.map(
-                      (criterion, index) => /* @__PURE__ */ import_react25.default.createElement("li", { key: index }, criterion)
-                    )
-                  ) : /* @__PURE__ */ import_react25.default.createElement(
-                    "div",
-                    {
-                      style: {
-                        fontSize: FS.hint,
-                        color: T.fg3,
-                        marginTop: 5
-                      }
-                    },
-                    bi(
-                      "未声明验收标准",
-                      "No acceptance criteria declared"
-                    )
+                  task.acceptance.map(
+                    (criterion, index) => /* @__PURE__ */ import_react25.default.createElement("li", { key: index }, criterion)
                   )
+                ) : /* @__PURE__ */ import_react25.default.createElement("div", { className: "text-[11px] text-caption mt-[5px]" }, bi(
+                  "未声明验收标准",
+                  "No acceptance criteria declared"
                 ))
-              ), w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
+              ))), w.published_contract && /* @__PURE__ */ import_react25.default.createElement(
                 Evidence,
                 {
                   label: bi(
@@ -6687,15 +5367,10 @@ window.__ModuleLoader__.load({
             {
               open: editorOpen,
               onToggle: (e) => setEditorOpen(e.currentTarget.open),
-              style: {
-                border: `1px solid ${T.hairline}`,
-                borderRadius: R.inner,
-                background: T.layer1,
-                padding: "10px 12px"
-              }
+              className: "border border-line rounded-inner bg-inset px-3 py-2.5"
             },
-            /* @__PURE__ */ import_react25.default.createElement("summary", { style: { cursor: "pointer", fontSize: FS.title, fontWeight: 600 } }, bi("编辑工作流定义", "Edit workflow definition")),
-            /* @__PURE__ */ import_react25.default.createElement("p", { style: { fontSize: FS.meta, color: T.fg3, margin: "8px 0" } }, bi(
+            /* @__PURE__ */ import_react25.default.createElement("summary", { className: "cursor-pointer text-[13px] font-semibold" }, bi("编辑工作流定义", "Edit workflow definition")),
+            /* @__PURE__ */ import_react25.default.createElement("p", { className: "text-[12px] text-caption my-2" }, bi(
               "定义使用 JSON 表达；保存时会校验依赖和版本。创建下一版本会先载入所选定义。",
               "Definitions use JSON. Dependencies and version are validated on publish. Creating a new version loads the selected definition."
             )),
@@ -6706,14 +5381,10 @@ window.__ModuleLoader__.load({
                 onChange: (e) => setWorkflowJson(e.target.value),
                 rows: 16,
                 "aria-label": bi("Workflow JSON 定义", "Workflow JSON definition"),
-                style: {
-                  ...inputStyle,
-                  fontFamily: MONO_FONT,
-                  fontSize: 12
-                }
+                className: "laep-input font-mono text-[12px]"
               }
             ),
-            /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: 8 } }, /* @__PURE__ */ import_react25.default.createElement(
+            /* @__PURE__ */ import_react25.default.createElement("div", { className: "flex justify-end mt-2" }, /* @__PURE__ */ import_react25.default.createElement(
               PrimButton,
               {
                 variant: "primary",
@@ -6794,830 +5465,57 @@ window.__ModuleLoader__.load({
           const { current, group, navigate, name } = useWorkspaceNavigation();
           const { bi } = useLanguage();
           if (group.views.length < 2) return null;
-          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-section-nav", "aria-label": bi(...group.label) }, group.views.map((id) => /* @__PURE__ */ import_react26.default.createElement(
-            "button",
+          return /* @__PURE__ */ import_react26.default.createElement(
+            "nav",
             {
-              key: id,
-              type: "button",
-              "aria-current": current === id ? "page" : void 0,
-              onClick: () => navigate(id)
+              className: "flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line",
+              "aria-label": bi(...group.label)
             },
-            name(id)
-          )));
+            group.views.map((id) => /* @__PURE__ */ import_react26.default.createElement(
+              "button",
+              {
+                key: id,
+                type: "button",
+                "aria-current": current === id ? "page" : void 0,
+                onClick: () => navigate(id),
+                className: "border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap pt-2 px-[2px] pb-[9px] -mb-px border-b-2 rounded-none text-muted font-medium transition-[color,border-color] duration-[120ms] hover:text-ink aria-[current]:text-ink aria-[current]:border-accent aria-[current]:font-semibold"
+              },
+              name(id)
+            ))
+          );
         }
         function OperationsNav() {
           const { view, setView } = useWorkspace();
           const { name } = useWorkspaceNavigation();
-          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-segments", "aria-label": name("operations") }, OPERATIONS.map((id) => /* @__PURE__ */ import_react26.default.createElement(
-            "button",
+          return /* @__PURE__ */ import_react26.default.createElement(
+            "nav",
             {
-              key: id,
-              type: "button",
-              "aria-current": view === id ? "page" : void 0,
-              onClick: () => setView(id)
+              className: "inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full",
+              "aria-label": name("operations")
             },
-            name(id)
-          )));
+            OPERATIONS.map((id) => /* @__PURE__ */ import_react26.default.createElement(
+              "button",
+              {
+                key: id,
+                type: "button",
+                "aria-current": view === id ? "page" : void 0,
+                onClick: () => setView(id),
+                className: "border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap py-[5px] px-2.5 text-muted rounded-md text-[12px] font-medium transition-[background-color,color,box-shadow] duration-[120ms] hover:text-ink aria-[current]:bg-paper aria-[current]:text-ink aria-[current]:font-semibold aria-[current]:shadow-[var(--wb-shadow-seg)]"
+              },
+              name(id)
+            ))
+          );
         }
 
-        // client-src/workbench-styles.jsx
+        // client-src/tailwind-styles.jsx
         var import_react27 = __toESM(require("react"), 1);
-        var CSS = `
-        .laep-workbench {
-            --wb-bg: #f5f7fa;
-            --wb-paper: #ffffff;
-            --wb-inset: #eef2f6;
-            --wb-ink: var(--dsw-alias-label-primary, #172133);
-            --wb-muted: var(--dsw-alias-label-secondary, #556277);
-            --wb-line: color-mix(in srgb, var(--wb-ink) 11%, transparent);
-            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 18%, transparent);
-            --wb-hover: color-mix(in srgb, var(--wb-ink) 5%, transparent);
-            --wb-skeleton: color-mix(in srgb, var(--wb-ink) 8%, transparent);
-            --wb-accent: var(--dsw-alias-state-business-primary, #2c5cc5);
-            --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 11%, var(--wb-paper));
-            --wb-attention: #9a580d;
-            --wb-attention-bg: color-mix(in srgb, var(--wb-attention) 11%, var(--wb-paper));
-            --wb-error: #b33434;
-            --wb-error-bg: color-mix(in srgb, var(--wb-error) 10%, var(--wb-paper));
-            --wb-ok: #15734e;
-            --wb-ok-bg: color-mix(in srgb, var(--wb-ok) 11%, var(--wb-paper));
-            --wb-shadow-card: 0 1px 2px rgba(15, 23, 42, .04);
-            --wb-shadow-popover: 0 8px 24px rgba(15, 23, 42, .12), 0 1px 3px rgba(15, 23, 42, .06);
-            --wb-shadow-seg: 0 1px 2px rgba(15, 23, 42, .08);
-            --wb-space: clamp(16px, 2.7vw, 36px);
-            display: flex;
-            flex-direction: column;
-            container-type: inline-size;
-            position: relative;
-            height: 100%;
-            min-width: 0;
-            color: var(--wb-ink);
-            background: var(--wb-bg);
-            font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
-        }
-        body[data-ds-dark-theme] .laep-workbench {
-            --wb-bg: #16181e;
-            --wb-paper: #1e2129;
-            --wb-inset: #171a21;
-            --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
-            --wb-muted: var(--dsw-alias-label-secondary, #9da7b8);
-            --wb-line: color-mix(in srgb, var(--wb-ink) 10%, transparent);
-            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 18%, transparent);
-            --wb-hover: color-mix(in srgb, var(--wb-ink) 6%, transparent);
-            --wb-skeleton: color-mix(in srgb, var(--wb-ink) 9%, transparent);
-            --wb-accent: var(--dsw-alias-state-business-primary, #7aa2ff);
-            --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 16%, var(--wb-paper));
-            --wb-attention: #f0b963;
-            --wb-attention-bg: color-mix(in srgb, var(--wb-attention) 13%, var(--wb-paper));
-            --wb-error: #f28482;
-            --wb-error-bg: color-mix(in srgb, var(--wb-error) 13%, var(--wb-paper));
-            --wb-ok: #5cc995;
-            --wb-ok-bg: color-mix(in srgb, var(--wb-ok) 13%, var(--wb-paper));
-            --wb-shadow-card: 0 1px 2px rgba(0, 0, 0, .24);
-            --wb-shadow-popover: 0 12px 32px rgba(0, 0, 0, .48), 0 0 0 1px var(--wb-line-strong);
-            --wb-shadow-seg: 0 1px 2px rgba(0, 0, 0, .34);
-        }
-        .laep-workbench *, .laep-workbench *::before, .laep-workbench *::after { box-sizing: border-box; }
-        .laep-workbench button, .laep-workbench summary, .laep-workbench select { touch-action: manipulation; }
-        .laep-workbench :is(button, summary, a, input, textarea, select):focus-visible,
-        .laep-create-dialog :is(button, summary, a, input, textarea, select):focus-visible {
-            outline: 2px solid var(--wb-accent);
-            outline-offset: 2px;
-        }
 
-        /* 顶部主工具栏 */
-        .laep-toolbar {
-            padding: 0 var(--wb-space);
-            min-height: 54px;
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            flex: 0 0 auto;
-            background: var(--wb-paper);
-            border-bottom: 1px solid var(--wb-line);
-            z-index: 2;
-        }
-        .laep-toolbar button, .laep-section-nav button, .laep-segments button { white-space: nowrap; }
-        .laep-brand, .laep-primary-nav button, .laep-section-nav button, .laep-segments button,
-        .laep-record, .laep-run-option, .laep-plain-button {
-            color: inherit;
-            border: 0;
-            background: transparent;
-            font: inherit;
-            cursor: pointer;
-        }
-        .laep-brand {
-            padding: 4px 2px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: .01em;
-        }
-        .laep-brand-glyph { display: grid; gap: 3px; width: 17px; }
-        .laep-brand-glyph i { display: block; height: 2.5px; border-radius: 1.5px; background: var(--wb-accent); }
-        .laep-brand-glyph i:nth-child(2) { width: 74%; opacity: .82; }
-        .laep-brand-glyph i:nth-child(3) { width: 48%; opacity: .64; }
+        // client-src/styles/generated.css
+        var generated_default = "*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }body{--laep-fg3:color-mix(in srgb,var(--dsw-alias-label-tertiary) 72%,var(--dsw-alias-label-primary));--laep-link:color-mix(in srgb,var(--dsw-alias-link) 80%,var(--dsw-alias-label-primary));--laep-accent:color-mix(in srgb,var(--dsw-alias-state-business-primary) 75%,var(--dsw-alias-label-primary));--laep-ok:color-mix(in srgb,var(--dsw-alias-state-success-primary) 60%,var(--dsw-alias-label-primary));--laep-warn:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-label-primary));--laep-err:color-mix(in srgb,var(--dsw-alias-state-error-primary) 70%,var(--dsw-alias-label-primary));--laep-idle:var(--dsw-alias-label-secondary);--laep-placeholder:color-mix(in srgb,var(--dsw-alias-label-tertiary) 72%,var(--dsw-alias-label-primary))}body[data-ds-dark-theme]{--laep-fg3:var(--dsw-alias-label-tertiary);--laep-link:var(--dsw-alias-link);--laep-accent:var(--dsw-alias-state-business-primary);--laep-ok:var(--dsw-alias-state-success-primary);--laep-warn:var(--dsw-alias-state-warn-primary);--laep-err:var(--dsw-alias-state-error-primary);--laep-idle:var(--dsw-alias-label-tertiary);--laep-placeholder:var(--dsw-alias-label-secondary)}.laep-panel input::-moz-placeholder{color:var(--laep-placeholder,var(--dsw-alias-label-tertiary,#7a818c));opacity:1}.laep-panel input::placeholder{color:var(--laep-placeholder,var(--dsw-alias-label-tertiary,#7a818c));opacity:1}.laep-create-dialog :is(button,summary,a,input,textarea,select):focus-visible,.laep-workbench :is(button,summary,a,input,textarea,select):focus-visible{outline:2px solid var(--wb-accent);outline-offset:2px}.laep-workbench *,.laep-workbench :after,.laep-workbench :before{box-sizing:border-box}.laep-workbench button,.laep-workbench select,.laep-workbench summary{touch-action:manipulation}@media (prefers-reduced-motion:reduce){.laep-create-dialog *,.laep-workbench *{transition:none!important;animation:none!important}}.laep-workbench{--wb-bg:#f5f7fa;--wb-paper:#fff;--wb-inset:#eef2f6;--wb-ink:var(--dsw-alias-label-primary,#172133);--wb-muted:var(--dsw-alias-label-secondary,#556277);--wb-line:color-mix(in srgb,var(--wb-ink) 11%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 18%,transparent);--wb-hover:color-mix(in srgb,var(--wb-ink) 5%,transparent);--wb-skeleton:color-mix(in srgb,var(--wb-ink) 8%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#2c5cc5);--wb-accent-bg:color-mix(in srgb,var(--wb-accent) 11%,var(--wb-paper));--wb-attention:#9a580d;--wb-attention-bg:color-mix(in srgb,var(--wb-attention) 11%,var(--wb-paper));--wb-error:#b33434;--wb-error-bg:color-mix(in srgb,var(--wb-error) 10%,var(--wb-paper));--wb-ok:#15734e;--wb-ok-bg:color-mix(in srgb,var(--wb-ok) 11%,var(--wb-paper));--wb-shadow-card:0 1px 2px rgba(15,23,42,.04);--wb-shadow-popover:0 8px 24px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.06);--wb-shadow-seg:0 1px 2px rgba(15,23,42,.08);--wb-space:clamp(16px,2.7vw,36px);display:flex;flex-direction:column;container-type:inline-size;position:relative;height:100%;min-width:0;color:var(--wb-ink);background:var(--wb-bg);font:13px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,Segoe UI,sans-serif}body[data-ds-dark-theme] .laep-workbench{--wb-bg:#16181e;--wb-paper:#1e2129;--wb-inset:#171a21;--wb-ink:var(--dsw-alias-label-primary,#edf0f6);--wb-muted:var(--dsw-alias-label-secondary,#9da7b8);--wb-line:color-mix(in srgb,var(--wb-ink) 10%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 18%,transparent);--wb-hover:color-mix(in srgb,var(--wb-ink) 6%,transparent);--wb-skeleton:color-mix(in srgb,var(--wb-ink) 9%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#7aa2ff);--wb-accent-bg:color-mix(in srgb,var(--wb-accent) 16%,var(--wb-paper));--wb-attention:#f0b963;--wb-attention-bg:color-mix(in srgb,var(--wb-attention) 13%,var(--wb-paper));--wb-error:#f28482;--wb-error-bg:color-mix(in srgb,var(--wb-error) 13%,var(--wb-paper));--wb-ok:#5cc995;--wb-ok-bg:color-mix(in srgb,var(--wb-ok) 13%,var(--wb-paper));--wb-shadow-card:0 1px 2px rgba(0,0,0,.24);--wb-shadow-popover:0 12px 32px rgba(0,0,0,.48),0 0 0 1px var(--wb-line-strong);--wb-shadow-seg:0 1px 2px rgba(0,0,0,.34)}.laep-create-dialog{--wb-ink:var(--dsw-alias-label-primary,#172133);--wb-paper:var(--dsw-alias-bg-layer-2,#fff);--wb-inset:#f2f4f8;--wb-muted:var(--dsw-alias-label-secondary,#556277);--wb-line:color-mix(in srgb,var(--wb-ink) 12%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 20%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#2c5cc5);--wb-error:#b33434;font:13px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,Segoe UI,sans-serif;color:var(--wb-ink);background:var(--wb-paper);border:1px solid var(--wb-line-strong);border-radius:13px;box-shadow:0 20px 56px rgba(10,16,28,.28);box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:90dvh;padding:0;overflow:hidden}body[data-ds-dark-theme] .laep-create-dialog{--wb-ink:var(--dsw-alias-label-primary,#edf0f6);--wb-paper:var(--dsw-alias-bg-layer-2,#1e2129);--wb-inset:#16181e;--wb-muted:var(--dsw-alias-label-secondary,#9da7b8);--wb-line:color-mix(in srgb,var(--wb-ink) 11%,transparent);--wb-line-strong:color-mix(in srgb,var(--wb-ink) 20%,transparent);--wb-accent:var(--dsw-alias-state-business-primary,#7aa2ff);--wb-error:#f28482;box-shadow:0 24px 64px rgba(0,0,0,.62)}.laep-create-dialog *,.laep-create-dialog :after,.laep-create-dialog :before{box-sizing:border-box}.laep-create-dialog::backdrop{background:rgba(8,12,22,.56);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}.laep-focus:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#6f9dff);outline-offset:2px;border-radius:4px}.laep-hover{transition:background-color .12s ease-out,border-color .12s ease-out}.laep-hover:hover{background-color:var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.12))}.laep-hover:active{background-color:var(--dsw-alias-interactive-bg-active,hsla(0,0%,50%,.2))}.laep-pulse{animation:laep-pulse 1.4s ease-in-out infinite}@keyframes laep-pulse{0%,to{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}.laep-input{box-sizing:border-box;width:100%;border-radius:7px;border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));padding:.375rem .625rem;color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));line-height:1.45;box-shadow:none;transition:border-color .12s ease-out,background-color .12s ease-out}.laep-input:focus{border-color:var(--wb-accent)}.laep-select{box-sizing:border-box;max-width:100%;border-radius:7px;border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));font:inherit;font-size:13px;line-height:1.45;padding:5px 9px;transition:border-color .12s ease-out,background-color .12s ease-out}.laep-select:hover{border-color:color-mix(in srgb,var(--wb-ink) 28%,transparent)}.laep-select:focus-visible{border-color:var(--wb-accent)}.laep-btn{display:inline-flex;cursor:pointer;align-items:center;justify-content:center;border-radius:7px;border-width:1px;font:inherit;font-size:12px;padding:5px 12px;transition:background-color .12s ease-out,border-color .12s ease-out,color .12s ease-out}.laep-btn-primary{border-color:transparent;background-color:var(--dsw-alias-button-info-fill,#315cc9);font-weight:600;color:var(--dsw-alias-label-on-color,#fff)}.laep-btn-outline{border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:transparent;font-weight:500;color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.laep-btn-danger{color:var(--wb-error,#ad3734);border-color:color-mix(in srgb,var(--wb-error,#ad3734) 45%,transparent);background:color-mix(in srgb,var(--wb-error,#ad3734) 11%,transparent);font-weight:600}.laep-btn-text{border-color:transparent;background-color:transparent;color:var(--wb-accent,var(--laep-link,var(--dsw-alias-link,#315cc9)));padding:4px 6px}.laep-btn-text,.laep-pill{font-weight:500}.laep-pill{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:9999px;padding:2px .5rem;font-size:11px;line-height:1.4;color:var(--tone,var(--wb-muted));background:color-mix(in srgb,var(--tone) 13%,transparent);border:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}.laep-pill-neutral{color:var(--wb-muted);background:var(--wb-inset);border-color:var(--wb-line)}.laep-chip{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:9999px;padding:2px .5rem;font-size:11px;font-weight:600;line-height:1.4;letter-spacing:.2px;color:var(--tone,var(--wb-muted));background:color-mix(in srgb,var(--tone) 12%,transparent);border:1px solid color-mix(in srgb,var(--tone) 28%,transparent)}.laep-chip-md{padding:3px .625rem;font-size:12px;line-height:1.5}.laep-chip-neutral{color:var(--wb-muted);background:var(--wb-inset);border-color:var(--wb-line)}.laep-dot{display:inline-block;flex-shrink:0;border-radius:9999px;background:var(--tone,currentColor)}.laep-node{border-radius:7px;border-width:1px;border-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));padding:9px 11px;min-width:130px;flex:1 1 130px}.laep-brand-glyph{display:grid;gap:3px;width:17px}.laep-brand-glyph i{display:block;height:2.5px;border-radius:1.5px;background:var(--wb-accent)}.laep-brand-glyph i:nth-child(2){width:74%;opacity:.82}.laep-brand-glyph i:nth-child(3){width:48%;opacity:.64}.laep-skeleton-bar{background:linear-gradient(90deg,var(--wb-skeleton,hsla(0,0%,50%,.1)) 25%,color-mix(in srgb,var(--wb-ink,#888) 14%,transparent) 50%,var(--wb-skeleton,hsla(0,0%,50%,.1)) 75%);background-size:220% 100%;animation:laep-shimmer 1.5s ease-in-out infinite}@keyframes laep-shimmer{0%{background-position:100% 0}to{background-position:-100% 0}}.laep-toast{border-width:1px;border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)));background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff));color:var(--wb-ink,var(--dsw-alias-label-primary,#192437));position:absolute;z-index:6;bottom:16px;right:var(--wb-space);max-width:min(460px,calc(100% - 32px));padding:10px 14px;border-left:3px solid var(--wb-accent);border-radius:9px;box-shadow:var(--wb-shadow-popover);white-space:pre-wrap;overflow-wrap:anywhere;animation:laep-toast-in .15s ease-out}@keyframes laep-toast-in{0%{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@container (max-width: 860px){.laep-inbox-grid{grid-template-columns:1fr}}@container (max-width: 680px){.laep-run-grid{grid-template-columns:1fr}.laep-run-options{max-height:210px}.laep-toolbar{gap:10px}.laep-primary-nav button{padding-inline:8px}}@container (max-width: 560px){.laep-toolbar{flex-wrap:wrap;min-height:0;padding-block:8px;row-gap:6px}.laep-toolbar-actions{order:0}.laep-primary-nav{order:1;flex-basis:100%}}@container (max-width: 440px){.laep-sheet{padding:14px}.laep-record{margin-inline:-6px;padding-inline:6px;width:calc(100% + 12px)}}.laep-plain-button,.laep-record,.laep-run-option{color:inherit;border:0;background:transparent;font:inherit;cursor:pointer}.laep-toolbar{padding:0 var(--wb-space);min-height:54px;display:flex;align-items:center;gap:20px;flex:0 0 auto;background:var(--wb-paper);border-bottom:1px solid var(--wb-line);z-index:2}.laep-toolbar-actions{margin-inline-start:auto;display:flex;align-items:center;gap:8px}.laep-primary-nav{display:flex;align-items:center;min-width:0;gap:4px}.laep-primary-nav button{padding:6px 11px;border-radius:7px;border:0;background:transparent;font:inherit;cursor:pointer;white-space:nowrap;color:var(--wb-muted);font-weight:500;transition:background-color .12s ease-out,color .12s ease-out}.laep-primary-nav button:hover{background:var(--wb-hover);color:var(--wb-ink)}.laep-primary-nav button[aria-current]{color:var(--wb-ink);background:var(--wb-accent-bg);font-weight:600}.laep-sheet{min-width:0;padding:18px 20px;background:var(--wb-paper);border:1px solid var(--wb-line);border-radius:11px;box-shadow:var(--wb-shadow-card)}.laep-sheet h2{font-size:15px;line-height:1.4;margin:0;font-weight:600}.laep-sheet-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}.laep-muted{color:var(--wb-muted)}.laep-inbox-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;align-items:start}.laep-inbox-side{display:grid;gap:16px}.laep-queue-tab strong{font-size:11px;margin-inline-start:5px;font-variant-numeric:tabular-nums;color:var(--wb-muted);font-weight:600}.laep-queue-tab[data-alert=true] strong{color:var(--wb-attention)}.laep-queue-tab[data-alert=error] strong{color:var(--wb-error)}.laep-record{display:flex;align-items:center;gap:12px;width:calc(100% + 20px);margin-inline:-10px;padding:11px 10px;border-radius:8px;text-align:start;border-top:1px solid var(--wb-line);transition:background-color .12s ease-out}.laep-record:first-of-type{border-top-color:var(--wb-line)}button.laep-record:hover{background:var(--wb-hover)}.laep-record-icon{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--wb-attention);background:var(--wb-attention-bg);border:1px solid color-mix(in srgb,currentColor 22%,transparent);font-size:13px;font-weight:700}.laep-record-icon[data-tone=failed]{color:var(--wb-error);background:var(--wb-error-bg)}.laep-record-icon[data-tone=active]{color:var(--wb-accent);background:var(--wb-accent-bg)}.laep-record-copy{display:grid;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}.laep-record-title{color:var(--wb-ink);font-weight:600;line-height:1.42}.laep-record-meta{color:var(--wb-muted);font-size:12px;line-height:1.45}.laep-record-action{flex:0 0 auto;text-align:end;color:var(--wb-accent);font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;transition:background-color .12s ease-out}button.laep-record:hover .laep-record-action{background:var(--wb-accent-bg)}.laep-side-footer{border-top:1px solid var(--wb-line);margin-top:4px;padding-top:10px}.laep-record-trailing{color:var(--wb-muted);font-size:15px;flex-shrink:0}.laep-inbox-empty{min-height:148px;display:grid;place-content:center;justify-items:center;gap:6px;padding:20px 12px;text-align:center;color:var(--wb-muted);border-top:1px solid var(--wb-line)}.laep-inbox-empty strong{color:var(--wb-ink);font-size:14px}.laep-metric-row{padding-block:10px}.laep-metric-row strong{font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;letter-spacing:-.01em}.laep-delivery-row{flex-wrap:wrap;cursor:default}.laep-delivery-row a{color:var(--wb-accent);text-decoration:none;font-size:12px}.laep-delivery-row a:hover{text-decoration:underline}.laep-run-grid{display:grid;grid-template-columns:minmax(210px,.82fr) minmax(0,2fr);gap:18px;align-items:start}.laep-run-list{min-width:0;padding:12px}.laep-run-list .laep-select{width:100%;margin-bottom:10px}.laep-run-options{max-height:min(68vh,620px);overflow-y:auto;display:grid;gap:3px}.laep-run-option{display:grid;gap:5px;border-radius:8px;padding:9px 10px;width:100%;text-align:start;border:1px solid transparent;transition:background-color .12s ease-out,border-color .12s ease-out}.laep-run-option:hover{background:var(--wb-hover)}.laep-run-option[aria-current]{background:var(--wb-accent-bg);border-color:color-mix(in srgb,var(--wb-accent) 32%,transparent)}.laep-run-option .laep-record-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px}.laep-run-detail .laep-run-title{font-size:20px;line-height:1.35;font-weight:700;margin:6px 0 4px;overflow-wrap:anywhere;letter-spacing:-.015em}.laep-run-next{border-inline-start:3px solid var(--wb-accent);border-radius:0 9px 9px 0;padding:12px 14px;background:var(--wb-inset);border-top:1px solid var(--wb-line);border-right:1px solid var(--wb-line);border-bottom:1px solid var(--wb-line);overflow-wrap:anywhere}.laep-run-next[data-status=paused],.laep-run-next[data-status=waiting_human]{border-inline-start-color:var(--wb-attention);background:var(--wb-attention-bg)}.laep-run-next[data-status=failed]{border-inline-start-color:var(--wb-error);background:var(--wb-error-bg)}.laep-run-next[data-status=succeeded]{border-inline-start-color:var(--wb-ok);background:var(--wb-ok-bg)}.laep-run-next .laep-run-actions:empty{display:none}.laep-run-next .laep-run-actions{margin-bottom:0}.laep-run-output{white-space:pre-wrap;margin-block-start:6px;color:var(--wb-ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.laep-run-menu{justify-content:flex-start;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--wb-line)}.laep-inline-actions,.laep-run-menu .laep-disclosure{margin-block:0}.laep-inline-actions[open]{flex-basis:100%}.laep-inline-actions>div{margin-top:8px}.laep-run-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}.laep-progress{display:grid;gap:6px;color:var(--wb-muted);font-size:12px;margin-block:14px}.laep-progress-track{width:100%;height:6px;border-radius:999px;background:var(--wb-inset);border:1px solid var(--wb-line);overflow:hidden}.laep-progress-fill{height:100%;border-radius:999px;background:var(--wb-accent);transition:width .22s ease-out}.laep-progress-fill[data-status=succeeded]{background:var(--wb-ok)}.laep-progress-fill[data-status=paused],.laep-progress-fill[data-status=waiting_human]{background:var(--wb-attention)}.laep-progress-fill[data-status=failed]{background:var(--wb-error)}.laep-disclosure{margin-block:12px}.laep-disclosure summary{cursor:pointer;color:var(--wb-muted);font-weight:500;padding:3px 0;transition:color .12s ease-out}.laep-disclosure summary:hover{color:var(--wb-ink)}.laep-detail-stack{display:grid;gap:16px}.laep-dag-surface{background:var(--wb-inset);border:1px solid var(--wb-line);border-radius:9px;padding:10px 12px}.laep-dag-node{transition:background-color .14s ease-out,border-color .14s ease-out,box-shadow .14s ease-out}.laep-dag-node:hover{border-color:var(--wb-line-strong)!important;box-shadow:0 2px 8px rgba(15,23,42,.08)}.laep-patch-heading{border-top:0;padding-top:0;margin-inline:0;width:100%;padding-inline:0}.laep-patch-gate{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:0;list-style:none}.laep-patch-gate li{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:7px;font-size:12px;font-weight:500;color:var(--wb-attention);background:var(--wb-attention-bg);border:1px solid color-mix(in srgb,var(--wb-attention) 25%,transparent)}.laep-patch-gate li[data-complete=true]{color:var(--wb-ok);background:var(--wb-ok-bg);border-color:color-mix(in srgb,var(--wb-ok) 25%,transparent)}.laep-checkpoint-hint{margin:4px 0 8px}.laep-patch-content{padding-block:8px}.laep-patch-identifiers{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:8px 0 0}.laep-patch-identifiers dt{color:var(--wb-muted);font-size:12px}.laep-patch-identifiers dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.laep-criteria-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:8px 0 0}.laep-criteria-list dt{font-weight:600;font-size:12px;color:var(--wb-ink)}.laep-criteria-list dd{margin:0;font-size:12px;color:var(--wb-muted);line-height:1.5}.laep-item-status{justify-content:flex-end;gap:6px}.laep-item-status,.laep-list-toolbar{display:flex;align-items:center;flex-wrap:wrap}.laep-list-toolbar{gap:8px}.laep-sheet>.laep-list-toolbar{margin-bottom:14px}.laep-list-toolbar input{flex:1 1 210px;min-width:140px}.laep-list-filters{margin-block:0}.laep-list-filters[open]{flex-basis:100%}.laep-list-filters .laep-list-toolbar{margin-top:8px}.laep-list-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--wb-line);padding-top:12px;margin-top:4px;color:var(--wb-muted);font-variant-numeric:tabular-nums}.laep-issue-back{margin-bottom:10px;padding:2px 0;color:var(--wb-accent);font-weight:500;display:inline-flex;align-items:center;gap:4px}.laep-issue-back:hover{text-decoration:underline}.laep-issue-header{margin-bottom:16px}.laep-issue-header .laep-issue-title{margin-bottom:10px}.laep-issue-title{font-size:clamp(20px,2.5vw,26px);line-height:1.26;margin:0;font-weight:700;overflow-wrap:anywhere;letter-spacing:-.02em}.laep-create-form{display:flex;flex-direction:column;max-height:90dvh}.laep-create-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px 14px;border-bottom:1px solid var(--wb-line);flex:0 0 auto}.laep-create-head h2{margin:0;font-size:17px;font-weight:650}.laep-create-close{background:transparent;border:0;color:var(--wb-muted);cursor:pointer;width:28px;height:28px;border-radius:6px;font-size:16px;display:inline-flex;align-items:center;justify-content:center}.laep-create-close:hover{background:var(--wb-line);color:var(--wb-ink)}.laep-create-body{flex:1 1 auto;overflow-y:auto;padding:16px 22px}.laep-create-form label>.laep-select{display:block;width:100%;box-sizing:border-box}.laep-create-form textarea{resize:vertical;min-height:76px}.laep-create-form :is(input,textarea)::-moz-placeholder{color:var(--wb-muted);opacity:1}.laep-create-form :is(input,textarea)::placeholder{color:var(--wb-muted);opacity:1}.laep-create-fields{display:flex;flex-wrap:wrap;gap:4px 10px}.laep-create-fields>*{flex:1 1 112px;min-width:0}.laep-create-start{display:flex;align-items:center;gap:7px;margin:10px 0;cursor:pointer}.laep-create-start input{accent-color:var(--wb-accent)}.laep-create-advanced{border-top:1px solid var(--wb-line);padding-top:10px;margin-top:10px}.laep-create-actions{flex:0 0 auto;display:flex;justify-content:flex-end;gap:8px;background:var(--wb-paper);border-top:1px solid var(--wb-line);padding:12px 22px}.laep-create-error{color:var(--wb-error);margin-block:8px;overflow-wrap:anywhere;font-size:12px}.pointer-events-none{pointer-events:none}.\\!visible{visibility:visible!important}.visible{visibility:visible}.collapse{visibility:collapse}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.bottom-0{bottom:0}.bottom-2\\.5{bottom:.625rem}.left-\\[7px\\]{left:7px}.right-0{right:0}.top-0{top:0}.top-2\\.5{top:.625rem}.top-\\[calc\\(100\\%\\+6px\\)\\]{top:calc(100% + 6px)}.z-10{z-index:10}.z-\\[1\\]{z-index:1}.z-\\[60\\]{z-index:60}.col-span-full{grid-column:1/-1}.m-0{margin:0}.m-5{margin:1.25rem}.mx-\\[7px\\]{margin-left:7px;margin-right:7px}.mx-auto{margin-left:auto;margin-right:auto}.my-1{margin-top:.25rem;margin-bottom:.25rem}.my-1\\.5{margin-top:.375rem;margin-bottom:.375rem}.my-2{margin-top:.5rem;margin-bottom:.5rem}.my-2\\.5{margin-top:.625rem;margin-bottom:.625rem}.my-3{margin-top:.75rem;margin-bottom:.75rem}.-mb-px{margin-bottom:-1px}.-mt-1{margin-top:-.25rem}.mb-0{margin-bottom:0}.mb-1{margin-bottom:.25rem}.mb-1\\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-2\\.5{margin-bottom:.625rem}.mb-3{margin-bottom:.75rem}.mb-3\\.5{margin-bottom:.875rem}.mb-4{margin-bottom:1rem}.mb-\\[18px\\]{margin-bottom:18px}.mb-\\[7px\\]{margin-bottom:7px}.mb-\\[9px\\]{margin-bottom:9px}.ml-1{margin-left:.25rem}.ml-1\\.5{margin-left:.375rem}.ml-2{margin-left:.5rem}.ml-\\[7px\\]{margin-left:7px}.ml-\\[var\\(--depth-indent\\)\\]{margin-left:var(--depth-indent)}.mr-2{margin-right:.5rem}.ms-auto{margin-inline-start:auto}.mt-0\\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\\.5{margin-top:.375rem}.mt-2{margin-top:.5rem}.mt-2\\.5{margin-top:.625rem}.mt-3{margin-top:.75rem}.mt-\\[3px\\]{margin-top:3px}.mt-\\[5px\\]{margin-top:5px}.mt-\\[7px\\]{margin-top:7px}.mt-\\[9px\\]{margin-top:9px}.mt-px{margin-top:1px}.box-border{box-sizing:border-box}.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.block{display:block}.\\!inline{display:inline!important}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\\.5{height:.375rem}.h-\\[28px\\]{height:28px}.h-full{height:100%}.max-h-\\[260px\\]{max-height:260px}.max-h-\\[360px\\]{max-height:360px}.min-h-0{min-height:0}.min-h-\\[34px\\]{min-height:34px}.w-1\\.5{width:.375rem}.w-10{width:2.5rem}.w-full{width:100%}.w-px{width:1px}.min-w-0{min-width:0}.min-w-\\[122px\\]{min-width:122px}.min-w-\\[30px\\]{min-width:30px}.max-w-\\[1380px\\]{max-width:1380px}.max-w-\\[220px\\]{max-width:220px}.max-w-\\[760px\\]{max-width:760px}.max-w-full{max-width:100%}.flex-1{flex:1 1 0%}.flex-\\[1_1_100\\%\\]{flex:1 1 100%}.flex-\\[1_1_220px\\]{flex:1 1 220px}.flex-\\[1_1_360px\\]{flex:1 1 360px}.basis-full{flex-basis:100%}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-none{list-style-type:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-cols-\\[15px_minmax\\(0\\2c 1fr\\)\\]{grid-template-columns:15px minmax(0,1fr)}.grid-cols-\\[minmax\\(0\\2c \\.9fr\\)_minmax\\(0\\2c 1\\.3fr\\)\\]{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr)}.grid-cols-\\[minmax\\(0\\2c 1\\.4fr\\)_minmax\\(280px\\2c \\.85fr\\)\\]{grid-template-columns:minmax(0,1.4fr) minmax(280px,.85fr)}.grid-cols-\\[minmax\\(0\\2c 1\\.4fr\\)_minmax\\(280px\\2c \\.8fr\\)\\]{grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr)}.grid-cols-\\[minmax\\(0\\2c 128px\\)_minmax\\(0\\2c 1fr\\)_48px\\]{grid-template-columns:minmax(0,128px) minmax(0,1fr) 48px}.grid-cols-\\[repeat\\(auto-fit\\2c minmax\\(min\\(100\\%\\2c 220px\\)\\2c 1fr\\)\\)\\]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-3\\.5{gap:.875rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-\\[18px\\]{gap:18px}.gap-\\[3px\\]{gap:3px}.gap-\\[5px\\]{gap:5px}.gap-\\[7px\\]{gap:7px}.gap-\\[9px\\]{gap:9px}.gap-px{gap:1px}.gap-x-2\\.5{-moz-column-gap:.625rem;column-gap:.625rem}.gap-x-\\[18px\\]{-moz-column-gap:18px;column-gap:18px}.gap-y-1{row-gap:.25rem}.gap-y-1\\.5{row-gap:.375rem}.overflow-auto{overflow:auto}.overflow-hidden,.truncate{overflow:hidden}.truncate{text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.rounded-\\[9px\\]{border-radius:9px}.rounded-card{border-radius:10px}.rounded-chip{border-radius:5px}.rounded-full{border-radius:9999px}.rounded-inner{border-radius:7px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-none{border-radius:0}.rounded-r-\\[8px\\]{border-top-right-radius:8px;border-bottom-right-radius:8px}.border{border-width:1px}.border-0{border-width:0}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-l-2{border-left-width:2px}.border-l-\\[3px\\]{border-left-width:3px}.border-r-0{border-right-width:0}.border-t{border-top-width:1px}.border-\\[color-mix\\(in_srgb\\2c var\\(--wb-error\\)_30\\%\\2c transparent\\)\\]{border-color:color-mix(in srgb,var(--wb-error) 30%,transparent)}.border-accent{border-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.border-err{border-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.border-line{border-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.border-line-strong{border-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.border-line-strongest{border-color:var(--dsw-alias-border-l3,hsla(0,0%,50%,.32))}.border-transparent{border-color:transparent}.border-warn{border-color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.border-l-err{border-left-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.border-l-line{border-left-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.border-l-line-strong{border-left-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.border-l-warn{border-left-color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.bg-\\[rgba\\(8\\2c 12\\2c 20\\2c \\.5\\)\\]{background-color:rgba(8,12,20,.5)}.bg-accent{background-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.bg-err{background-color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.bg-err-soft{background-color:var(--wb-error-bg,rgba(179,52,52,.1))}.bg-inset{background-color:var(--wb-inset,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.08)))}.bg-line{background-color:var(--wb-line,var(--dsw-alias-border-l1,hsla(0,0%,50%,.14)))}.bg-line-strong{background-color:var(--wb-line-strong,var(--dsw-alias-border-l2,hsla(0,0%,50%,.22)))}.bg-ok{background-color:var(--wb-ok,var(--laep-ok,var(--dsw-alias-state-success-primary,#167651)))}.bg-paper{background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff))}.bg-transparent{background-color:transparent}.bg-violet{background-color:var(--dsw-alias-state-done-primary,#8b5cf6)}.bg-\\[linear-gradient\\(to_right\\2c transparent\\2c var\\(--wb-paper\\2c rgba\\(0\\2c 0\\2c 0\\2c \\.04\\)\\)\\)\\]{background-image:linear-gradient(to right,transparent,var(--wb-paper,rgba(0,0,0,.04)))}.p-0{padding:0}.p-1\\.5{padding:.375rem}.p-2{padding:.5rem}.p-2\\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-\\[3px\\]{padding:3px}.p-\\[9px\\]{padding:9px}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-\\[18px\\]{padding-left:18px;padding-right:18px}.px-\\[2px\\]{padding-left:2px;padding-right:2px}.px-\\[4vw\\]{padding-left:4vw;padding-right:4vw}.px-\\[7px\\]{padding-left:7px;padding-right:7px}.px-\\[9px\\]{padding-left:9px;padding-right:9px}.px-\\[var\\(--wb-space\\)\\]{padding-left:var(--wb-space);padding-right:var(--wb-space)}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\\.5{padding-top:.625rem;padding-bottom:.625rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-\\[10px\\]{padding-top:10px;padding-bottom:10px}.py-\\[11px\\]{padding-top:11px;padding-bottom:11px}.py-\\[13px\\]{padding-top:13px;padding-bottom:13px}.py-\\[18px\\]{padding-top:18px;padding-bottom:18px}.py-\\[2px\\]{padding-top:2px;padding-bottom:2px}.py-\\[3px\\]{padding-top:3px;padding-bottom:3px}.py-\\[4vh\\]{padding-top:4vh;padding-bottom:4vh}.py-\\[5px\\]{padding-top:5px;padding-bottom:5px}.py-\\[9px\\]{padding-top:9px;padding-bottom:9px}.pb-1{padding-bottom:.25rem}.pb-1\\.5{padding-bottom:.375rem}.pb-14{padding-bottom:3.5rem}.pb-2{padding-bottom:.5rem}.pb-2\\.5{padding-bottom:.625rem}.pb-\\[7px\\]{padding-bottom:7px}.pb-\\[9px\\]{padding-bottom:9px}.pl-2\\.5{padding-left:.625rem}.pl-\\[18px\\]{padding-left:18px}.pt-1{padding-top:.25rem}.pt-1\\.5{padding-top:.375rem}.pt-2{padding-top:.5rem}.pt-5{padding-top:1.25rem}.pt-\\[5px\\]{padding-top:5px}.text-left{text-align:left}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,monospace}.text-\\[11px\\]{font-size:11px}.text-\\[12px\\]{font-size:12px}.text-\\[13px\\]{font-size:13px}.text-\\[14px\\]{font-size:14px}.text-\\[18px\\]{font-size:18px}.text-\\[25px\\]{font-size:25px}.text-\\[clamp\\(20px\\2c 2\\.5vw\\2c 26px\\)\\]{font-size:clamp(20px,2.5vw,26px)}.text-body{font-size:13px;line-height:1.6}.text-meta{font-size:12px;line-height:1.5}.text-section{font-size:14px;line-height:1.4}.font-\\[650\\],.text-section{font-weight:650}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\\[1\\.25\\]{line-height:1.25}.leading-\\[1\\.26\\]{line-height:1.26}.leading-\\[1\\.2\\]{line-height:1.2}.leading-\\[1\\.4\\]{line-height:1.4}.leading-\\[1\\.55\\]{line-height:1.55}.leading-\\[1\\.6\\]{line-height:1.6}.leading-\\[1\\.7\\]{line-height:1.7}.tracking-\\[-0\\.02em\\]{letter-spacing:-.02em}.tracking-\\[-0\\.5px\\]{letter-spacing:-.5px}.tracking-\\[0\\.01em\\]{letter-spacing:.01em}.tracking-\\[0\\.2px\\]{letter-spacing:.2px}.text-accent{color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.text-caption{color:var(--wb-muted,var(--laep-fg3,var(--dsw-alias-label-tertiary,#667387)))}.text-err{color:var(--wb-error,var(--laep-err,var(--dsw-alias-state-error-primary,#ad3734)))}.text-inherit{color:inherit}.text-ink{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.text-link{color:var(--wb-accent,var(--laep-link,var(--dsw-alias-link,#315cc9)))}.text-muted{color:var(--wb-muted,var(--dsw-alias-label-secondary,#576479))}.text-ok{color:var(--wb-ok,var(--laep-ok,var(--dsw-alias-state-success-primary,#167651)))}.text-warn{color:var(--wb-attention,var(--laep-warn,var(--dsw-alias-state-warn-primary,#9a580d)))}.underline{text-decoration-line:underline}.shadow-\\[0_24px_64px_rgba\\(0\\2c 0\\2c 0\\2c \\.35\\)\\]{--tw-shadow:0 24px 64px rgba(0,0,0,.35);--tw-shadow-colored:0 24px 64px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-\\[var\\(--wb-shadow-card\\2c none\\)\\]{--tw-shadow-color:var(--wb-shadow-card,none);--tw-shadow:var(--tw-shadow-colored)}.shadow-\\[var\\(--wb-shadow-popover\\)\\]{--tw-shadow-color:var(--wb-shadow-popover);--tw-shadow:var(--tw-shadow-colored)}.outline{outline-style:solid}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition-\\[background-color\\2c color\\2c border-color\\]{transition-property:background-color,color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[background-color\\2c color\\2c box-shadow\\]{transition-property:background-color,color,box-shadow;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[color\\2c border-color\\]{transition-property:color,border-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-\\[width\\]{transition-property:width;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-\\[120ms\\]{transition-duration:.12s}.\\[font\\:inherit\\]{font:inherit}.\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}.\\[scrollbar-gutter\\:stable\\]{scrollbar-gutter:stable}.open\\:bg-hover[open]{background-color:var(--wb-hover,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.1)))}.open\\:text-ink[open]{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.hover\\:bg-hover:hover{background-color:var(--wb-hover,var(--dsw-alias-interactive-bg-hover,hsla(0,0%,50%,.1)))}.hover\\:text-ink:hover{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.aria-\\[current\\]\\:border-accent[aria-current]{border-color:var(--wb-accent,var(--laep-accent,var(--dsw-alias-state-business-primary,#315cc9)))}.aria-\\[current\\]\\:bg-paper[aria-current],.aria-\\[pressed\\=true\\]\\:bg-paper[aria-pressed=true]{background-color:var(--wb-paper,var(--dsw-alias-bg-module-platform,#fff))}.aria-\\[current\\]\\:font-semibold[aria-current],.aria-\\[pressed\\=true\\]\\:font-semibold[aria-pressed=true]{font-weight:600}.aria-\\[current\\]\\:text-ink[aria-current],.aria-\\[pressed\\=true\\]\\:text-ink[aria-pressed=true]{color:var(--wb-ink,var(--dsw-alias-label-primary,#192437))}.aria-\\[current\\]\\:shadow-\\[var\\(--wb-shadow-seg\\)\\][aria-current],.aria-\\[pressed\\=true\\]\\:shadow-\\[var\\(--wb-shadow-seg\\)\\][aria-pressed=true]{--tw-shadow-color:var(--wb-shadow-seg);--tw-shadow:var(--tw-shadow-colored)}.\\[\\&\\:\\:-webkit-details-marker\\]\\:hidden::-webkit-details-marker{display:none}";
 
-        /* 一级导航（顶栏胶囊） */
-        .laep-primary-nav { display: flex; align-items: center; min-width: 0; gap: 4px; }
-        .laep-primary-nav button {
-            padding: 6px 11px;
-            border-radius: 7px;
-            color: var(--wb-muted);
-            font-weight: 500;
-            transition: background-color 120ms ease-out, color 120ms ease-out;
-        }
-        .laep-primary-nav button:hover { background: var(--wb-hover); color: var(--wb-ink); }
-        .laep-primary-nav button[aria-current] {
-            color: var(--wb-ink);
-            background: var(--wb-accent-bg);
-            font-weight: 600;
-        }
-
-        .laep-toolbar-actions, .laep-heading-tools {
-            margin-inline-start: auto;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .laep-utilities { position: relative; }
-        .laep-utilities summary {
-            list-style: none;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 30px;
-            height: 28px;
-            padding: 0 7px;
-            border: 1px solid var(--wb-line-strong);
-            border-radius: 7px;
-            color: var(--wb-muted);
-            background: transparent;
-            transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
-        }
-        .laep-utilities summary:hover,
-        .laep-utilities[open] summary {
-            background: var(--wb-hover);
-            color: var(--wb-ink);
-            border-color: var(--wb-line-strong);
-        }
-        .laep-utilities summary::-webkit-details-marker { display: none; }
-        .laep-utilities-menu {
-            position: absolute;
-            inset: calc(100% + 6px) 0 auto auto;
-            display: grid;
-            gap: 4px;
-            min-width: 122px;
-            padding: 6px;
-            background: var(--wb-paper);
-            border: 1px solid var(--wb-line-strong);
-            border-radius: 9px;
-            box-shadow: var(--wb-shadow-popover);
-            z-index: 10;
-        }
-
-        /* 主内容滚动壳 */
-        .laep-workbench-main { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
-        .laep-page { width: 100%; max-width: 1380px; margin: auto; padding: 20px var(--wb-space) 56px; }
-        .laep-page-heading {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-bottom: 18px;
-        }
-        .laep-page-heading h1, .laep-issue-title {
-            font-size: clamp(20px, 2.5vw, 26px);
-            line-height: 1.26;
-            margin: 0;
-            font-weight: 700;
-            overflow-wrap: anywhere;
-            letter-spacing: -.02em;
-        }
-
-        /* 二级导航（清晰底线页签，与一级顶栏、三级分段器拉开视觉层级） */
-        .laep-section-nav {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px 18px;
-            margin: -4px 0 18px;
-            border-bottom: 1px solid var(--wb-line);
-        }
-        .laep-section-nav button {
-            padding: 8px 2px 9px;
-            margin-bottom: -1px;
-            border-bottom: 2px solid transparent;
-            border-radius: 0;
-            color: var(--wb-muted);
-            font-weight: 500;
-            transition: color 120ms ease-out, border-color 120ms ease-out;
-        }
-        .laep-section-nav button:hover { color: var(--wb-ink); }
-        .laep-section-nav button[aria-current] {
-            color: var(--wb-ink);
-            border-bottom-color: var(--wb-accent);
-            font-weight: 600;
-        }
-
-        /* 统一输入与下拉控件 */
-        .laep-select {
-            max-width: 100%;
-            font: inherit;
-            font-size: 13px;
-            line-height: 1.45;
-            color: var(--wb-ink);
-            background: var(--wb-paper);
-            border: 1px solid var(--wb-line-strong);
-            border-radius: 7px;
-            padding: 5px 9px;
-            transition: border-color 120ms ease-out, background-color 120ms ease-out;
-        }
-        .laep-select:hover { border-color: color-mix(in srgb, var(--wb-ink) 28%, transparent); }
-        .laep-select:focus-visible { border-color: var(--wb-accent); }
-        .laep-workbench .laep-input,
-        .laep-create-dialog .laep-input {
-            background: var(--wb-paper) !important;
-            border: 1px solid var(--wb-line-strong) !important;
-            border-radius: 7px !important;
-            color: var(--wb-ink) !important;
-            padding: 6px 10px !important;
-            line-height: 1.45 !important;
-            box-shadow: none !important;
-        }
-        .laep-workbench .laep-input:focus,
-        .laep-create-dialog .laep-input:focus {
-            border-color: var(--wb-accent) !important;
-        }
-
-        /* API 健康状态微标 */
-        .laep-health {
-            color: var(--wb-muted);
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            white-space: nowrap;
-            padding: 3px 9px;
-            border-radius: 999px;
-            background: var(--wb-paper);
-            border: 1px solid var(--wb-line);
-        }
-        .laep-health i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--wb-ok); }
-        .laep-health[data-offline=true] {
-            color: var(--wb-error);
-            background: var(--wb-error-bg);
-            border-color: color-mix(in srgb, var(--wb-error) 30%, transparent);
-        }
-        .laep-health[data-offline=true] i { background: var(--wb-error); }
-
-        .laep-fetch-error {
-            border-left: 3px solid var(--wb-error);
-            border-radius: 0 8px 8px 0;
-            padding: 10px 14px;
-            margin-bottom: 16px;
-            background: var(--wb-error-bg);
-            overflow-wrap: anywhere;
-        }
-        .laep-fetch-error summary { color: var(--wb-error); cursor: pointer; font-weight: 600; }
-
-        /* 实底高对比浮层 Toast */
-        .laep-toast {
-            position: absolute;
-            z-index: 6;
-            bottom: 16px;
-            right: var(--wb-space);
-            max-width: min(460px, calc(100% - 32px));
-            padding: 10px 14px;
-            background: var(--wb-paper);
-            color: var(--wb-ink);
-            border: 1px solid var(--wb-line-strong);
-            border-left: 3px solid var(--wb-accent);
-            border-radius: 9px;
-            box-shadow: var(--wb-shadow-popover);
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-            animation: laep-toast-in 150ms ease-out;
-        }
-        @keyframes laep-toast-in {
-            from { opacity: 0; transform: translateY(6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* 核心卡片容器（统一全站画布节奏） */
-        .laep-sheet {
-            min-width: 0;
-            padding: 18px 20px;
-            background: var(--wb-paper);
-            border: 1px solid var(--wb-line);
-            border-radius: 11px;
-            box-shadow: var(--wb-shadow-card);
-        }
-        .laep-sheet h2 { font-size: 15px; line-height: 1.4; margin: 0; font-weight: 600; }
-        .laep-sheet-header {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 14px;
-        }
-        .laep-muted { color: var(--wb-muted); }
-
-        /* 总览双栏 */
-        .laep-inbox-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-            gap: 18px;
-            align-items: start;
-        }
-        .laep-inbox-side { display: grid; gap: 16px; }
-
-        /* 三级分段控制器（柔和内凹槽 + 抬起激活胶囊） */
-        .laep-segments {
-            display: inline-flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 2px;
-            padding: 3px;
-            margin-bottom: 14px;
-            background: var(--wb-inset);
-            border: 1px solid var(--wb-line);
-            border-radius: 8px;
-            max-width: 100%;
-        }
-        .laep-segments button {
-            padding: 5px 10px;
-            color: var(--wb-muted);
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 500;
-            transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
-        }
-        .laep-segments button:hover { color: var(--wb-ink); }
-        .laep-segments button[aria-pressed=true],
-        .laep-segments button[aria-current] {
-            background: var(--wb-paper);
-            color: var(--wb-ink);
-            font-weight: 600;
-            box-shadow: var(--wb-shadow-seg);
-        }
-        .laep-queue-tab strong {
-            font-size: 11px;
-            margin-inline-start: 5px;
-            font-variant-numeric: tabular-nums;
-            color: var(--wb-muted);
-            font-weight: 600;
-        }
-        .laep-queue-tab[data-alert=true] strong { color: var(--wb-attention); }
-        .laep-queue-tab[data-alert=error] strong { color: var(--wb-error); }
-
-        /* 列表行（带水平呼吸与圆角 hover 高亮） */
-        .laep-record {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            width: calc(100% + 20px);
-            margin-inline: -10px;
-            padding: 11px 10px;
-            border-radius: 8px;
-            text-align: start;
-            border-top: 1px solid var(--wb-line);
-            transition: background-color 120ms ease-out;
-        }
-        .laep-record:first-of-type { border-top-color: var(--wb-line); }
-        button.laep-record:hover { background: var(--wb-hover); }
-        .laep-record-icon {
-            flex: 0 0 auto;
-            display: grid;
-            place-items: center;
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            color: var(--wb-attention);
-            background: var(--wb-attention-bg);
-            border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-            font-size: 13px;
-            font-weight: 700;
-        }
-        .laep-record-icon[data-tone=failed] {
-            color: var(--wb-error);
-            background: var(--wb-error-bg);
-        }
-        .laep-record-icon[data-tone=active] {
-            color: var(--wb-accent);
-            background: var(--wb-accent-bg);
-        }
-        .laep-record-copy { display: grid; gap: 3px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
-        .laep-record-title { color: var(--wb-ink); font-weight: 600; line-height: 1.42; }
-        .laep-record-meta { color: var(--wb-muted); font-size: 12px; line-height: 1.45; }
-        .laep-record-action {
-            flex: 0 0 auto;
-            text-align: end;
-            color: var(--wb-accent);
-            font-size: 12px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            transition: background-color 120ms ease-out;
-        }
-        button.laep-record:hover .laep-record-action { background: var(--wb-accent-bg); }
-        .laep-side-footer {
-            border-top: 1px solid var(--wb-line);
-            margin-top: 4px;
-            padding-top: 10px;
-        }
-        .laep-record-trailing { color: var(--wb-muted); font-size: 15px; flex-shrink: 0; }
-        .laep-inbox-empty {
-            min-height: 148px;
-            display: grid;
-            place-content: center;
-            justify-items: center;
-            gap: 6px;
-            padding: 20px 12px;
-            text-align: center;
-            color: var(--wb-muted);
-            border-top: 1px solid var(--wb-line);
-        }
-        .laep-inbox-empty strong { color: var(--wb-ink); font-size: 14px; }
-        .laep-metric-row { padding-block: 10px; }
-        .laep-metric-row strong {
-            font-variant-numeric: tabular-nums;
-            font-size: 18px;
-            font-weight: 700;
-            letter-spacing: -.01em;
-        }
-        .laep-delivery-row { flex-wrap: wrap; cursor: default; }
-        .laep-delivery-row a { color: var(--wb-accent); text-decoration: none; font-size: 12px; }
-        .laep-delivery-row a:hover { text-decoration: underline; }
-
-        /* 主从分栏（运行 / 补丁审查 / 会话） */
-        .laep-run-grid {
-            display: grid;
-            grid-template-columns: minmax(210px, .82fr) minmax(0, 2fr);
-            gap: 18px;
-            align-items: start;
-        }
-        .laep-run-list { min-width: 0; padding: 12px; }
-        .laep-run-list .laep-select { width: 100%; margin-bottom: 10px; }
-        .laep-run-options { max-height: min(68vh, 620px); overflow-y: auto; display: grid; gap: 3px; }
-        .laep-run-option {
-            display: grid;
-            gap: 5px;
-            border-radius: 8px;
-            padding: 9px 10px;
-            width: 100%;
-            text-align: start;
-            border: 1px solid transparent;
-            transition: background-color 120ms ease-out, border-color 120ms ease-out;
-        }
-        .laep-run-option:hover { background: var(--wb-hover); }
-        .laep-run-option[aria-current] {
-            background: var(--wb-accent-bg);
-            border-color: color-mix(in srgb, var(--wb-accent) 32%, transparent);
-        }
-        .laep-run-option .laep-record-meta {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 5px 10px;
-        }
-
-        .laep-run-detail .laep-run-title {
-            font-size: 20px;
-            line-height: 1.35;
-            font-weight: 700;
-            margin: 6px 0 4px;
-            overflow-wrap: anywhere;
-            letter-spacing: -.015em;
-        }
-        .laep-run-next {
-            border-inline-start: 3px solid var(--wb-accent);
-            border-radius: 0 9px 9px 0;
-            padding: 12px 14px;
-            background: var(--wb-inset);
-            border-top: 1px solid var(--wb-line);
-            border-right: 1px solid var(--wb-line);
-            border-bottom: 1px solid var(--wb-line);
-            overflow-wrap: anywhere;
-        }
-        .laep-run-next[data-status=waiting_human], .laep-run-next[data-status=paused] {
-            border-inline-start-color: var(--wb-attention);
-            background: var(--wb-attention-bg);
-        }
-        .laep-run-next[data-status=failed] {
-            border-inline-start-color: var(--wb-error);
-            background: var(--wb-error-bg);
-        }
-        .laep-run-next[data-status=succeeded] {
-            border-inline-start-color: var(--wb-ok);
-            background: var(--wb-ok-bg);
-        }
-        .laep-run-next .laep-run-actions:empty { display: none; }
-        .laep-run-next .laep-run-actions { margin-bottom: 0; }
-        .laep-run-output {
-            white-space: pre-wrap;
-            margin-block-start: 6px;
-            color: var(--wb-ink);
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 3;
-            overflow: hidden;
-        }
-        .laep-run-menu {
-            justify-content: flex-start;
-            padding-bottom: 12px;
-            margin-bottom: 14px;
-            border-bottom: 1px solid var(--wb-line);
-        }
-        .laep-run-menu .laep-disclosure, .laep-inline-actions { margin-block: 0; }
-        .laep-inline-actions[open] { flex-basis: 100%; }
-        .laep-inline-actions > div { margin-top: 8px; }
-        .laep-run-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-block: 12px; }
-
-        /* 定制进度条（替代不一致的原生 progress） */
-        .laep-progress {
-            display: grid;
-            gap: 6px;
-            color: var(--wb-muted);
-            font-size: 12px;
-            margin-block: 14px;
-        }
-        .laep-progress-head {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 8px;
-            font-variant-numeric: tabular-nums;
-        }
-        .laep-progress-track {
-            width: 100%;
-            height: 6px;
-            border-radius: 999px;
-            background: var(--wb-inset);
-            border: 1px solid var(--wb-line);
-            overflow: hidden;
-        }
-        .laep-progress-fill {
-            height: 100%;
-            border-radius: 999px;
-            background: var(--wb-accent);
-            transition: width 220ms ease-out;
-        }
-        .laep-progress-fill[data-status=succeeded] { background: var(--wb-ok); }
-        .laep-progress-fill[data-status=waiting_human],
-        .laep-progress-fill[data-status=paused] { background: var(--wb-attention); }
-        .laep-progress-fill[data-status=failed] { background: var(--wb-error); }
-
-        /* 折叠披露区 */
-        .laep-disclosure { margin-block: 12px; }
-        .laep-disclosure summary {
-            cursor: pointer;
-            color: var(--wb-muted);
-            font-weight: 500;
-            padding: 3px 0;
-            transition: color 120ms ease-out;
-        }
-        .laep-disclosure summary:hover { color: var(--wb-ink); }
-        .laep-detail-stack { display: grid; gap: 16px; }
-
-        /* DAG 内凹工程画布与节点 */
-        .laep-dag-surface {
-            background: var(--wb-inset);
-            border: 1px solid var(--wb-line);
-            border-radius: 9px;
-            padding: 10px 12px;
-        }
-        .laep-dag-node {
-            transition: background-color 140ms ease-out, border-color 140ms ease-out, box-shadow 140ms ease-out;
-        }
-        .laep-dag-node:hover {
-            border-color: var(--wb-line-strong) !important;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, .08);
-        }
-
-        /* 补丁质量门与元信息 */
-        .laep-patch-heading { border-top: 0; padding-top: 0; margin-inline: 0; width: 100%; padding-inline: 0; }
-        .laep-patch-gate {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin: 0 0 14px;
-            padding: 0;
-            list-style: none;
-        }
-        .laep-patch-gate li {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 10px;
-            border-radius: 7px;
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--wb-attention);
-            background: var(--wb-attention-bg);
-            border: 1px solid color-mix(in srgb, var(--wb-attention) 25%, transparent);
-        }
-        .laep-patch-gate li[data-complete=true] {
-            color: var(--wb-ok);
-            background: var(--wb-ok-bg);
-            border-color: color-mix(in srgb, var(--wb-ok) 25%, transparent);
-        }
-        .laep-checkpoint-hint { margin: 4px 0 8px; }
-        .laep-patch-content { padding-block: 8px; }
-        .laep-patch-identifiers {
-            display: grid;
-            grid-template-columns: max-content minmax(0, 1fr);
-            gap: 5px 14px;
-            margin: 8px 0 0;
-        }
-        .laep-patch-identifiers dt { color: var(--wb-muted); font-size: 12px; }
-        .laep-patch-identifiers dd {
-            margin: 0;
-            overflow-wrap: anywhere;
-            font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 12px;
-        }
-        .laep-criteria-list {
-            display: grid;
-            grid-template-columns: max-content minmax(0, 1fr);
-            gap: 6px 14px;
-            margin: 8px 0 0;
-        }
-        .laep-criteria-list dt { font-weight: 600; font-size: 12px; color: var(--wb-ink); }
-        .laep-criteria-list dd { margin: 0; font-size: 12px; color: var(--wb-muted); line-height: 1.5; }
-
-        .laep-item-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-        .laep-list-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-        .laep-sheet > .laep-list-toolbar { margin-bottom: 14px; }
-        .laep-list-toolbar input { flex: 1 1 210px; min-width: 140px; }
-        .laep-list-filters { margin-block: 0; }
-        .laep-list-filters[open] { flex-basis: 100%; }
-        .laep-list-filters .laep-list-toolbar { margin-top: 8px; }
-        .laep-list-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            border-top: 1px solid var(--wb-line);
-            padding-top: 12px;
-            margin-top: 4px;
-            color: var(--wb-muted);
-            font-variant-numeric: tabular-nums;
-        }
-        .laep-issue-back {
-            margin-bottom: 10px;
-            padding: 2px 0;
-            color: var(--wb-accent);
-            font-weight: 500;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .laep-issue-back:hover { text-decoration: underline; }
-        .laep-issue-header { margin-bottom: 16px; }
-        .laep-issue-header .laep-issue-title { margin-bottom: 10px; }
-
-        /* 骨架屏微动效 */
-        .laep-skeleton-bar {
-            background: linear-gradient(
-                90deg,
-                var(--wb-skeleton, rgba(128, 128, 128, .10)) 25%,
-                color-mix(in srgb, var(--wb-ink, #888) 14%, transparent) 50%,
-                var(--wb-skeleton, rgba(128, 128, 128, .10)) 75%
-            );
-            background-size: 220% 100%;
-            animation: laep-shimmer 1.5s ease-in-out infinite;
-        }
-        @keyframes laep-shimmer {
-            0% { background-position: 100% 0; }
-            100% { background-position: -100% 0; }
-        }
-
-        /* 原生 Portal 弹窗（显式补齐深浅双主题、--wb-accent 与三段全宽粘底布局） */
-        .laep-create-dialog {
-            --wb-ink: var(--dsw-alias-label-primary, #172133);
-            --wb-paper: var(--dsw-alias-bg-layer-2, #ffffff);
-            --wb-inset: #f2f4f8;
-            --wb-muted: var(--dsw-alias-label-secondary, #556277);
-            --wb-line: color-mix(in srgb, var(--wb-ink) 12%, transparent);
-            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 20%, transparent);
-            --wb-accent: var(--dsw-alias-state-business-primary, #2c5cc5);
-            --wb-error: #b33434;
-            font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
-            color: var(--wb-ink);
-            background: var(--wb-paper);
-            border: 1px solid var(--wb-line-strong);
-            border-radius: 13px;
-            box-shadow: 0 20px 56px rgba(10, 16, 28, .28);
-            box-sizing: border-box;
-            width: min(560px, calc(100vw - 24px));
-            max-height: 90dvh;
-            padding: 0;
-            overflow: hidden;
-        }
-        body[data-ds-dark-theme] .laep-create-dialog {
-            --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
-            --wb-paper: var(--dsw-alias-bg-layer-2, #1e2129);
-            --wb-inset: #16181e;
-            --wb-muted: var(--dsw-alias-label-secondary, #9da7b8);
-            --wb-line: color-mix(in srgb, var(--wb-ink) 11%, transparent);
-            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 20%, transparent);
-            --wb-accent: var(--dsw-alias-state-business-primary, #7aa2ff);
-            --wb-error: #f28482;
-            box-shadow: 0 24px 64px rgba(0, 0, 0, .62);
-        }
-        .laep-create-dialog *, .laep-create-dialog *::before, .laep-create-dialog *::after {
-            box-sizing: border-box;
-        }
-        .laep-create-dialog::backdrop {
-            background: rgba(8, 12, 22, .56);
-            backdrop-filter: blur(2px);
-        }
-        .laep-create-form {
-            display: flex;
-            flex-direction: column;
-            max-height: 90dvh;
-        }
-        .laep-create-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 16px 22px 14px;
-            border-bottom: 1px solid var(--wb-line);
-            flex: 0 0 auto;
-        }
-        .laep-create-head h2 { margin: 0; font-size: 17px; font-weight: 650; }
-        .laep-create-close {
-            background: transparent;
-            border: 0;
-            color: var(--wb-muted);
-            cursor: pointer;
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
-            font-size: 16px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .laep-create-close:hover { background: var(--wb-line); color: var(--wb-ink); }
-        .laep-create-body {
-            flex: 1 1 auto;
-            overflow-y: auto;
-            padding: 16px 22px;
-        }
-        .laep-create-form label > .laep-select { display: block; width: 100%; box-sizing: border-box; }
-        .laep-create-form textarea { resize: vertical; min-height: 76px; }
-        .laep-create-form :is(input, textarea)::placeholder { color: var(--wb-muted); opacity: 1; }
-        .laep-create-fields { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-        .laep-create-fields > * { flex: 1 1 112px; min-width: 0; }
-        .laep-create-start { display: flex; align-items: center; gap: 7px; margin: 10px 0; cursor: pointer; }
-        .laep-create-start input { accent-color: var(--wb-accent); }
-        .laep-create-advanced { border-top: 1px solid var(--wb-line); padding-top: 10px; margin-top: 10px; }
-        .laep-create-actions {
-            flex: 0 0 auto;
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            background: var(--wb-paper);
-            border-top: 1px solid var(--wb-line);
-            padding: 12px 22px;
-        }
-        .laep-create-error {
-            color: var(--wb-error);
-            margin-block: 8px;
-            overflow-wrap: anywhere;
-            font-size: 12px;
-        }
-
-        @container (max-width: 860px) {
-            .laep-inbox-grid { grid-template-columns: 1fr; }
-        }
-        @container (max-width: 680px) {
-            .laep-run-grid { grid-template-columns: 1fr; }
-            .laep-run-options { max-height: 210px; }
-            .laep-toolbar { gap: 10px; }
-            .laep-primary-nav button { padding-inline: 8px; }
-        }
-        @container (max-width: 560px) {
-            .laep-toolbar { flex-wrap: wrap; min-height: 0; padding-block: 8px; row-gap: 6px; }
-            .laep-toolbar-actions { order: 0; }
-            .laep-primary-nav { order: 1; flex-basis: 100%; }
-        }
-        @container (max-width: 440px) {
-            .laep-sheet { padding: 14px; }
-            .laep-record { margin-inline: -6px; padding-inline: 6px; width: calc(100% + 12px); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .laep-workbench *, .laep-create-dialog * { transition: none !important; animation: none !important; }
-        }
-        `;
-        function WorkbenchStyles() {
-          return /* @__PURE__ */ import_react27.default.createElement("style", null, CSS);
+        // client-src/tailwind-styles.jsx
+        function TailwindStyles() {
+          return /* @__PURE__ */ import_react27.default.createElement("style", null, generated_default);
         }
 
         // client-src/app.jsx
@@ -7680,21 +5578,22 @@ window.__ModuleLoader__.load({
               document.removeEventListener("keydown", closeOnEscape);
             };
           }, []);
-          return /* @__PURE__ */ import_react28.default.createElement("div", { ref: panelRef, className: "laep-panel laep-workbench" }, /* @__PURE__ */ import_react28.default.createElement(LaepStyles, null), /* @__PURE__ */ import_react28.default.createElement(WorkbenchStyles, null), /* @__PURE__ */ import_react28.default.createElement("header", { className: "laep-toolbar" }, /* @__PURE__ */ import_react28.default.createElement(
+          return /* @__PURE__ */ import_react28.default.createElement("div", { ref: panelRef, className: "laep-panel laep-workbench" }, /* @__PURE__ */ import_react28.default.createElement(TailwindStyles, null), /* @__PURE__ */ import_react28.default.createElement("header", { className: "laep-toolbar" }, /* @__PURE__ */ import_react28.default.createElement(
             "button",
             {
               type: "button",
-              className: "laep-brand",
+              className: "laep-brand flex items-center gap-2 px-[2px] py-1 text-[14px] font-bold tracking-[0.01em] border-0 bg-transparent text-inherit [font:inherit] cursor-pointer whitespace-nowrap",
               onClick: () => setView("dash"),
               "aria-label": name("dash")
             },
             /* @__PURE__ */ import_react28.default.createElement("span", { "aria-hidden": "true", className: "laep-brand-glyph" }, /* @__PURE__ */ import_react28.default.createElement("i", null), /* @__PURE__ */ import_react28.default.createElement("i", null), /* @__PURE__ */ import_react28.default.createElement("i", null)),
             "LAEP"
-          ), /* @__PURE__ */ import_react28.default.createElement(WorkspaceNav, null), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-toolbar-actions" }, /* @__PURE__ */ import_react28.default.createElement("details", { ref: utilities, className: "laep-utilities" }, /* @__PURE__ */ import_react28.default.createElement(
+          ), /* @__PURE__ */ import_react28.default.createElement(WorkspaceNav, null), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-toolbar-actions" }, /* @__PURE__ */ import_react28.default.createElement("details", { ref: utilities, className: "relative" }, /* @__PURE__ */ import_react28.default.createElement(
             "summary",
             {
               title: bi("工作台选项", "Workbench options"),
-              "aria-label": bi("工作台选项", "Workbench options")
+              "aria-label": bi("工作台选项", "Workbench options"),
+              className: "list-none cursor-pointer inline-flex items-center justify-center min-w-[30px] h-[28px] px-[7px] border border-line-strong rounded-inner text-muted bg-transparent transition-[background-color,color,border-color] duration-[120ms] hover:bg-hover hover:text-ink open:bg-hover open:text-ink [&::-webkit-details-marker]:hidden"
             },
             /* @__PURE__ */ import_react28.default.createElement(
               "svg",
@@ -7709,7 +5608,7 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react28.default.createElement("circle", { cx: "8", cy: "8", r: "1.35" }),
               /* @__PURE__ */ import_react28.default.createElement("circle", { cx: "12.8", cy: "8", r: "1.35" })
             )
-          ), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-utilities-menu" }, /* @__PURE__ */ import_react28.default.createElement(
+          ), /* @__PURE__ */ import_react28.default.createElement("div", { className: "absolute z-10 grid gap-1 min-w-[122px] p-1.5 bg-paper border border-line-strong rounded-[9px] shadow-[var(--wb-shadow-popover)] top-[calc(100%+6px)] right-0" }, /* @__PURE__ */ import_react28.default.createElement(
             PrimButton,
             {
               onClick: () => {
@@ -7736,14 +5635,19 @@ window.__ModuleLoader__.load({
             },
             /* @__PURE__ */ import_react28.default.createElement("span", { "aria-hidden": "true" }, "＋"),
             t("newWorkItem")
-          ))), /* @__PURE__ */ import_react28.default.createElement("main", { ref: main, className: "laep-workbench-main" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page" }, /* @__PURE__ */ import_react28.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page-heading" }, /* @__PURE__ */ import_react28.default.createElement("h1", null, isIssue ? t("detail") : name(current)), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-heading-tools" }, view === "dash" && health && /* @__PURE__ */ import_react28.default.createElement(
+          ))), /* @__PURE__ */ import_react28.default.createElement("main", { ref: main, className: "flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "w-full max-w-[1380px] mx-auto pt-5 pb-14 px-[var(--wb-space)]" }, /* @__PURE__ */ import_react28.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react28.default.createElement("div", { className: "flex items-center gap-3 flex-wrap mb-[18px]" }, /* @__PURE__ */ import_react28.default.createElement("h1", { className: "text-[clamp(20px,2.5vw,26px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]" }, isIssue ? t("detail") : name(current)), /* @__PURE__ */ import_react28.default.createElement("div", { className: "flex items-center gap-2 ms-auto" }, view === "dash" && health && /* @__PURE__ */ import_react28.default.createElement(
             "span",
             {
-              className: "laep-health",
-              "data-offline": health.ok ? void 0 : "true",
-              title: t("apiLiveness")
+              title: t("apiLiveness"),
+              className: health.ok ? "inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-paper border border-line text-muted" : "inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-err-soft border border-[color-mix(in_srgb,var(--wb-error)_30%,transparent)] text-err"
             },
-            /* @__PURE__ */ import_react28.default.createElement("i", { "aria-hidden": "true" }),
+            /* @__PURE__ */ import_react28.default.createElement(
+              "i",
+              {
+                "aria-hidden": "true",
+                className: `block w-1.5 h-1.5 rounded-full ${health.ok ? "bg-ok" : "bg-err"}`
+              }
+            ),
             health.ok ? bi("API 已连接", "API connected") : bi("API 暂不可用", "API unavailable")
           ), packs.length > 1 && (group.id === "issues" || view === "workflows") && /* @__PURE__ */ import_react28.default.createElement(
             "select",
@@ -7755,7 +5659,7 @@ window.__ModuleLoader__.load({
             },
             /* @__PURE__ */ import_react28.default.createElement("option", { value: "all" }, bi("全部领域", "All domains")),
             packs.map((pack) => /* @__PURE__ */ import_react28.default.createElement("option", { key: pack.id, value: pack.id }, pack.name))
-          ))), failures.length > 0 && /* @__PURE__ */ import_react28.default.createElement("details", { className: "laep-fetch-error" }, /* @__PURE__ */ import_react28.default.createElement("summary", null, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react28.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react28.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react28.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react28.default.createElement(OperationsNav, null), loading ? /* @__PURE__ */ import_react28.default.createElement(Skeleton, { rows: 5, height: 18 }) : view === "issues" ? /* @__PURE__ */ import_react28.default.createElement(import_react28.default.Fragment, null, /* @__PURE__ */ import_react28.default.createElement("div", { hidden: isIssue }, /* @__PURE__ */ import_react28.default.createElement(IssueList, null)), isIssue && /* @__PURE__ */ import_react28.default.createElement(IssueDetail, { key: selectedWorkItem })) : Screen && /* @__PURE__ */ import_react28.default.createElement(Screen, { key: view }))), /* @__PURE__ */ import_react28.default.createElement("div", { role: "status", "aria-live": "polite", className: toast ? "laep-toast" : void 0, hidden: !toast }, toast || ""), /* @__PURE__ */ import_react28.default.createElement(CreateWorkItem, null));
+          ))), failures.length > 0 && /* @__PURE__ */ import_react28.default.createElement("details", { className: "border-l-[3px] border-err rounded-r-[8px] px-3.5 py-2.5 mb-4 bg-err-soft [overflow-wrap:anywhere]" }, /* @__PURE__ */ import_react28.default.createElement("summary", { className: "text-err cursor-pointer font-semibold" }, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react28.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react28.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react28.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react28.default.createElement(OperationsNav, null), loading ? /* @__PURE__ */ import_react28.default.createElement(Skeleton, { rows: 5, height: 18 }) : view === "issues" ? /* @__PURE__ */ import_react28.default.createElement(import_react28.default.Fragment, null, /* @__PURE__ */ import_react28.default.createElement("div", { hidden: isIssue }, /* @__PURE__ */ import_react28.default.createElement(IssueList, null)), isIssue && /* @__PURE__ */ import_react28.default.createElement(IssueDetail, { key: selectedWorkItem })) : Screen && /* @__PURE__ */ import_react28.default.createElement(Screen, { key: view }))), /* @__PURE__ */ import_react28.default.createElement("div", { role: "status", "aria-live": "polite", className: toast ? "laep-toast" : void 0, hidden: !toast }, toast || ""), /* @__PURE__ */ import_react28.default.createElement(CreateWorkItem, null));
         }
 
         // client-src/entry.jsx

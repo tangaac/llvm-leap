@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FS, T, NODE, R, STATUS_META } from './styles.js';
+import { T, STATUS_META } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { Pill, Evidence, PrimButton, UsageMeter, TagChip } from './components.jsx';
 import { attemptUsage, formatElapsed } from './format.js';
@@ -64,31 +64,31 @@ function layoutDag(nodes, { nodeWidth, nodeHeight, columnGap, rowGap, inset, hop
 
 function AttemptEvidence({ attempt, task, openSession, open }) {
     const { bi, duration, fmtTime } = useLanguage();
-    const meta = { fontSize: FS.meta, color: T.fg3 };
+    const metaCls = 'text-[12px] text-caption';
     const evidence = attempt.output?.execution_evidence;
     const observed = evidence?.observed_model;
     const usage = attemptUsage(attempt);
     return (
-        <details open={open} style={{ borderTop: `1px solid ${T.hairline}`, padding: '9px 0' }}>
-            <summary style={{ cursor: 'pointer', color: T.fg, listStyle: 'none' }}>
-                <b style={{ fontSize: FS.title }}>{`${bi('尝试', 'Attempt')} ${attempt.number}`}</b>
-                <span style={{ margin: '0 7px' }}>
+        <details open={open} className="border-t border-line py-[9px]">
+            <summary className="cursor-pointer text-ink list-none">
+                <b className="text-[13px]">{`${bi('尝试', 'Attempt')} ${attempt.number}`}</b>
+                <span className="mx-[7px]">
                     <Pill s={attempt.status} />
                 </span>
-                <span style={meta}>{duration(attempt.duration_ms)}</span>
+                <span className={metaCls}>{duration(attempt.duration_ms)}</span>
                 {attempt.retry_scheduled && (
-                    <span style={{ ...meta, marginLeft: 7 }}>
+                    <span className={`${metaCls} ml-[7px]`}>
                         {bi('已安排重试', 'Retry scheduled')}
                     </span>
                 )}
             </summary>
-            <div style={{ ...meta, marginTop: 7 }}>
+            <div className={`${metaCls} mt-[7px]`}>
                 {[fmtTime(attempt.started_at), fmtTime(attempt.finished_at)]
                     .filter(Boolean)
                     .join(' → ')}
             </div>
             {evidence && (
-                <div style={meta}>
+                <div className={metaCls}>
                     {bi('实际模型', 'Observed model')}{' '}
                     {observed
                         ? [observed.provider, observed.model].filter(Boolean).join('/')
@@ -99,19 +99,14 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                 </div>
             )}
             {Array.isArray(attempt.output?.subtasks) && attempt.output.subtasks.length > 0 && (
-                <div
-                    style={{
-                        marginTop: 7,
-                        padding: '6px 8px',
-                        background: T.layer1,
-                        borderRadius: R.inner,
-                        fontSize: FS.hint,
-                    }}
-                >
-                    <b style={{ color: T.fg2 }}>{bi('子任务清单 (TaskTracker)', 'TaskTracker checklist')}</b>
-                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                <div className="mt-[7px] px-2 py-1.5 bg-inset rounded-inner text-[11px]">
+                    <b className="text-muted">{bi('子任务清单 (TaskTracker)', 'TaskTracker checklist')}</b>
+                    <ul className="mt-1 mb-0 pl-[18px]">
                         {attempt.output.subtasks.map((st, idx) => (
-                            <li key={st.id ?? idx} style={{ color: st.status === 'done' ? T.ok : T.fg2 }}>
+                            <li
+                                key={st.id ?? idx}
+                                className={st.status === 'done' ? 'text-ok' : 'text-muted'}
+                            >
                                 {`[${st.status ?? 'todo'}] ${st.title ?? st.id}`}
                             </li>
                         ))}
@@ -119,16 +114,7 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                 </div>
             )}
             {(attempt.output?.stuck_alert || attempt.output?.budget_alert) && (
-                <div
-                    style={{
-                        marginTop: 6,
-                        padding: '5px 8px',
-                        borderRadius: R.inner,
-                        border: `1px solid ${T.warn}`,
-                        fontSize: FS.hint,
-                        color: T.warn,
-                    }}
-                >
+                <div className="mt-1.5 px-2 py-[5px] rounded-inner border border-warn text-[11px] text-warn">
                     {attempt.output?.stuck_alert && (
                         <div>
                             {bi('卡死告警：', 'Stuck alert: ') +
@@ -145,25 +131,22 @@ function AttemptEvidence({ attempt, task, openSession, open }) {
                     )}
                 </div>
             )}
-            <div style={{ marginTop: 7 }}>
+            <div className="mt-[7px]">
                 <UsageMeter usage={usage} />
             </div>
             <Evidence label={bi('输入摘要', 'Input summary')} value={attempt.input_summary} />
             <Evidence label={bi('执行结论', 'Outcome')} value={attempt.output ?? attempt.error} />
             {(attempt.error || attempt.output?.summary) && (
                 <p
-                    style={{
-                        ...meta,
-                        color: attempt.error ? T.err : T.fg2,
-                        margin: '6px 0',
-                        overflowWrap: 'anywhere',
-                    }}
+                    className={`${metaCls} my-1.5 [overflow-wrap:anywhere] ${
+                        attempt.error ? 'text-err' : 'text-muted'
+                    }`}
                 >
                     {attempt.error || attempt.output.summary}
                 </p>
             )}
             {attempt.session_id && (
-                <div style={{ marginTop: 7 }}>
+                <div className="mt-[7px]">
                     <PrimButton
                         onClick={() =>
                             openSession({
@@ -245,26 +228,26 @@ function TaskGraph({ run, openSession, inspectedTask }) {
     const selectedTone = STATUS_META[selected.status]?.color ?? T.fg3;
 
     return (
-            <div style={{ minWidth: 0 }}>
-            <div style={{ position: 'relative' }}>
+            <div className="min-w-0">
+            <div className="relative">
                 <div
                     ref={scroller}
                     tabIndex={0}
-                    className="laep-dag-surface"
+                    className="laep-dag-surface overflow-auto"
                     aria-label={bi(
                         '任务依赖图，可横向滚动',
                         'Task dependency graph, scroll horizontally',
                     )}
-                    style={{ overflow: 'auto', padding: '10px 12px' }}
                 >
                     <div
-                        style={{ position: 'relative', width: layout.width, height: layout.height }}
+                        className="relative"
+                        style={{ width: layout.width, height: layout.height }}
                     >
                         <svg
                             width={layout.width}
                             height={layout.height}
                             aria-hidden={true}
-                            style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+                            className="absolute inset-0 pointer-events-none"
                         >
                             {layout.edges.map((edge) => {
                                 const onChain = chain.has(edge.toId) && chain.has(edge.fromId);
@@ -293,54 +276,28 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                                     key={task.id}
                                     type="button"
                                     title={task.title}
-                                    className="laep-dag-node"
                                     aria-pressed={active}
                                     data-selected={active ? 'true' : 'false'}
                                     onClick={() => setSelectedId(task.id)}
+                                    className={`laep-dag-node laep-node absolute overflow-hidden box-border text-left cursor-pointer text-ink ${
+                                        active
+                                            ? 'bg-paper border-accent'
+                                            : onChain
+                                              ? 'bg-inset border-line-strongest'
+                                              : 'bg-inset border-line'
+                                    }`}
                                     style={{
-                                        ...NODE,
-                                        position: 'absolute',
                                         left: x,
                                         top: y,
                                         width: nodeWidth,
                                         height: nodeHeight,
-                                        boxSizing: 'border-box',
-                                        overflow: 'hidden',
-                                        textAlign: 'left',
-                                        cursor: 'pointer',
-                                        color: T.fg,
-                                        background: active ? T.layer2 : T.surfaceInset,
-                                        borderColor: active
-                                            ? T.accent
-                                            : onChain
-                                              ? T.borderStrong
-                                              : T.hairline,
                                         borderLeft: `3px solid ${tone}`,
                                     }}
                                 >
-                                    <b
-                                        style={{
-                                            display: '-webkit-box',
-                                            WebkitLineClamp: 2,
-                                            WebkitBoxOrient: 'vertical',
-                                            fontSize: FS.title,
-                                            lineHeight: 1.25,
-                                            overflow: 'hidden',
-                                            color: T.fg,
-                                        }}
-                                    >
+                                    <b className="line-clamp-2 text-[13px] leading-[1.25]">
                                         {task.title}
                                     </b>
-                                    <div
-                                        style={{
-                                            fontSize: FS.hint,
-                                            color: T.fg3,
-                                            overflow: 'hidden',
-                                            margin: '3px 0 4px',
-                                            whiteSpace: 'nowrap',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                    <div className="truncate text-[11px] text-caption mt-[3px] mb-1">
                                         {[
                                             task.owner_role,
                                             task.attempt_count ? `×${task.attempt_count}` : null,
@@ -349,16 +306,16 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                                             .filter(Boolean)
                                             .join(' · ')}
                                     </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                    <div className="flex items-center gap-[5px] flex-wrap">
                                         <Pill s={task.status} />
                                         {task.executor && (
-                                            <span style={{ fontSize: 11, color: T.fg3 }}>
+                                            <span className="text-[11px] text-caption">
                                                 {task.executor}
                                             </span>
                                         )}
                                         {Array.isArray(task.subagents) &&
                                             task.subagents.length > 0 && (
-                                                <span style={{ fontSize: 11, color: T.accent }}>
+                                                <span className="text-[11px] text-accent">
                                                     {`+${task.subagents.length} sub`}
                                                 </span>
                                             )}
@@ -371,20 +328,11 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                 {overflowing && (
                     <div
                         aria-hidden={true}
-                        style={{
-                            position: 'absolute',
-                            top: 0,
-                            right: 0,
-                            bottom: 0,
-                            width: 40,
-                            pointerEvents: 'none',
-                            background:
-                                'linear-gradient(to right, transparent, var(--wb-paper, rgba(0,0,0,.04)))',
-                        }}
+                        className="absolute top-0 right-0 bottom-0 w-10 pointer-events-none bg-[linear-gradient(to_right,transparent,var(--wb-paper,rgba(0,0,0,.04)))]"
                     />
                 )}
             </div>
-            <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 2 }}>
+            <div className="text-[11px] text-caption mt-0.5">
                 {overflowing
                     ? bi(
                           '横向滚动查看完整依赖链，点击节点查看步骤详情',
@@ -394,24 +342,11 @@ function TaskGraph({ run, openSession, inspectedTask }) {
             </div>
             <section
                 key={selected.id}
-                style={{
-                    padding: '10px 12px',
-                    marginTop: 10,
-                    background: T.surface,
-                    borderRadius: R.inner,
-                    borderLeft: `3px solid ${selectedTone}`,
-                }}
+                className="py-[10px] px-3 mt-2.5 bg-paper rounded-inner"
+                style={{ borderLeft: `3px solid ${selectedTone}` }}
             >
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        gap: 9,
-                        flexWrap: 'wrap',
-                        paddingBottom: 7,
-                    }}
-                >
-                    <b style={{ fontSize: FS.title }}>{selected.title}</b>
+                <div className="flex items-baseline gap-[9px] flex-wrap pb-[7px]">
+                    <b className="text-[13px]">{selected.title}</b>
                     <Pill s={selected.status} />
                     {selected.executor && <TagChip tag={`exec:${selected.executor}`} compact />}
                     {selected.model_route && (
@@ -426,13 +361,13 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                             compact
                         />
                     )}
-                    <span style={{ flex: 1 }} />
-                    <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                    <span className="flex-1" />
+                    <span className="text-[12px] text-caption">
                         {bi('节点时间线', 'Task timeline')}
                     </span>
                 </div>
                 {selected.depends_on?.length > 0 && (
-                    <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 7 }}>
+                    <div className="text-[12px] text-caption mb-[7px]">
                         {`${bi('依赖 · ', 'Depends on · ')}${selected.depends_on
                             .map((id) => layout.byId.get(id)?.title ?? id)
                             .join(', ')}`}
@@ -453,7 +388,7 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                         />
                     ))
                 ) : (
-                    <div style={{ fontSize: FS.meta, color: T.fg3 }}>
+                    <div className="text-[12px] text-caption">
                         {selected.attempt_count
                             ? bi(
                                   `已计数 ${selected.attempt_count} 次尝试，但未捕获结构化详情`,
@@ -463,7 +398,7 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                     </div>
                 )}
                 {!attempts.length && selected.session_id && (
-                    <div style={{ marginTop: 7 }}>
+                    <div className="mt-[7px]">
                         <PrimButton onClick={() => openSession(selected)}>
                             {bi('查看提示词与会话', 'Open prompt and conversation')}
                         </PrimButton>
@@ -489,19 +424,19 @@ function WorkflowGraph({ workflow }) {
     });
     return (
         <div
-            style={{ overflow: 'auto', padding: '4px 0' }}
+            className="overflow-auto py-1"
             tabIndex={0}
             aria-label={bi(
                 '工作流依赖图，可横向滚动',
                 'Workflow dependency graph, scroll horizontally',
             )}
         >
-            <div style={{ position: 'relative', width: layout.width, height: layout.height }}>
+            <div className="relative" style={{ width: layout.width, height: layout.height }}>
                 <svg
                     width={layout.width}
                     height={layout.height}
                     aria-hidden="true"
-                    style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+                    className="absolute inset-0 pointer-events-none"
                 >
                     {layout.edges.map((edge) => (
                         <path
@@ -518,25 +453,14 @@ function WorkflowGraph({ workflow }) {
                     return (
                         <article
                             key={task.id}
-                            style={{
-                                ...NODE,
-                                position: 'absolute',
-                                left: x,
-                                top: y,
-                                width: nodeWidth,
-                                height: nodeHeight,
-                                boxSizing: 'border-box',
-                                overflow: 'hidden',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 3,
-                            }}
+                            className="laep-node absolute overflow-hidden box-border flex flex-col gap-[3px]"
+                            style={{ left: x, top: y, width: nodeWidth, height: nodeHeight }}
                         >
-                            <b style={{ fontSize: FS.title }}>{task.title ?? task.id}</b>
-                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                            <b className="text-[13px]">{task.title ?? task.id}</b>
+                            <span className="text-[12px] text-caption">
                                 {task.role ?? task.type ?? ''}
                             </span>
-                            <span style={{ fontSize: FS.meta, color: T.fg3 }}>
+                            <span className="text-[12px] text-caption">
                                 {[
                                     task.executor && `exec:${task.executor}`,
                                     task.model_route && `model:${task.model_route}`,
@@ -545,7 +469,7 @@ function WorkflowGraph({ workflow }) {
                                     .filter(Boolean)
                                     .join(' · ') || '—'}
                             </span>
-                            <span style={{ fontSize: FS.hint, color: T.fg3 }}>
+                            <span className="text-[11px] text-caption">
                                 {[
                                     bi(
                                         `${task.acceptance?.length ?? 0} 项验收标准`,

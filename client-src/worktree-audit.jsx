@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { Section, PrimButton, EmptyState } from './components.jsx';
-import { T, FS, PAD, mono } from './styles.js';
+import { T } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useHost } from './host.jsx';
 
@@ -50,7 +50,8 @@ function WorktreeAudit() {
             }
         >
             {stats && (
-                <div style={{ fontSize: FS.meta, color: T.fg3, marginBottom: 8 }}>
+
+                <div className="text-[12px] text-caption mb-2">
                     {bi(
                         `共 ${stats.total} · 引用中 ${stats.referenced} · 孤儿 ${stats.orphans} · 脏孤儿 ${stats.orphan_dirty} · 可回收 ${stats.reclaimable} · 宽限期 ${stats.grace_days} 天`,
                         `total ${stats.total} · referenced ${stats.referenced} · orphans ${stats.orphans} · dirty ${stats.orphan_dirty} · reclaimable ${stats.reclaimable} · grace ${stats.grace_days}d`,
@@ -65,34 +66,13 @@ function WorktreeAudit() {
                 audit.entries.map((e) => {
                     const [label, color, note] = statusView(e);
                     return (
-                        <div
-                            key={e.path}
-                            style={{
-                                borderTop: `1px solid ${T.hairline}`,
-                                padding: PAD.rowSub,
-                            }}
-                        >
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    gap: 8,
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                }}
-                            >
-                                <span
-                                    style={{
-                                        ...mono,
-                                        fontSize: 11,
-                                        color: T.fg2,
-                                        flex: 1,
-                                        minWidth: 0,
-                                        overflowWrap: 'anywhere',
-                                    }}
-                                >
+
+                        <div key={e.path} className="border-t border-line py-2">
+                            <div className="flex gap-2 items-center flex-wrap">
+                                <span className="font-mono text-[11px] text-muted flex-1 min-w-0 [overflow-wrap:anywhere]">
                                     {e.path}
                                 </span>
-                                <span style={{ fontSize: FS.meta, color, fontWeight: 600 }}>
+                                <span className="text-[12px] font-semibold" style={{ color }}>
                                     {label}
                                 </span>
                                 {e.status === 'orphan' && e.reclaimable && (
@@ -117,7 +97,8 @@ function WorktreeAudit() {
                                     </PrimButton>
                                 )}
                             </div>
-                            <div style={{ fontSize: FS.hint, color: T.fg3, marginTop: 2 }}>
+
+                            <div className="text-[11px] text-caption mt-0.5">
                                 {[e.branch || null, note || null, e.referenced_by || null]
                                     .filter(Boolean)
                                     .join(' · ')}

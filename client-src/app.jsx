@@ -12,7 +12,7 @@ import { Analytics } from './analytics.jsx';
 import { Knowledge } from './knowledge.jsx';
 import { Observability } from './observability.jsx';
 import { Workflows } from './workflows.jsx';
-import { PrimButton, LaepStyles, Skeleton } from './components.jsx';
+import { PrimButton, Skeleton } from './components.jsx';
 import { PatchReviewView } from './patch-review.jsx';
 import { Sessions } from './sessions.jsx';
 import {
@@ -23,7 +23,7 @@ import {
 } from './navigation.jsx';
 import { HostProvider } from './host.jsx';
 import { DiffViewerProvider } from './diff-viewer.jsx';
-import { WorkbenchStyles } from './workbench-styles.jsx';
+import { TailwindStyles } from './tailwind-styles.jsx';
 
 const VIEWS = {
     dash: Overview,
@@ -101,12 +101,11 @@ function WorkspaceShell() {
 
     return (
         <div ref={panelRef} className="laep-panel laep-workbench">
-            <LaepStyles />
-            <WorkbenchStyles />
+            <TailwindStyles />
             <header className="laep-toolbar">
                 <button
                     type="button"
-                    className="laep-brand"
+                    className="laep-brand flex items-center gap-2 px-[2px] py-1 text-[14px] font-bold tracking-[0.01em] border-0 bg-transparent text-inherit [font:inherit] cursor-pointer whitespace-nowrap"
                     onClick={() => setView('dash')}
                     aria-label={name('dash')}
                 >
@@ -119,10 +118,11 @@ function WorkspaceShell() {
                 </button>
                 <WorkspaceNav />
                 <div className="laep-toolbar-actions">
-                    <details ref={utilities} className="laep-utilities">
+                    <details ref={utilities} className="relative">
                         <summary
                             title={bi('工作台选项', 'Workbench options')}
                             aria-label={bi('工作台选项', 'Workbench options')}
+                            className="list-none cursor-pointer inline-flex items-center justify-center min-w-[30px] h-[28px] px-[7px] border border-line-strong rounded-inner text-muted bg-transparent transition-[background-color,color,border-color] duration-[120ms] hover:bg-hover hover:text-ink open:bg-hover open:text-ink [&::-webkit-details-marker]:hidden"
                         >
                             <svg
                                 width="15"
@@ -136,7 +136,7 @@ function WorkspaceShell() {
                                 <circle cx="12.8" cy="8" r="1.35" />
                             </svg>
                         </summary>
-                        <div className="laep-utilities-menu">
+                        <div className="absolute z-10 grid gap-1 min-w-[122px] p-1.5 bg-paper border border-line-strong rounded-[9px] shadow-[var(--wb-shadow-popover)] top-[calc(100%+6px)] right-0">
                             <PrimButton
                                 onClick={() => {
                                     utilities.current.open = false;
@@ -165,20 +165,26 @@ function WorkspaceShell() {
                     </PrimButton>
                 </div>
             </header>
-            <main ref={main} className="laep-workbench-main">
-                <div className="laep-page">
+            <main ref={main} className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]">
+                <div className="w-full max-w-[1380px] mx-auto pt-5 pb-14 px-[var(--wb-space)]">
                     <WorkspaceSections />
                     {(!isIssue || !issueDetail) && (
-                        <div className="laep-page-heading">
-                            <h1>{isIssue ? t('detail') : name(current)}</h1>
-                            <div className="laep-heading-tools">
+                        <div className="flex items-center gap-3 flex-wrap mb-[18px]">
+                            <h1 className="text-[clamp(20px,2.5vw,26px)] leading-[1.26] m-0 font-bold [overflow-wrap:anywhere] tracking-[-0.02em]">{isIssue ? t('detail') : name(current)}</h1>
+                            <div className="flex items-center gap-2 ms-auto">
                                 {view === 'dash' && health && (
                                     <span
-                                        className="laep-health"
-                                        data-offline={health.ok ? undefined : 'true'}
                                         title={t('apiLiveness')}
+                                        className={
+                                            health.ok
+                                                ? 'inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-paper border border-line text-muted'
+                                                : 'inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap py-[3px] px-[9px] rounded-full bg-err-soft border border-[color-mix(in_srgb,var(--wb-error)_30%,transparent)] text-err'
+                                        }
                                     >
-                                        <i aria-hidden="true" />
+                                        <i
+                                            aria-hidden="true"
+                                            className={`block w-1.5 h-1.5 rounded-full ${health.ok ? 'bg-ok' : 'bg-err'}`}
+                                        />
                                         {health.ok
                                             ? bi('API 已连接', 'API connected')
                                             : bi('API 暂不可用', 'API unavailable')}
@@ -206,8 +212,8 @@ function WorkspaceShell() {
                         </div>
                     )}
                     {failures.length > 0 && (
-                        <details className="laep-fetch-error">
-                            <summary>
+                        <details className="border-l-[3px] border-err rounded-r-[8px] px-3.5 py-2.5 mb-4 bg-err-soft [overflow-wrap:anywhere]">
+                            <summary className="text-err cursor-pointer font-semibold">
                                 {bi('部分数据加载失败', 'Some data could not be loaded')}
                             </summary>
                             <ul>

@@ -1,25 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { splitFilePath, stripMockPrefix } from './format.js';
 import { useDiffViewer } from './diff-viewer.jsx';
-import { T, FS, mono, R, SEV_COLOR, inputStyle } from './styles.js';
+import { T, SEV_COLOR } from './styles.js';
 import { useWorkspace } from './workspace-state.js';
 import { useLanguage } from './language.jsx';
 import { Pill, PrimButton, Skeleton, EmptyState } from './components.jsx';
 import { useHost } from './host.jsx';
 
-const SMALL = { fontSize: 11, color: T.fg3 };
+const SMALL_CLS = 'text-[11px] text-caption';
 
 function PatchChangedFiles({ files }) {
     if (!files.length) return null;
     return (
-        <div
-            style={{
-                background: T.layer1,
-                borderRadius: R.inner,
-                padding: 8,
-                marginBottom: 8,
-            }}
-        >
+
+        <div className="bg-inset rounded-inner p-2 mb-2">
             {files.map((file, i) => {
                 const fp =
                     typeof file === 'string'
@@ -29,18 +23,14 @@ function PatchChangedFiles({ files }) {
                 return (
                     <div
                         key={i}
-                        style={{
-                            ...mono,
-                            fontSize: 12,
-                            padding: '4px 0',
-                            borderTop: `1px solid ${T.hairline}`,
-                            color: T.fg2,
-                        }}
+
+                            className="font-mono text-[12px] py-1 border-t border-line text-muted"
                     >
                         {typeof file === 'string' || fp ? (
                             <>
-                                {dir && <span style={{ color: T.fg3 }}>{dir}</span>}
-                                <span style={{ color: T.fg }}>{base}</span>
+
+                                {dir && <span className="text-caption">{dir}</span>}
+                                <span className="text-ink">{base}</span>
                             </>
                         ) : (
                             `${file.status ?? 'M'}  ${file.old_path ?? JSON.stringify(file)}`
@@ -93,39 +83,25 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
         <>
             {reviews.length > 0 && (
                 <div
-                    style={{
-                        margin: '10px 0',
-                        borderTop: `1px solid ${T.hairline}`,
-                        paddingTop: 8,
-                    }}
+
+                    className="my-2.5 border-t border-line pt-2"
                 >
-                    <b style={{ fontSize: 11, color: T.fg2 }}>{bi('审查结论', 'Reviews')}</b>
+                    <b className="text-[11px] text-muted">{bi('审查结论', 'Reviews')}</b>
                     {reviews
                         .slice()
                         .reverse()
                         .map((review) => (
+
                             <div
                                 key={review.id}
-                                style={{
-                                    display: 'flex',
-                                    flexWrap: 'wrap',
-                                    gap: 6,
-                                    alignItems: 'baseline',
-                                    paddingTop: 5,
-                                }}
+                                className="flex flex-wrap gap-1.5 items-baseline pt-[5px]"
                             >
                                 <Pill s={review.status} />
-                                <span style={SMALL}>
+                                <span className={SMALL_CLS}>
                                     {`${review.kind ?? 'review'} · ${review.reviewer_id ?? 'reviewer'}`}
                                 </span>
-                                <span
-                                    style={{
-                                        flex: '1 1 100%',
-                                        fontSize: 12,
-                                        color: T.fg2,
-                                        whiteSpace: 'pre-wrap',
-                                    }}
-                                >
+
+                                <span className="flex-[1_1_100%] text-[12px] text-muted whitespace-pre-wrap">
                                     {review.summary || bi('未填写审查摘要', 'No review summary')}
                                 </span>
                             </div>
@@ -134,74 +110,45 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
             )}
             {checks.length > 0 && (
                 <div
-                    style={{
-                        margin: '10px 0',
-                        borderTop: `1px solid ${T.hairline}`,
-                        paddingTop: 8,
-                    }}
+
+                    className="my-2.5 border-t border-line pt-2"
                 >
-                    <b style={{ fontSize: 11, color: T.fg2 }}>{bi('质量检查', 'Quality checks')}</b>
+                    <b className="text-[11px] text-muted">{bi('质量检查', 'Quality checks')}</b>
                     {checks
                         .slice()
                         .reverse()
                         .map((check) => (
+
                             <div
                                 key={check.id}
-                                style={{
-                                    borderTop: `1px solid ${T.hairline}`,
-                                    padding: '6px 0',
-                                }}
+                                className="border-t border-line py-1.5"
                             >
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        gap: 7,
-                                        alignItems: 'center',
-                                        flexWrap: 'wrap',
-                                    }}
-                                >
+                                <div className="flex gap-[7px] items-center flex-wrap">
                                     <Pill s={check.status} />
-                                    <b style={{ fontSize: 11 }}>
+                                    <b className="text-[11px]">
                                         {check.check_type ?? bi('检查', 'Check')}
                                     </b>
-                                    <span
-                                        style={{
-                                            ...mono,
-                                            fontSize: 11,
-                                            color: T.fg3,
-                                            overflowWrap: 'anywhere',
-                                        }}
-                                    >
+
+                                    <span className="font-mono text-[11px] text-caption [overflow-wrap:anywhere]">
                                         {check.command || bi('未记录命令', 'No command recorded')}
                                     </span>
                                 </div>
-                                <div style={{ fontSize: 11, color: T.fg2, marginTop: 3 }}>
+
+                                <div className="text-[11px] text-muted mt-[3px]">
                                     {check.summary || bi('未填写检查摘要', 'No check summary')}
                                 </div>
                                 {(check.evidence ?? []).length > 0 && (
-                                    <details style={{ marginTop: 3 }}>
-                                        <summary
-                                            style={{
-                                                cursor: 'pointer',
-                                                fontSize: 11,
-                                                color: T.fg3,
-                                            }}
-                                        >
+                                    <details className="mt-[3px]">
+                                        <summary className="cursor-pointer text-[11px] text-caption">
                                             {bi(
                                                 `查看证据 · ${check.evidence.length} 项`,
                                                 `View evidence · ${check.evidence.length} item(s)`,
                                             )}
                                         </summary>
-                                        <ul
-                                            style={{
-                                                margin: '4px 0',
-                                                paddingLeft: 18,
-                                                fontSize: 11,
-                                                color: T.fg2,
-                                            }}
-                                        >
+
+                                        <ul className="my-1 pl-[18px] text-[11px] text-muted">
                                             {check.evidence.map((evidence, i) => (
-                                                <li key={i} style={{ overflowWrap: 'anywhere' }}>
+                                                <li key={i} className="[overflow-wrap:anywhere]">
                                                     {typeof evidence === 'string'
                                                         ? evidence
                                                         : JSON.stringify(evidence)}
@@ -216,31 +163,25 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
             )}
             {approvals.length > 0 && (
                 <div
-                    style={{
-                        margin: '10px 0',
-                        borderTop: `1px solid ${T.hairline}`,
-                        paddingTop: 8,
-                    }}
+
+                    className="my-2.5 border-t border-line pt-2"
                 >
-                    <b style={{ fontSize: 11, color: T.fg2 }}>{bi('批准记录', 'Approvals')}</b>
+                    <b className="text-[11px] text-muted">{bi('批准记录', 'Approvals')}</b>
                     {approvals
                         .slice()
                         .reverse()
                         .map((approval) => (
+
                             <div
                                 key={approval.id}
-                                style={{
-                                    display: 'flex',
-                                    flexWrap: 'wrap',
-                                    gap: 7,
-                                    paddingTop: 5,
-                                }}
+                                className="flex flex-wrap gap-[7px] pt-[5px]"
                             >
                                 <Pill s={approval.decision} />
-                                <span style={SMALL}>
+                                <span className={SMALL_CLS}>
                                     {`${approval.actor_id ?? bi('维护者', 'Maintainer')} · ${approval.actor_role ?? ''}`}
                                 </span>
-                                <span style={{ flex: '1 1 100%', fontSize: 11, color: T.fg2 }}>
+
+                                <span className="flex-[1_1_100%] text-[11px] text-muted">
                                     {approval.reason || bi('未填写批准理由', 'No approval reason')}
                                 </span>
                             </div>
@@ -272,12 +213,13 @@ function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, o
         <form
             onSubmit={onSubmit}
             onClick={(e) => e.stopPropagation()}
-            style={{ flex: '1 1 100%', display: 'grid', gap: 8, marginTop: 8 }}
+
+            className="flex-[1_1_100%] grid gap-2 mt-2"
         >
             {kind === 'test' && (
                 <>
                     <select
-                        style={inputStyle}
+                        className="laep-input"
                         aria-label={bi('验证配置 (VerifierProfile)', 'VerifierProfile')}
                         value={draft.check_type}
                         onChange={(e) => setDraft((v) => ({ ...v, check_type: e.target.value }))}
@@ -292,7 +234,7 @@ function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, o
                         ))}
                     </select>
                     <input
-                        style={inputStyle}
+                        className="laep-input"
                         aria-label={bi('实际检查命令', 'Check command')}
                         placeholder={bi(
                             '实际检查命令，例如 npm test / cargo test / go test ./...',
@@ -304,7 +246,7 @@ function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, o
                 </>
             )}
             <textarea
-                style={inputStyle}
+                className="laep-input"
                 aria-label={summaryLabel}
                 placeholder={summaryPlaceholder}
                 rows={3}
@@ -313,7 +255,7 @@ function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, o
             />
             {kind === 'changes' && (
                 <textarea
-                    style={inputStyle}
+                    className="laep-input"
                     aria-label={bi('审查发现', 'Findings')}
                     placeholder={bi(
                         '每行填写一条审查发现标题，可留空',
@@ -324,7 +266,8 @@ function PatchDecisionForm({ kind, draft, setDraft, verifiers, busy, onSubmit, o
                     onChange={(e) => setDraft((v) => ({ ...v, findings: e.target.value }))}
                 />
             )}
-            <div style={{ display: 'flex', gap: 6 }}>
+
+            <div className="flex gap-1.5">
                 <PrimButton variant="primary" disabled={busy != null} type="submit">
                     {bi('确认记录', 'Save decision')}
                 </PrimButton>
@@ -340,38 +283,31 @@ function PatchFindingsList({ findings, busy, onResolve }) {
     const { bi } = useLanguage();
     if (!findings.length) return null;
     return (
-        <div style={{ marginTop: 10 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: T.fg2, marginBottom: 4 }}>
+
+        <div className="mt-2.5">
+            <div className="text-[12px] font-semibold text-muted mb-1">
                 {`Findings (${findings.length})`}
             </div>
             {findings.map((f) => (
+
                 <div
                     key={f.id}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '4px 0',
-                        flexWrap: 'wrap',
-                    }}
+                    className="flex items-center gap-2 py-1 flex-wrap"
                 >
                     <span
-                        style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: SEV_COLOR[f.severity] ?? T.fg2,
-                        }}
+                        className="text-[11px] font-bold"
+                        style={{ color: SEV_COLOR[f.severity] ?? T.fg2 }}
                     >
                         {f.severity}
                     </span>
-                    <span style={{ fontSize: 12 }}>{f.title}</span>
+                    <span className="text-[12px]">{f.title}</span>
                     {f.file_path && (
-                        <span style={{ ...mono, fontSize: 11, color: T.fg3 }}>
+                        <span className="font-mono text-[11px] text-caption">
                             {f.file_path + (f.line_start ? ':' + f.line_start : '')}
                         </span>
                     )}
-                    <span style={{ fontSize: 11, color: T.fg3 }}>{`${f.kind}/${f.reviewer}`}</span>
-                    <span style={{ flex: 1 }} />
+                    <span className="text-[11px] text-caption">{`${f.kind}/${f.reviewer}`}</span>
+                    <span className="flex-1" />
                     {f.resolution_status === 'open' && ['critical', 'high'].includes(f.severity) ? (
                         <PrimButton
                             busy={busy === 'fnd:' + f.id}

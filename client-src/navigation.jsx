@@ -68,13 +68,17 @@ function WorkspaceSections() {
     const { bi } = useLanguage();
     if (group.views.length < 2) return null;
     return (
-        <nav className="laep-section-nav" aria-label={bi(...group.label)}>
+        <nav
+            className="flex flex-wrap gap-x-[18px] gap-y-1 -mt-1 mb-[18px] border-b border-line"
+            aria-label={bi(...group.label)}
+        >
             {group.views.map((id) => (
                 <button
                     key={id}
                     type="button"
                     aria-current={current === id ? 'page' : undefined}
                     onClick={() => navigate(id)}
+                    className="border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap pt-2 px-[2px] pb-[9px] -mb-px border-b-2 rounded-none text-muted font-medium transition-[color,border-color] duration-[120ms] hover:text-ink aria-[current]:text-ink aria-[current]:border-accent aria-[current]:font-semibold"
                 >
                     {name(id)}
                 </button>
@@ -87,13 +91,17 @@ function OperationsNav() {
     const { view, setView } = useWorkspace();
     const { name } = useWorkspaceNavigation();
     return (
-        <nav className="laep-segments" aria-label={name('operations')}>
+        <nav
+            className="inline-flex items-center flex-wrap gap-0.5 p-[3px] mb-3.5 bg-inset border border-line rounded-lg max-w-full"
+            aria-label={name('operations')}
+        >
             {OPERATIONS.map((id) => (
                 <button
                     key={id}
                     type="button"
                     aria-current={view === id ? 'page' : undefined}
                     onClick={() => setView(id)}
+                    className="border-0 bg-transparent [font:inherit] cursor-pointer whitespace-nowrap py-[5px] px-2.5 text-muted rounded-md text-[12px] font-medium transition-[background-color,color,box-shadow] duration-[120ms] hover:text-ink aria-[current]:bg-paper aria-[current]:text-ink aria-[current]:font-semibold aria-[current]:shadow-[var(--wb-shadow-seg)]"
                 >
                     {name(id)}
                 </button>

@@ -1,11 +1,19 @@
-// 设计令牌：优先承接新版工作台 --wb-* 与 DSH 宿主 --dsw-alias-* 主题变量，深浅主题自动跟随。
+// 设计令牌与状态元数据（数据真源）。
+//
+// 迁移说明：本文件原先同时承载设计令牌（T/R/PAD/FS/TYPO/mono/inputStyle/btnBase/NODE）
+// 与状态数据（STATUS_META 等）。样式令牌已迁移至 styles/tailwind.css 的 @theme
+// 映射与工具类（见 tailwind.config.cjs），此处仅保留 JS 数据职责：
+//   - STATUS_META / KIND_META / PRIORITY_META / SEV_COLOR：状态颜色、双编码标签、字形
+//   - T：动态色调引用（经 --tone / 内联 style 桥接工具类无法表达的运行时取值）
+//
+// --tone 桥接：动态颜色通过 CSS 变量传入 .laep-pill / .laep-chip / .laep-dot 等组件类。
+
 const MONO_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace';
 
 const T = {
     fg: 'var(--wb-ink, var(--dsw-alias-label-primary, #192437))',
     fg2: 'var(--wb-muted, var(--dsw-alias-label-secondary, #576479))',
     fg3: 'var(--wb-muted, var(--laep-fg3, var(--dsw-alias-label-tertiary, #667387)))',
-    caption: 'var(--wb-muted, var(--dsw-alias-label-caption, #667387))',
     link: 'var(--wb-accent, var(--laep-link, var(--dsw-alias-link, #315cc9)))',
     surface: 'var(--wb-paper, var(--dsw-alias-bg-module-platform, #ffffff))',
     surfaceInset: 'var(--wb-inset, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.08)))',
@@ -30,19 +38,6 @@ const mono = {
     fontSize: 12,
     lineHeight: 1.55,
     overflowWrap: 'anywhere',
-};
-
-const R = { card: 10, inner: 7, chip: 5, modal: 12 };
-const PAD = { row: '11px 0', rowSub: '8px 0' };
-const FS = { title: 13, meta: 12, hint: 11 };
-
-const TYPO = {
-    pageTitle: { fontSize: 22, lineHeight: 1.28, fontWeight: 680, letterSpacing: -0.3 },
-    sectionTitle: { fontSize: 14, lineHeight: 1.4, fontWeight: 650 },
-    body: { fontSize: 13, lineHeight: 1.6 },
-    meta: { fontSize: 12, lineHeight: 1.5 },
-    label: { fontSize: 11, lineHeight: 1.4, fontWeight: 600, letterSpacing: 0.2 },
-    mono: { fontSize: 12, lineHeight: 1.55, fontFamily: MONO_FONT, overflowWrap: 'anywhere' },
 };
 
 // 状态单一真源：颜色、字形（双编码）、中英文标签集中维护，避免多表漂移。
@@ -134,75 +129,12 @@ const PRIORITY_META = {
 
 const SEV_COLOR = { critical: T.err, high: T.err, medium: T.warn, low: T.fg2, info: T.fg3 };
 
-const inputStyle = {
-    background: 'var(--wb-paper, var(--dsw-alias-bg-module-platform, rgba(128,128,128,.08)))',
-    border: `1px solid ${T.border}`,
-    borderRadius: R.inner,
-    color: T.fg,
-    padding: '6px 10px',
-    font: 'inherit',
-    lineHeight: 1.45,
-    width: '100%',
-    boxSizing: 'border-box',
-};
-
-// kind: primary / danger / outline / text
-function btnBase(kind) {
-    const isPrimary = kind === 'primary';
-    const isDanger = kind === 'danger';
-    const isText = kind === 'text';
-    return {
-        border: `1px solid ${
-            isPrimary || isText
-                ? 'transparent'
-                : isDanger
-                  ? 'color-mix(in srgb, var(--wb-error, #ad3734) 45%, transparent)'
-                  : T.border
-        }`,
-        cursor: 'pointer',
-        borderRadius: R.inner,
-        padding: isText ? '4px 6px' : '5px 12px',
-        font: 'inherit',
-        fontSize: 12,
-        fontWeight: isPrimary || isDanger ? 600 : 500,
-        background: isPrimary
-            ? 'var(--dsw-alias-button-info-fill, #315cc9)'
-            : isDanger
-              ? 'color-mix(in srgb, var(--wb-error, #ad3734) 11%, transparent)'
-              : 'transparent',
-        color: isPrimary
-            ? 'var(--dsw-alias-label-on-color, #fff)'
-            : isDanger
-              ? T.err
-              : isText
-                ? T.link
-                : T.fg,
-        transition: 'background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out',
-    };
-}
-
-const NODE = {
-    background: T.surface,
-    border: `1px solid ${T.hairline}`,
-    borderRadius: R.inner,
-    padding: '9px 11px',
-    minWidth: 130,
-    flex: '1 1 130px',
-};
-
 export {
     MONO_FONT,
     T,
     mono,
-    R,
-    PAD,
-    FS,
-    TYPO,
     STATUS_META,
     KIND_META,
     PRIORITY_META,
     SEV_COLOR,
-    inputStyle,
-    btnBase,
-    NODE,
 };

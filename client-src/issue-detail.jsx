@@ -13,7 +13,7 @@ import {
     WorkspacePath,
 } from './components.jsx';
 import { useLanguage } from './language.jsx';
-import { T, TYPO } from './styles.js';
+import { T } from './styles.js';
 import { useHost } from './host.jsx';
 import { TaskGraph } from './task-graph.jsx';
 import { patchForRun, RunBrief } from './runs.jsx';
@@ -31,12 +31,11 @@ function IssueHeader({ w, onBack }) {
             <button className="laep-plain-button laep-issue-back" type="button" onClick={onBack}>
                 ‹ {bi('工单列表', 'Work items')}
             </button>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+
+            <div className="flex gap-2.5 items-start flex-wrap">
+                <div className="flex-[1_1_360px] min-w-0">
                     <h1 className="laep-issue-title">{title}</h1>
-                    <div
-                        style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}
-                    >
+                    <div className="flex gap-[7px] flex-wrap items-center">
                         <Pill s={w.status} />
                         <PriorityChip priority={w.priority} size="md" />
                         <Pill s={kindLabel(w.kind)} color={T.fg3} />
@@ -47,68 +46,32 @@ function IssueHeader({ w, onBack }) {
             {w.description && (
                 <details className="laep-disclosure">
                     <summary>{bi('问题描述', 'Description')}</summary>
-                    <div
-                        style={{
-                            marginTop: 8,
-                            ...TYPO.body,
-                            color: T.fg2,
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                            maxWidth: 760,
-                        }}
-                    >
+
+                    <div className="mt-2 text-body text-muted whitespace-pre-wrap [overflow-wrap:anywhere] max-w-[760px]">
                         {w.description}
                     </div>
                 </details>
             )}
+
             <div
-                style={{
-                    display: 'flex',
-                    gap: 10,
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    marginTop: 8,
-                    ...TYPO.meta,
-                    color: T.fg3,
-                }}
+                className="flex gap-2.5 items-center flex-wrap mt-2 text-meta text-caption"
             >
                 <span>{`${t('updated')}: ${relTime(w.updated_at)}`}</span>
                 {w.subsystem_tags?.length > 0 && (
-                    <span style={{ display: 'inline-flex', gap: 5, flexWrap: 'wrap' }}>
+                    <span className="inline-flex gap-[5px] flex-wrap">
                         {w.subsystem_tags.map((tag) => (
                             <TagChip key={tag} tag={tag} />
                         ))}
                     </span>
                 )}
             </div>
-            <details
-                style={{
-                    marginTop: 10,
-                    borderTop: `1px solid ${T.hairline}`,
-                    paddingTop: 4,
-                    color: T.fg3,
-                }}
-            >
-                <summary
-                    style={{
-                        cursor: 'pointer',
-                        fontSize: 11,
-                        minHeight: 34,
-                        display: 'flex',
-                        alignItems: 'center',
-                    }}
-                >
+
+            <details className="mt-2.5 border-t border-line pt-1 text-caption">
+                <summary className="cursor-pointer text-[11px] min-h-[34px] flex items-center">
                     {bi('创建、来源与技术信息', 'Created, source and technical details')}
                 </summary>
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: 12,
-                        flexWrap: 'wrap',
-                        fontSize: 11,
-                        paddingBottom: 6,
-                    }}
-                >
+
+                <div className="flex gap-3 flex-wrap text-[11px] pb-1.5">
                     <span>{`${bi('工单 ID', 'Work item ID')}: ${w.id}`}</span>
                     <span>{`v${w.version}`}</span>
                     <span>{`${t('created')}: ${fmtTime(w.created_at)}`}</span>
@@ -337,7 +300,8 @@ function IssueSessionsTab({ newestRuns, sessionsForIssue }) {
     return (
         <section className="laep-sheet">
             <Section title={t('conversations')} count={sessionsForIssue.length}>
-                <p style={{ ...TYPO.meta, color: T.fg3, margin: '0 0 8px' }}>
+
+                <p className="text-meta text-caption mb-2">
                     {bi('按工作流运行和任务步骤归档', 'Grouped by workflow run and task step')}
                 </p>
                 {sessionsForIssue.length ? (
@@ -378,7 +342,8 @@ function IssueHistoryTab({ w, tasks }) {
                     title={bi('活动时间线', 'Activity timeline')}
                     count={timelineEvents.length}
                     extra={
-                        <span style={{ ...TYPO.meta, color: T.fg3 }}>
+
+                        <span className="text-meta text-caption">
                             {`${events.length} ${bi('个事件', 'events')}`}
                         </span>
                     }
@@ -517,7 +482,8 @@ function IssueDetail() {
     ];
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+
+        <div className="flex flex-col gap-3">
             <IssueHeader
                 w={w}
                 onBack={() => {

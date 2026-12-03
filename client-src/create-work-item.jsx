@@ -230,7 +230,7 @@ function WorkItemForm() {
                     )}
                     <details className="laep-disclosure laep-create-advanced">
                         <summary>{bi('高级运行设置', 'Advanced run settings')}</summary>
-                        <div className="laep-create-fields" style={{ marginTop: 10 }}>
+                        <div className="laep-create-fields mt-2.5">
                             <Field
                                 label={bi('Git 仓库或项目路径', 'Git repository or project path')}
                             >

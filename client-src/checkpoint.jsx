@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { T, TYPO, R } from './styles.js';
 import { useHost } from './host.jsx';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
@@ -40,16 +39,8 @@ function CheckpointActions({ task, onDone, canPass = true }) {
     };
 
     return (
-        <div
-            style={{
-                display: 'flex',
-                gap: 8,
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                width: '100%',
-            }}
-        >
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="flex gap-2 items-center flex-wrap w-full">
+            <div className="flex gap-1.5 items-center flex-wrap">
                 {!editing && (
                     <PrimButton
                         onClick={() => setEditing(true)}
@@ -89,19 +80,7 @@ function CheckpointActions({ task, onDone, canPass = true }) {
                     rows={2}
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
-                    style={{
-                        minWidth: 0,
-                        flex: '1 1 220px',
-                        boxSizing: 'border-box',
-                        resize: 'vertical',
-                        background: T.surfaceInset,
-                        border: `1px solid ${T.border}`,
-                        borderRadius: R.inner,
-                        color: T.fg,
-                        padding: '6px 9px',
-                        font: 'inherit',
-                        fontSize: 12,
-                    }}
+                    className="min-w-0 flex-[1_1_220px] box-border resize-y bg-inset border border-line-strong rounded-inner text-ink px-[9px] py-1.5 [font:inherit] text-[12px]"
                 />
             )}
         </div>
@@ -200,7 +179,7 @@ function ActionApprovalQueue({ approvals }) {
 
     if (!pending.length) {
         return (
-            <div style={{ ...TYPO.meta, color: T.fg3 }}>
+            <div className="text-meta text-caption">
                 {bi(
                     '当前没有待审批的高危动作或卡死升级请求。',
                     'No pending high-risk action approvals or stuck escalations.',
@@ -210,33 +189,18 @@ function ActionApprovalQueue({ approvals }) {
     }
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="flex flex-col gap-2">
             {pending.map((item) => (
                 <div
                     key={item.id}
-                    style={{
-                        borderTop: `1px solid ${T.hairline}`,
-                        paddingTop: 8,
-                        paddingLeft: 10,
-                        borderLeft: `2px solid ${item.risk === 'high' || item.risk === 'critical' ? T.err : T.warn}`,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                    }}
+                    className={`border-t border-line pt-2 pl-2.5 flex flex-col gap-1.5 border-l-2 ${item.risk === 'high' || item.risk === 'critical' ? 'border-l-err' : 'border-l-warn'}`}
                 >
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: 8,
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                        }}
-                    >
-                        <b style={{ ...TYPO.body, fontWeight: 600 }}>
+                    <div className="flex gap-2 items-center flex-wrap">
+                        <b className="text-body font-semibold">
                             {item.tool ?? item.action_type ?? 'action'}
                         </b>
                         <Pill s={item.risk ?? 'high'} />
-                        <span style={{ ...TYPO.meta, color: T.fg3 }}>
+                        <span className="text-meta text-caption">
                             {[
                                 item.run_id && `run:${item.run_id}`,
                                 item.task_id && `task:${item.task_id}`,
@@ -244,15 +208,15 @@ function ActionApprovalQueue({ approvals }) {
                                 .filter(Boolean)
                                 .join(' · ')}
                         </span>
-                        <span style={{ flex: 1 }} />
-                        <span style={{ ...TYPO.meta, color: T.fg3 }}>
+                        <span className="flex-1" />
+                        <span className="text-meta text-caption">
                             {relTime(item.created_at)}
                         </span>
                     </div>
-                    <div style={{ ...TYPO.meta, color: T.fg2, overflowWrap: 'anywhere' }}>
+                    <div className="text-meta text-muted [overflow-wrap:anywhere]">
                         {item.action_summary || item.reason || item.command || item.file_path || ''}
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <div className="flex gap-1.5 flex-wrap">
                         <PrimButton
                             variant="primary"
                             busy={busy === `action:approve:${item.id}`}

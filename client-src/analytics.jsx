@@ -1,7 +1,7 @@
 import React from 'react';
 import { useWorkspace } from './workspace-state.js';
 import { Section, Kpi, KpiStrip, Meter } from './components.jsx';
-import { T, TYPO, STATUS_META } from './styles.js';
+import { T, STATUS_META } from './styles.js';
 import { useLanguage } from './language.jsx';
 
 function Analytics() {
@@ -25,38 +25,26 @@ function Analytics() {
                 <Section title={title}>
                     {entries.length ? (
                         entries.map(([k, v]) => (
+
                             <div
                                 key={k}
-                                style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: 'minmax(0, 128px) minmax(0, 1fr) 48px',
-                                    gap: 10,
-                                    alignItems: 'center',
-                                    padding: '6px 0',
-                                    borderTop: `1px solid ${T.hairline}`,
-                                }}
+                                className="grid grid-cols-[minmax(0,128px)_minmax(0,1fr)_48px] gap-2.5 items-center py-1.5 border-t border-line"
                             >
-                                <span style={{ ...TYPO.meta, color: T.fg2 }}>{labeler(k)}</span>
+                                <span className="text-meta text-muted">{labeler(k)}</span>
                                 <Meter
                                     value={Number(v) || 0}
                                     max={max}
                                     color={STATUS_META[k]?.color ?? T.accent}
                                 />
-                                <span
-                                    style={{
-                                        ...TYPO.meta,
-                                        color: T.fg,
-                                        fontWeight: 600,
-                                        textAlign: 'right',
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+
+                                <span className="text-meta text-ink font-semibold text-right tabular-nums">
                                     {v}
                                 </span>
                             </div>
                         ))
                     ) : (
-                        <div style={{ ...TYPO.meta, color: T.fg3 }}>{t('noData')}</div>
+
+                        <div className="text-meta text-caption">{t('noData')}</div>
                     )}
                 </Section>
             </section>
@@ -69,41 +57,23 @@ function Analytics() {
                     <Kpi key={metric.label} label={metric.label} value={metric.value ?? '—'} />
                 ))}
             </KpiStrip>
-            <div
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: narrow ? '1fr' : '1fr 1fr',
-                    gap: 18,
-                }}
-            >
+
+            <div className={`grid gap-[18px] ${narrow ? 'grid-cols-1' : 'grid-cols-2'}`}>
                 {bars(t('workItemStatus'), a.work_items?.by_status, statusLabel)}
                 {bars(t('runStatus'), a.runs?.by_status, statusLabel)}
                 {bars(t('taskStatus'), a.tasks?.by_status, statusLabel)}
                 <section className="laep-sheet">
                     <Section title={t('qualityChecks')}>
                         {a.quality_checks?.total == null ? (
-                            <div style={{ ...TYPO.meta, color: T.fg3 }}>{t('noData')}</div>
+
+                            <div className="text-meta text-caption">{t('noData')}</div>
                         ) : (
                             <>
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'baseline',
-                                        marginBottom: 8,
-                                    }}
-                                >
-                                    <span style={{ ...TYPO.meta, color: T.fg2 }}>
+                                <div className="flex justify-between items-baseline mb-2">
+                                    <span className="text-meta text-muted">
                                         {t('passRate')}
                                     </span>
-                                    <span
-                                        style={{
-                                            fontSize: 18,
-                                            fontWeight: 700,
-                                            color: T.ok,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}
-                                    >
+                                    <span className="text-[18px] font-bold text-ok tabular-nums">
                                         {a.quality_checks.pass_rate == null
                                             ? '—'
                                             : `${a.quality_checks.pass_rate}%`}
@@ -115,14 +85,8 @@ function Analytics() {
                                     color={T.ok}
                                     height={8}
                                 />
-                                <div
-                                    style={{
-                                        ...TYPO.meta,
-                                        color: T.fg3,
-                                        marginTop: 8,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+
+                                <div className="text-meta text-caption mt-2 tabular-nums">
                                     {`${t('checkCount')} ${a.quality_checks.total}`}
                                 </div>
                             </>
@@ -130,7 +94,8 @@ function Analytics() {
                     </Section>
                 </section>
             </div>
-            <div style={{ ...TYPO.meta, color: T.fg3 }}>{t('analyticsNote')}</div>
+
+            <div className="text-meta text-caption">{t('analyticsNote')}</div>
         </div>
     );
 }

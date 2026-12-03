@@ -10,3 +10,6 @@ node_modules/
 .local-debug/
 .zcode/
 .DS_Store
+
+# Tailwind 构建中间产物（由 npm run build:client 生成，不提交）
+client-src/styles/generated.css

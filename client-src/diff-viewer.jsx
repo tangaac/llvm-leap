@@ -313,22 +313,9 @@ export function DiffViewerProvider({ children }) {
                     onClick={(event) => {
                         if (event.target === event.currentTarget) setInline(null);
                     }}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        zIndex: 60,
-                        background: 'rgba(8, 12, 20, .5)',
-                        overflow: 'auto',
-                        padding: '4vh 4vw',
-                    }}
+                    className="fixed inset-0 z-[60] overflow-auto px-[4vw] py-[4vh] bg-[rgba(8,12,20,.5)]"
                 >
-                    <div
-                        style={{
-                            borderRadius: 10,
-                            overflow: 'hidden',
-                            boxShadow: '0 24px 64px rgba(0, 0, 0, .35)',
-                        }}
-                    >
+                    <div className="rounded-card overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,.35)]">
                         <DiffViewer {...inline} onClose={() => setInline(null)} />
                     </div>
                 </div>

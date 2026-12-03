@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, PAD, R, FS, mono, inputStyle, MONO_FONT } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { PrimButton, Section, TabBar, EmptyState, Evidence, TagChip } from './components.jsx';
 import { useHost } from './host.jsx';
@@ -65,7 +64,7 @@ function Workflows() {
     return (
         <div className="laep-detail-stack">
             <div className="laep-sheet">
-                <div style={{ marginBottom: 16 }}>
+                <div className="mb-4">
                     <TabBar
                         tabs={tabs}
                         active={tab}
@@ -76,7 +75,7 @@ function Workflows() {
                 {tab === 'agents' ? (
                     <AgentCatalog />
                 ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div className="flex flex-col gap-4">
                         <Section
                             title={bi('可用工作流', 'Available workflows')}
                             count={wfs.length}
@@ -95,21 +94,11 @@ function Workflows() {
                             wfs.map((w) => (
                                 <div
                                     key={`${w.id}@${w.version}`}
-                                    style={{
-                                        borderTop: `1px solid ${T.hairline}`,
-                                        padding: PAD.rowSub,
-                                    }}
+                                    className="border-t border-line py-2"
                                 >
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            gap: 8,
-                                            alignItems: 'center',
-                                            flexWrap: 'wrap',
-                                        }}
-                                    >
-                                        <b style={{ fontSize: FS.title }}>{w.name}</b>
-                                        <span style={{ ...mono, fontSize: FS.hint, color: T.fg3 }}>
+                                    <div className="flex gap-2 items-center flex-wrap">
+                                        <b className="text-[13px]">{w.name}</b>
+                                        <span className="font-mono text-[11px] text-caption">
                                             {`${w.id}@v${w.version}`}
                                         </span>
                                         {w.pack_id && <TagChip tag={`pack:${w.pack_id}`} compact />}
@@ -119,7 +108,7 @@ function Workflows() {
                                                 compact
                                             />
                                         )}
-                                        <span style={{ flex: 1 }} />
+                                        <span className="flex-1" />
                                         {!w.published_contract && (
                                             <PrimButton
                                                 onClick={() => {
@@ -137,7 +126,7 @@ function Workflows() {
                                             </PrimButton>
                                         )}
                                     </div>
-                                    <div style={{ fontSize: 11, color: T.fg2, marginTop: 4 }}>
+                                    <div className="text-[11px] text-muted mt-1">
                                         {w.description}
                                     </div>
                                     <details className="laep-disclosure">
@@ -146,40 +135,16 @@ function Workflows() {
                                             {w.tasks?.length ?? 0})
                                         </summary>
                                         <WorkflowGraph workflow={w} />
-                                        <div
-                                            style={{
-                                                display: 'grid',
-                                                gridTemplateColumns:
-                                                    'repeat(auto-fit,minmax(min(100%, 220px),1fr))',
-                                                gap: 7,
-                                                marginTop: 8,
-                                            }}
-                                        >
+                                        <div className="grid gap-[7px] mt-2 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
                                             {(w.tasks ?? []).map((task) => (
                                                 <details
                                                     key={task.id}
-                                                    style={{
-                                                        border: `1px solid ${T.hairline}`,
-                                                        borderRadius: R.inner,
-                                                        padding: '8px 10px',
-                                                    }}
+                                                    className="border border-line rounded-inner px-2.5 py-2"
                                                 >
-                                                    <summary
-                                                        style={{
-                                                            cursor: 'pointer',
-                                                            fontSize: FS.meta,
-                                                            fontWeight: 600,
-                                                        }}
-                                                    >
+                                                    <summary className="cursor-pointer text-[12px] font-semibold">
                                                         {task.title || task.id}
                                                     </summary>
-                                                    <div
-                                                        style={{
-                                                            fontSize: FS.hint,
-                                                            color: T.fg3,
-                                                            marginTop: 6,
-                                                        }}
-                                                    >
+                                                    <div className="text-[11px] text-caption mt-1.5">
                                                         {[
                                                             task.role,
                                                             task.executor &&
@@ -195,14 +160,7 @@ function Workflows() {
                                                     </div>
                                                     {Array.isArray(task.subagents) &&
                                                         task.subagents.length > 0 && (
-                                                            <div
-                                                                style={{
-                                                                    display: 'flex',
-                                                                    gap: 4,
-                                                                    flexWrap: 'wrap',
-                                                                    marginTop: 5,
-                                                                }}
-                                                            >
+                                                            <div className="flex gap-1 flex-wrap mt-[5px]">
                                                                 {task.subagents.map((sub, i) => (
                                                                     <TagChip
                                                                         key={i}
@@ -214,12 +172,7 @@ function Workflows() {
                                                         )}
                                                     {(task.acceptance ?? []).length ? (
                                                         <ul
-                                                            style={{
-                                                                fontSize: FS.hint,
-                                                                color: T.fg2,
-                                                                paddingLeft: 18,
-                                                                margin: '6px 0',
-                                                            }}
+                                                            className="text-[11px] text-muted pl-[18px] my-1.5"
                                                         >
                                                             {task.acceptance.map(
                                                                 (criterion, index) => (
@@ -228,13 +181,7 @@ function Workflows() {
                                                             )}
                                                         </ul>
                                                     ) : (
-                                                        <div
-                                                            style={{
-                                                                fontSize: FS.hint,
-                                                                color: T.fg3,
-                                                                marginTop: 5,
-                                                            }}
-                                                        >
+                                                        <div className="text-[11px] text-caption mt-[5px]">
                                                             {bi(
                                                                 '未声明验收标准',
                                                                 'No acceptance criteria declared',
@@ -266,17 +213,12 @@ function Workflows() {
                     <details
                         open={editorOpen}
                         onToggle={(e) => setEditorOpen(e.currentTarget.open)}
-                        style={{
-                            border: `1px solid ${T.hairline}`,
-                            borderRadius: R.inner,
-                            background: T.layer1,
-                            padding: '10px 12px',
-                        }}
+                        className="border border-line rounded-inner bg-inset px-3 py-2.5"
                     >
-                        <summary style={{ cursor: 'pointer', fontSize: FS.title, fontWeight: 600 }}>
+                        <summary className="cursor-pointer text-[13px] font-semibold">
                             {bi('编辑工作流定义', 'Edit workflow definition')}
                         </summary>
-                        <p style={{ fontSize: FS.meta, color: T.fg3, margin: '8px 0' }}>
+                        <p className="text-[12px] text-caption my-2">
                             {bi(
                                 '定义使用 JSON 表达；保存时会校验依赖和版本。创建下一版本会先载入所选定义。',
                                 'Definitions use JSON. Dependencies and version are validated on publish. Creating a new version loads the selected definition.',
@@ -287,13 +229,9 @@ function Workflows() {
                             onChange={(e) => setWorkflowJson(e.target.value)}
                             rows={16}
                             aria-label={bi('Workflow JSON 定义', 'Workflow JSON definition')}
-                            style={{
-                                ...inputStyle,
-                                fontFamily: MONO_FONT,
-                                fontSize: 12,
-                            }}
+                            className="laep-input font-mono text-[12px]"
                         />
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                        <div className="flex justify-end mt-2">
                             <PrimButton
                                 variant="primary"
                                 disabled={busy != null || !workflowJson}

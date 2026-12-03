@@ -1,5 +1,4 @@
 import React from 'react';
-import { FS, T, PAD, R } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
 import { PrimButton, Pill, Evidence, EmptyState, Section } from './components.jsx';
@@ -13,7 +12,7 @@ import {
     stripMockPrefix,
 } from './format.js';
 
-const META = { fontSize: FS.meta, color: T.fg3, overflowWrap: 'anywhere' };
+const META_CLS = 'text-[12px] text-caption [overflow-wrap:anywhere]';
 
 // 共用的「按运行 → 步骤分组」会话树，供全局 AI 会话页与工单详情会话 Tab 复用。
 function SessionRunTree({
@@ -49,15 +48,17 @@ function SessionRunTree({
             <details
                 key={group.key}
                 open={active || index === 0}
-                style={{ borderTop: `1px solid ${T.hairline}`, padding: '8px 0 4px' }}
+
+                className="border-t border-line pt-2 pb-1"
             >
-                <summary style={{ cursor: 'pointer', fontSize: FS.title, fontWeight: 650 }}>
+                <summary className="cursor-pointer text-[13px] font-[650]">
                     {showIssueTitle
                         ? issueTitle
                         : workflowVersion
                           ? `${wfTitle} · v${workflowVersion}`
                           : wfTitle}
-                    <span style={{ ...META, marginLeft: 8, fontWeight: 400 }}>
+
+                    <span className={META_CLS + ' ml-2 font-normal'}>
                         {showIssueTitle
                             ? first.run_id
                                 ? `${wfTitle}${workflowVersion ? ' · v' + workflowVersion : ''}`
@@ -65,18 +66,20 @@ function SessionRunTree({
                             : `${group.count} ${bi('个会话', 'sessions')}${run ? ' · ' + fmtTime(run.created_at) : ''}`}
                     </span>
                     {run && (
-                        <span style={{ marginLeft: 8 }}>
+
+                        <span className="ml-2">
                             <Pill s={run.status} />
                         </span>
                     )}
                 </summary>
 
                 {showIssueTitle && (
-                    <details style={{ marginTop: 4 }}>
-                        <summary style={{ cursor: 'pointer', ...META }}>
+
+                    <details className="mt-1">
+                        <summary className={'cursor-pointer ' + META_CLS}>
                             {bi('运行标识与来源', 'Run identifiers and source')}
                         </summary>
-                        <div style={{ ...META, padding: '4px 0' }}>
+                        <div className={META_CLS + ' py-1'}>
                             {`${bi('运行', 'Run')}: ${first.run_id ?? '—'}${
                                 first.work_item_id
                                     ? ` · ${bi('工作项', 'Work item')}: ${first.work_item_id}`
@@ -95,13 +98,10 @@ function SessionRunTree({
                     return (
                         <section
                             key={taskKey}
-                            style={{
-                                borderLeft: `2px solid ${T.hairline}`,
-                                paddingLeft: 10,
-                                margin: '8px 0 6px 4px',
-                            }}
+
+                            className="border-l-2 border-l-line pl-2.5 mt-2 mb-1.5 ml-1"
                         >
-                            <b style={{ fontSize: FS.meta }}>{heading}</b>
+                            <b className="text-[12px]">{heading}</b>
                             {rows.map((row, rowIndex) => {
                                 const attemptNum =
                                     row.attempt_number ?? row.attempt_count ?? row.round;
@@ -114,16 +114,12 @@ function SessionRunTree({
                                 return (
                                     <div
                                         key={row.id}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px 10px',
-                                            flexWrap: 'wrap',
-                                            paddingTop: 6,
-                                        }}
+
+                                            className="flex items-center gap-x-2.5 gap-y-1.5 flex-wrap pt-1.5"
                                     >
                                         {showTechDetails && (
-                                            <span style={{ fontSize: FS.meta, fontWeight: 600 }}>
+
+                                            <span className="text-[12px] font-semibold">
                                                 {attemptNum || rows.length > 1
                                                     ? `${bi('尝试', 'Attempt')} #${attemptNum ?? rowIndex + 1}`
                                                     : bi('执行会话', 'Execution session')}
@@ -139,20 +135,19 @@ function SessionRunTree({
                                         )}
                                         {row.status && <Pill s={row.status} />}
                                         <span
-                                            style={{
-                                                ...META,
-                                                flex: showTechDetails ? 1 : undefined,
-                                            }}
+
+                                            className={META_CLS + (showTechDetails ? ' flex-1' : '')}
                                         >
                                             {fmtTime(row.started_at)}
                                         </span>
                                         {showTechDetails && (
                                             <>
                                                 <details>
-                                                    <summary style={{ cursor: 'pointer', ...META }}>
+
+                                                    <summary className={'cursor-pointer ' + META_CLS}>
                                                         {bi('技术信息', 'Technical details')}
                                                     </summary>
-                                                    <div style={{ ...META, padding: '4px 0' }}>
+                                                    <div className={META_CLS + ' py-1'}>
                                                         {`${bi('会话', 'Session')}: ${row.id} · ${bi('步骤', 'Step')}: ${row.task_id ?? '—'} · ${bi('运行', 'Run')}: ${row.run_id ?? '—'}`}
                                                     </div>
                                                 </details>
@@ -203,16 +198,18 @@ function SessionTraceDetail({
 
     return (
         <div key={detail.meta.id}>
-            <div style={{ fontSize: FS.title, fontWeight: 650, marginBottom: 6 }}>
+
+            <div className="text-[13px] font-[650] mb-1.5">
                 {task?.title ?? roleLabel(detail.meta.role, roles, lang)}
             </div>
-            <details style={{ marginBottom: 8 }}>
-                <summary style={{ cursor: 'pointer', ...META }}>
+
+            <details className="mb-2">
+                <summary className={'cursor-pointer ' + META_CLS}>
                     {bi('会话技术标识', 'Session identifiers')}
                 </summary>
-                <div style={{ ...META, padding: '4px 0' }}>{detail.meta.id}</div>
+                <div className={META_CLS + ' py-1'}>{detail.meta.id}</div>
             </details>
-            <div style={{ ...META, margin: '8px 0', lineHeight: 1.7 }}>
+            <div className={META_CLS + ' my-2 leading-[1.7]'}>
                 {[
                     roleLabel(detail.meta.role, roles, lang),
                     duration(metrics?.duration_ms ?? attempt?.duration_ms),
@@ -224,7 +221,8 @@ function SessionTraceDetail({
                     .filter(Boolean)
                     .join(' · ')}
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+
+            <div className="flex gap-1.5 flex-wrap mb-2.5">
                 {sessionReturn && (
                     <PrimButton onClick={onReturn}>
                         {sessionReturn === 'issues'
@@ -254,18 +252,13 @@ function SessionTraceDetail({
                 )}
             </div>
             {detail.message && (
-                <p style={{ ...META, color: T.warn }}>{t('conversationUnavailable')}</p>
+
+                <p className="text-[12px] text-caption [overflow-wrap:anywhere] text-warn">{t('conversationUnavailable')}</p>
             )}
             {evidence ? (
-                <section
-                    style={{
-                        background: T.layer2,
-                        borderRadius: R.inner,
-                        padding: 10,
-                        marginBottom: 10,
-                    }}
-                >
-                    <div style={META}>
+
+                <section className="bg-paper rounded-inner p-2.5 mb-2.5">
+                    <div className={META_CLS}>
                         {[evidence.path, evidence.mode, evidence.version?.slice(0, 12)]
                             .filter(Boolean)
                             .join(' · ')}
@@ -277,7 +270,8 @@ function SessionTraceDetail({
                     />
                 </section>
             ) : (
-                <p style={META}>
+
+                <p className={META_CLS}>
                     {bi(
                         '该会话没有归档实际提示词。',
                         'No rendered prompt was archived for this session.',
@@ -303,23 +297,21 @@ function SessionTraceDetail({
                 />
             )}
             {detail.tool_calls?.length > 0 && (
-                <details style={{ margin: '12px 0' }}>
-                    <summary style={{ fontSize: FS.title, fontWeight: 650, cursor: 'pointer' }}>
+
+                <details className="my-3">
+                    <summary className="text-[13px] font-[650] cursor-pointer">
                         {`${bi('工具调用', 'Tool calls')} · ${detail.tool_calls.length}`}
                     </summary>
                     {detail.tool_calls.map((call, index) => (
+
                         <div
                             key={index}
-                            style={{
-                                ...META,
-                                borderTop: `1px solid ${T.hairline}`,
-                                padding: PAD.rowSub,
-                            }}
+                            className={META_CLS + ' border-t border-line py-2'}
                         >
-                            <b style={{ color: T.fg2, marginRight: 8 }}>{call.name}</b>
+                            <b className="text-muted mr-2">{call.name}</b>
                             {duration(call.duration_ms)}
                             {call.status && (
-                                <span style={{ marginLeft: 6 }}>
+                                <span className="ml-1.5">
                                     <Pill s={call.status} />
                                 </span>
                             )}
@@ -331,23 +323,17 @@ function SessionTraceDetail({
                 {(detail.timeline ?? []).map((event, index) => (
                     <div
                         key={index}
-                        style={{ borderTop: `1px solid ${T.hairline}`, padding: PAD.rowSub }}
+
+                        className="border-t border-line py-2"
                     >
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
-                            <b style={{ fontSize: FS.meta }}>{event.type}</b>
-                            <span style={META}>
+                        <div className="flex gap-2 justify-between">
+                            <b className="text-[12px]">{event.type}</b>
+                            <span className={META_CLS}>
                                 {event.time ? new Date(event.time).toLocaleTimeString() : ''}
                             </span>
                         </div>
-                        <div
-                            style={{
-                                fontSize: FS.title,
-                                color: T.fg2,
-                                whiteSpace: 'pre-wrap',
-                                overflowWrap: 'anywhere',
-                                marginTop: 4,
-                            }}
-                        >
+
+                        <div className="text-[13px] text-muted whitespace-pre-wrap [overflow-wrap:anywhere] mt-1">
                             {event.summary}
                         </div>
                     </div>
@@ -400,12 +386,8 @@ function Sessions() {
 
     return (
         <div
-            style={{
-                display: 'grid',
-                gridTemplateColumns: narrow ? '1fr' : 'minmax(0, .9fr) minmax(0, 1.3fr)',
-                gap: 18,
-                alignItems: 'start',
-            }}
+
+            className={`grid gap-[18px] items-start ${narrow ? 'grid-cols-1' : 'grid-cols-[minmax(0,.9fr)_minmax(0,1.3fr)]'}`}
         >
             <section className="laep-sheet">
                 <Section title={bi('运行轨迹', 'Run traces')} count={sessions.length}>
