@@ -525,24 +525,19 @@ function PatchCard({ patch: p, selected = false, checkpointActions }) {
                                 {bi('重新读取补丁', 'Reload patch')}
                             </PrimButton>
                         )}
-                        <a className="laep-download" download
+                        {gate && (
+                            <>
+                                {!gate.blocking_findings &&
+                                    decisionButton('changes', bi('要求修改', 'Request changes'))}
+                                {decisionButton('test', bi('记录测试通过', 'Record passing test'))}
+                                {gate.reviewed && decisionButton('accepted', accept)}
+                                {canApprove && gate.approved && decisionButton('approve', approve)}
+                            </>
+                        )}
+                        <a className="laep-download ms-auto" download
                             href={new URL(`laep/api/patchsets/${encodeURIComponent(p.id)}/download`, directoryBase()).href}>
                             {bi('下载补丁', 'Download patch')}
                         </a>
-                        {gate && (
-                            <details className="laep-disclosure laep-inline-actions">
-                                <summary>{bi('其他操作', 'More actions')}</summary>
-                                <div className="laep-list-toolbar">
-                                    {!gate.blocking_findings && decisionButton('changes', bi('要求修改', 'Request changes'))}
-                                    {decisionButton(
-                                        'test',
-                                        bi('记录测试通过', 'Record passing test'),
-                                    )}
-                                    {gate.reviewed && decisionButton('accepted', accept)}
-                                    {canApprove && gate.approved && decisionButton('approve', approve)}
-                                </div>
-                            </details>
-                        )}
                         {decisionForm && (
                             <PatchDecisionForm
                                 kind={decisionForm}

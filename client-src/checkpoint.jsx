@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useHost } from './host.jsx';
 import { useLanguage } from './language.jsx';
 import { useWorkspace } from './workspace-state.js';
@@ -92,6 +92,10 @@ function RunActionBar({ run, onDone, emphasizePrimary = false, mode = 'all' }) {
     const { act, busy, reloadRun, openRun } = useWorkspace();
     const { api } = useHost();
     const { bi, t } = useLanguage();
+    // 取消采用行内两步确认：首点变红请求确认，超时自动还原，避免打断的原生 confirm 弹窗。
+    const [confirmCancel, setConfirmCancel] = useState(false);
+    const confirmTimer = useRef(null);
+    useEffect(() => () => clearTimeout(confirmTimer.current), []);
     const canPause =
         mode !== 'primary' && ['queued', 'running', 'waiting_human'].includes(run.status);
     const canResume = mode !== 'secondary' && run.status === 'paused';
@@ -155,16 +159,28 @@ function RunActionBar({ run, onDone, emphasizePrimary = false, mode = 'all' }) {
             )}
             {canCancel && (
                 <PrimButton
-                    variant="text"
+                    variant={confirmCancel ? 'danger' : 'text'}
                     busy={busy === `run:cancel:${run.id}`}
                     disabled={busy != null}
                     onClick={() => {
-                        if (confirm(t('confirmCancelRun'))) {
-                            runCmd('cancel', bi('运行已取消', 'Run cancelled'));
+                        clearTimeout(confirmTimer.current);
+                        if (!confirmCancel) {
+                            setConfirmCancel(true);
+                            confirmTimer.current = setTimeout(
+                                () => setConfirmCancel(false),
+                                4000,
+                            );
+                            return;
                         }
+                        setConfirmCancel(false);
+                        runCmd('cancel', bi('运行已取消', 'Run cancelled'));
                     }}
                 >
-                    {emphasizePrimary ? t('cancelRun') : t('cancel')}
+                    {confirmCancel
+                        ? bi('确认取消？', 'Confirm cancel?')
+                        : emphasizePrimary
+                          ? t('cancelRun')
+                          : t('cancel')}
                 </PrimButton>
             )}
         </>

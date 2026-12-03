@@ -125,7 +125,6 @@ function IssueOverviewTab({ w, newestRuns, refreshIssue, onPatch, activePatch, p
                             onDone={refreshIssue}
                             onPatch={onPatch}
                             patchReady={patchReady}
-                            expandedControls
                         />
                         <div className="laep-run-actions">
                             <PrimButton variant="text" onClick={() => openRun(latest.id)}>

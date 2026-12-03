@@ -34,7 +34,7 @@ function nextTask(tasks) {
     return null;
 }
 
-function RunBrief({ run, onDone, onPatch, onEvidence, expandedControls = false, patchReady }) {
+function RunBrief({ run, onDone, onPatch, onEvidence, patchReady }) {
     const { bi } = useLanguage();
     const tasks = run.tasks ?? [];
     const task = nextTask(tasks);
@@ -128,14 +128,7 @@ function RunBrief({ run, onDone, onPatch, onEvidence, expandedControls = false, 
                         </PrimButton>
                     )}
                     <RunActionBar run={run} onDone={onDone} mode="primary" emphasizePrimary />
-                    {expandedControls && run.status !== 'failed' && (
-                        <details className="laep-disclosure laep-inline-actions">
-                            <summary>{bi('运行操作', 'Run actions')}</summary>
-                            <div className="laep-run-actions">
-                                <RunActionBar run={run} onDone={onDone} mode="secondary" />
-                            </div>
-                        </details>
-                    )}
+                    <RunActionBar run={run} onDone={onDone} mode="secondary" />
                 </div>
             </div>
         </div>
@@ -173,14 +166,9 @@ function RunDetails({ run: data, reload, onPatch, patch, patchReady }) {
                         {bi('查看补丁', 'Open patch')}
                     </PrimButton>
                 )}
-                {data.status !== 'failed' && (
-                    <details className="laep-disclosure">
-                        <summary>{bi('运行操作', 'Run actions')}</summary>
-                        <div className="laep-run-actions">
-                            <RunActionBar run={data} onDone={reload} mode="secondary" />
-                        </div>
-                    </details>
-                )}
+                <div className="ms-auto flex flex-wrap items-center gap-2">
+                    <RunActionBar run={data} onDone={reload} mode="secondary" />
+                </div>
             </div>
             <div className="laep-segments" role="group" aria-label={bi('运行详情', 'Run detail')}>
                 {[

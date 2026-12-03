@@ -406,6 +406,39 @@
     .laep-inbox-side { display: grid; gap: 16px; }
 
     /* 三级分段控制器（柔和内凹槽 + 抬起激活胶囊） */
+    .laep-segments {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 3px;
+        margin-bottom: 14px;
+        background: var(--wb-inset);
+        border: 1px solid var(--wb-line);
+        border-radius: 8px;
+        max-width: 100%;
+    }
+    .laep-segments button {
+        padding: 5px 10px;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+        color: var(--wb-muted);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
+    }
+    .laep-segments button:hover { color: var(--wb-ink); }
+    .laep-segments button[aria-pressed=true],
+    .laep-segments button[aria-current] {
+        background: var(--wb-paper);
+        color: var(--wb-ink);
+        font-weight: 600;
+        box-shadow: var(--wb-shadow-seg);
+    }
     .laep-queue-tab strong {
         font-size: 11px;
         margin-inline-start: 5px;
@@ -573,9 +606,6 @@
         margin-bottom: 14px;
         border-bottom: 1px solid var(--wb-line);
     }
-    .laep-run-menu .laep-disclosure, .laep-inline-actions { margin-block: 0; }
-    .laep-inline-actions[open] { flex-basis: 100%; }
-    .laep-inline-actions > div { margin-top: 8px; }
     .laep-run-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-block: 12px; }
 
     /* 定制进度条（替代不一致的原生 progress） */
