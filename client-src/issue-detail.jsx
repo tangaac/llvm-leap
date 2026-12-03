@@ -27,7 +27,7 @@ function IssueHeader({ w, onBack }) {
     const isMock = isMockTitle(w.title);
     const title = stripMockPrefix(w.title);
     return (
-        <div className="laep-issue-header">
+        <section className="laep-sheet laep-issue-header">
             <button className="laep-plain-button laep-issue-back" type="button" onClick={onBack}>
                 ‹ {bi('工单列表', 'Work items')}
             </button>
@@ -120,7 +120,7 @@ function IssueHeader({ w, onBack }) {
                     )}
                 </div>
             </details>
-        </div>
+        </section>
     );
 }
 
@@ -335,32 +335,34 @@ function IssueSessionsTab({ newestRuns, sessionsForIssue }) {
         newestRuns.flatMap((run) => (run.tasks ?? []).map((task) => [task.id, task])),
     );
     return (
-        <Section title={t('conversations')} count={sessionsForIssue.length}>
-            <p style={{ ...SMALL, margin: '0 0 6px' }}>
-                {bi('按工作流运行和任务步骤归档', 'Grouped by workflow run and task step')}
-            </p>
-            {sessionsForIssue.length ? (
-                <SessionRunTree
-                    sessions={sessionsForIssue}
-                    runById={runById}
-                    taskById={taskById}
-                    wfs={wfs}
-                    roles={roles}
-                    showTechDetails
-                    onSelect={(session, task) =>
-                        openTaskSession({
-                            ...(task ?? {}),
-                            session_id: session.id,
-                            run_id: session.run_id,
-                        })
-                    }
-                />
-            ) : (
-                <EmptyState>
-                    {bi('暂无已关联的 Agent 会话。', 'No Agent sessions are linked yet.')}
-                </EmptyState>
-            )}
-        </Section>
+        <section className="laep-sheet">
+            <Section title={t('conversations')} count={sessionsForIssue.length}>
+                <p style={{ ...TYPO.meta, color: T.fg3, margin: '0 0 8px' }}>
+                    {bi('按工作流运行和任务步骤归档', 'Grouped by workflow run and task step')}
+                </p>
+                {sessionsForIssue.length ? (
+                    <SessionRunTree
+                        sessions={sessionsForIssue}
+                        runById={runById}
+                        taskById={taskById}
+                        wfs={wfs}
+                        roles={roles}
+                        showTechDetails
+                        onSelect={(session, task) =>
+                            openTaskSession({
+                                ...(task ?? {}),
+                                session_id: session.id,
+                                run_id: session.run_id,
+                            })
+                        }
+                    />
+                ) : (
+                    <EmptyState>
+                        {bi('暂无已关联的 Agent 会话。', 'No Agent sessions are linked yet.')}
+                    </EmptyState>
+                )}
+            </Section>
+        </section>
     );
 }
 
@@ -370,21 +372,29 @@ function IssueHistoryTab({ w, tasks }) {
     const timelineEvents = groupTimelineEvents(events);
     const audits = (w.audit ?? []).slice().reverse();
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <Section
-                title={bi('活动时间线', 'Activity timeline')}
-                count={timelineEvents.length}
-                extra={<span style={SMALL}>{`${events.length} ${bi('个事件', 'events')}`}</span>}
-            >
-                <Timeline events={timelineEvents} tasks={tasks} empty={t('noHistory')} />
-            </Section>
-            <Section title={bi('操作审计', 'Audit trail')} count={audits.length}>
-                {audits.length ? (
-                    audits.map((entry) => <AuditRow key={entry.id} entry={entry} />)
-                ) : (
-                    <EmptyState>{bi('暂无相关审计操作。', 'No related audit actions.')}</EmptyState>
-                )}
-            </Section>
+        <div className="laep-detail-stack">
+            <section className="laep-sheet">
+                <Section
+                    title={bi('活动时间线', 'Activity timeline')}
+                    count={timelineEvents.length}
+                    extra={
+                        <span style={{ ...TYPO.meta, color: T.fg3 }}>
+                            {`${events.length} ${bi('个事件', 'events')}`}
+                        </span>
+                    }
+                >
+                    <Timeline events={timelineEvents} tasks={tasks} empty={t('noHistory')} />
+                </Section>
+            </section>
+            <section className="laep-sheet">
+                <Section title={bi('操作审计', 'Audit trail')} count={audits.length}>
+                    {audits.length ? (
+                        audits.map((entry) => <AuditRow key={entry.id} entry={entry} />)
+                    ) : (
+                        <EmptyState>{bi('暂无相关审计操作。', 'No related audit actions.')}</EmptyState>
+                    )}
+                </Section>
+            </section>
         </div>
     );
 }

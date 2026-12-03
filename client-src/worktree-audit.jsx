@@ -83,7 +83,7 @@ function WorktreeAudit() {
                                 <span
                                     style={{
                                         ...mono,
-                                        fontSize: 10,
+                                        fontSize: 11,
                                         color: T.fg2,
                                         flex: 1,
                                         minWidth: 0,

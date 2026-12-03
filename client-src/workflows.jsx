@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, PAD, R, FS, mono, inputStyle } from './styles.js';
+import { T, PAD, R, FS, mono, inputStyle, MONO_FONT } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { PrimButton, Section, TabBar, EmptyState, Evidence, TagChip } from './components.jsx';
 import { useHost } from './host.jsx';
@@ -63,31 +63,34 @@ function Workflows() {
     ];
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <TabBar
-                tabs={tabs}
-                active={tab}
-                onChange={setTab}
-                label={bi('自动化配置分区', 'Automation configuration')}
-            />
-            {tab === 'agents' ? (
-                <AgentCatalog />
-            ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <Section
-                        title={bi('可用工作流', 'Available workflows')}
-                        count={wfs.length}
-                        extra={
-                            <PrimButton
-                                onClick={() => {
-                                    setWorkflowJson(JSON.stringify(example, null, 2));
-                                    setEditorOpen(true);
-                                }}
-                            >
-                                {bi('新建工作流', 'New workflow')}
-                            </PrimButton>
-                        }
-                    >
+        <div className="laep-detail-stack">
+            <div className="laep-sheet">
+                <div style={{ marginBottom: 16 }}>
+                    <TabBar
+                        tabs={tabs}
+                        active={tab}
+                        onChange={setTab}
+                        label={bi('自动化配置分区', 'Automation configuration')}
+                    />
+                </div>
+                {tab === 'agents' ? (
+                    <AgentCatalog />
+                ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        <Section
+                            title={bi('可用工作流', 'Available workflows')}
+                            count={wfs.length}
+                            extra={
+                                <PrimButton
+                                    onClick={() => {
+                                        setWorkflowJson(JSON.stringify(example, null, 2));
+                                        setEditorOpen(true);
+                                    }}
+                                >
+                                    {bi('新建工作流', 'New workflow')}
+                                </PrimButton>
+                            }
+                        >
                         {wfs.length ? (
                             wfs.map((w) => (
                                 <div
@@ -286,8 +289,8 @@ function Workflows() {
                             aria-label={bi('Workflow JSON 定义', 'Workflow JSON definition')}
                             style={{
                                 ...inputStyle,
-                                fontFamily: 'ui-monospace,monospace',
-                                fontSize: 11,
+                                fontFamily: MONO_FONT,
+                                fontSize: 12,
                             }}
                         />
                         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
@@ -313,7 +316,8 @@ function Workflows() {
                         </div>
                     </details>
                 </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

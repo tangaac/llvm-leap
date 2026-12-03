@@ -192,10 +192,10 @@ function GitLabSettings({ section }) {
                         )}
                     </Card>
 
+                    <section className="laep-sheet" style={{ gridColumn: '1 / -1' }}>
                     <Section
                         title="Merge Requests"
                         count={mergeRequests.length}
-                        style={{ gridColumn: '1 / -1' }}
                         extra={
                             <PrimButton
                                 variant="text"
@@ -236,6 +236,7 @@ function GitLabSettings({ section }) {
                             </EmptyState>
                         )}
                     </Section>
+                    </section>
                 </>
             )}
             {section === 'webhooks' && (

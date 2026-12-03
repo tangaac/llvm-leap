@@ -117,7 +117,7 @@ function SkillsTab({ skills, narrow }) {
                             >
                                 <b style={{ fontSize: 12 }}>{skill.name}</b>
                                 {skill.pack && <TagChip tag={`pack:${skill.pack}`} compact />}
-                                <span style={{ ...mono, fontSize: 10, color: T.fg3, marginLeft: 'auto' }}>
+                                <span style={{ ...mono, fontSize: 11, color: T.fg3, marginLeft: 'auto' }}>
                                     {skill.source ?? 'repo'}
                                 </span>
                             </summary>
@@ -136,7 +136,7 @@ function SkillsTab({ skills, narrow }) {
                                 ))}
                             </div>
                             {(skill.source_path ?? skill.path) && (
-                                <div style={{ ...mono, fontSize: 10, color: T.fg3, marginTop: 6 }}>
+                                <div style={{ ...mono, fontSize: 11, color: T.fg3, marginTop: 6 }}>
                                     {skill.source_path ?? skill.path}
                                 </div>
                             )}

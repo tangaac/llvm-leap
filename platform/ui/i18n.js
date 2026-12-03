@@ -15,6 +15,8 @@ const words = {
         observe: '可观测性',
         schedules: '定时任务',
         refresh: '刷新',
+    themeDark: '深色模式',
+    themeLight: '浅色模式',
         items: '工程工单',
         running: '执行中',
         waiting: '等待人工',
@@ -537,6 +539,8 @@ Object.assign(words.en, {
     cost: 'Cost',
     partialUsage: 'Partial token data',
     moreEvents: 'Load more events',
+    themeDark: 'Dark mode',
+    themeLight: 'Light mode',
 });
 export function createLocale(language) {
     const lang = language === 'en' ? 'en' : 'zh';

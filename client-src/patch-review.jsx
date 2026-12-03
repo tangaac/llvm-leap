@@ -31,7 +31,7 @@ function PatchChangedFiles({ files }) {
                         key={i}
                         style={{
                             ...mono,
-                            fontSize: 10,
+                            fontSize: 12,
                             padding: '4px 0',
                             borderTop: `1px solid ${T.hairline}`,
                             color: T.fg2,
@@ -167,7 +167,7 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
                                     <span
                                         style={{
                                             ...mono,
-                                            fontSize: 10,
+                                            fontSize: 11,
                                             color: T.fg3,
                                             overflowWrap: 'anywhere',
                                         }}
@@ -183,7 +183,7 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
                                         <summary
                                             style={{
                                                 cursor: 'pointer',
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 color: T.fg3,
                                             }}
                                         >
@@ -196,7 +196,7 @@ function PatchEvidenceLists({ reviews, checks, approvals }) {
                                             style={{
                                                 margin: '4px 0',
                                                 paddingLeft: 18,
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 color: T.fg2,
                                             }}
                                         >
@@ -366,11 +366,11 @@ function PatchFindingsList({ findings, busy, onResolve }) {
                     </span>
                     <span style={{ fontSize: 12 }}>{f.title}</span>
                     {f.file_path && (
-                        <span style={{ ...mono, fontSize: 10, color: T.fg3 }}>
+                        <span style={{ ...mono, fontSize: 11, color: T.fg3 }}>
                             {f.file_path + (f.line_start ? ':' + f.line_start : '')}
                         </span>
                     )}
-                    <span style={{ fontSize: 10, color: T.fg3 }}>{`${f.kind}/${f.reviewer}`}</span>
+                    <span style={{ fontSize: 11, color: T.fg3 }}>{`${f.kind}/${f.reviewer}`}</span>
                     <span style={{ flex: 1 }} />
                     {f.resolution_status === 'open' && ['critical', 'high'].includes(f.severity) ? (
                         <PrimButton

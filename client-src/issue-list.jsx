@@ -104,7 +104,7 @@ function IssueList() {
                     </div>
                     <details className="laep-disclosure">
                         <summary>{bi('优先级说明', 'Priority criteria')}</summary>
-                        <dl className="laep-patch-identifiers">
+                        <dl className="laep-criteria-list">
                             {PRIORITIES.map((priority) => (
                                 <React.Fragment key={priority}>
                                     <dt>

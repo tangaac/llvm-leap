@@ -83,6 +83,22 @@ function WorkspaceShell() {
         if (main.current) main.current.scrollTop = 0;
     }, [view, selectedWorkItem]);
 
+    useEffect(() => {
+        const closeOnOutside = (event) => {
+            const menu = utilities.current;
+            if (menu?.open && !menu.contains(event.target)) menu.open = false;
+        };
+        const closeOnEscape = (event) => {
+            if (event.key === 'Escape' && utilities.current?.open) utilities.current.open = false;
+        };
+        document.addEventListener('pointerdown', closeOnOutside);
+        document.addEventListener('keydown', closeOnEscape);
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutside);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, []);
+
     return (
         <div ref={panelRef} className="laep-panel laep-workbench">
             <LaepStyles />
@@ -108,7 +124,17 @@ function WorkspaceShell() {
                             title={bi('工作台选项', 'Workbench options')}
                             aria-label={bi('工作台选项', 'Workbench options')}
                         >
-                            ⋯
+                            <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                aria-hidden="true"
+                            >
+                                <circle cx="3.2" cy="8" r="1.35" />
+                                <circle cx="8" cy="8" r="1.35" />
+                                <circle cx="12.8" cy="8" r="1.35" />
+                            </svg>
                         </summary>
                         <div className="laep-utilities-menu">
                             <PrimButton
@@ -131,11 +157,7 @@ function WorkspaceShell() {
                         </div>
                     </details>
                     <PrimButton
-                        variant={
-                            view === 'dash' && data.cc?.counts?.work_items > 0
-                                ? 'outline'
-                                : 'primary'
-                        }
+                        variant={group.id === 'dash' || group.id === 'issues' ? 'primary' : 'outline'}
                         onClick={() => setCreating(true)}
                     >
                         <span aria-hidden="true">＋</span>
@@ -150,10 +172,16 @@ function WorkspaceShell() {
                         <div className="laep-page-heading">
                             <h1>{isIssue ? t('detail') : name(current)}</h1>
                             <div className="laep-heading-tools">
-                                {view === 'dash' && health?.ok && (
-                                    <span className="laep-health" title={t('apiLiveness')}>
+                                {view === 'dash' && health && (
+                                    <span
+                                        className="laep-health"
+                                        data-offline={health.ok ? undefined : 'true'}
+                                        title={t('apiLiveness')}
+                                    >
                                         <i aria-hidden="true" />
-                                        {bi('API 已连接', 'API connected')}
+                                        {health.ok
+                                            ? bi('API 已连接', 'API connected')
+                                            : bi('API 暂不可用', 'API unavailable')}
                                     </span>
                                 )}
                                 {packs.length > 1 &&
@@ -207,11 +235,9 @@ function WorkspaceShell() {
                     )}
                 </div>
             </main>
-            {toast && (
-                <div role="status" className="laep-toast">
-                    {toast}
-                </div>
-            )}
+            <div role="status" aria-live="polite" className={toast ? 'laep-toast' : undefined} hidden={!toast}>
+                {toast || ''}
+            </div>
             <CreateWorkItem />
         </div>
     );

@@ -245,16 +245,17 @@ function TaskGraph({ run, openSession, inspectedTask }) {
     const selectedTone = STATUS_META[selected.status]?.color ?? T.fg3;
 
     return (
-        <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0 }}>
             <div style={{ position: 'relative' }}>
                 <div
                     ref={scroller}
                     tabIndex={0}
+                    className="laep-dag-surface"
                     aria-label={bi(
                         '任务依赖图，可横向滚动',
                         'Task dependency graph, scroll horizontally',
                     )}
-                    style={{ overflow: 'auto', padding: '4px 0' }}
+                    style={{ overflow: 'auto', padding: '10px 12px' }}
                 >
                     <div
                         style={{ position: 'relative', width: layout.width, height: layout.height }}
@@ -292,6 +293,7 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                                     key={task.id}
                                     type="button"
                                     title={task.title}
+                                    className="laep-dag-node"
                                     aria-pressed={active}
                                     data-selected={active ? 'true' : 'false'}
                                     onClick={() => setSelectedId(task.id)}
@@ -314,8 +316,6 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                                               ? T.borderStrong
                                               : T.hairline,
                                         borderLeft: `3px solid ${tone}`,
-                                        transition:
-                                            'background-color 150ms ease-out, border-color 150ms ease-out',
                                     }}
                                 >
                                     <b
@@ -352,13 +352,13 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                                         <Pill s={task.status} />
                                         {task.executor && (
-                                            <span style={{ fontSize: 10, color: T.fg3 }}>
+                                            <span style={{ fontSize: 11, color: T.fg3 }}>
                                                 {task.executor}
                                             </span>
                                         )}
                                         {Array.isArray(task.subagents) &&
                                             task.subagents.length > 0 && (
-                                                <span style={{ fontSize: 10, color: T.accent }}>
+                                                <span style={{ fontSize: 11, color: T.accent }}>
                                                     {`+${task.subagents.length} sub`}
                                                 </span>
                                             )}
@@ -379,7 +379,7 @@ function TaskGraph({ run, openSession, inspectedTask }) {
                             width: 40,
                             pointerEvents: 'none',
                             background:
-                                'linear-gradient(to right, transparent, var(--dsw-alias-bg-base, rgba(0,0,0,.04)))',
+                                'linear-gradient(to right, transparent, var(--wb-paper, rgba(0,0,0,.04)))',
                         }}
                     />
                 )}

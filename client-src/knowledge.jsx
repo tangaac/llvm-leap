@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useWorkspace } from './workspace-state.js';
-import { T, PAD, FS, inputStyle } from './styles.js';
+import { T, PAD, FS, inputStyle, MONO_FONT } from './styles.js';
 import { useLanguage } from './language.jsx';
 import { Pill, TagChip, PrimButton, Section, EmptyState, PrimInput, Field } from './components.jsx';
 import { useHost } from './host.jsx';
@@ -30,11 +30,13 @@ function Knowledge() {
                 alignItems: 'start',
             }}
         >
+            <section className="laep-sheet">
             <Section
                 title={t('knowledge')}
                 count={filtered.length}
                 extra={
                     <PrimInput
+                        aria-label={bi('搜索知识条目', 'Search knowledge entries')}
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder={bi('搜索知识条目…', 'Search knowledge entries…')}
@@ -58,12 +60,13 @@ function Knowledge() {
                             <b style={{ fontSize: FS.title }}>{k.title}</b>
                             <Pill s={k.status} />
                             <span style={{ flex: 1 }} />
-                            <span style={{ fontSize: 10, color: T.fg3 }}>{k.category}</span>
+                            <span style={{ fontSize: 11, color: T.fg3 }}>{k.category}</span>
                         </div>
                         <div
                             style={{
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: T.fg2,
+                                lineHeight: 1.55,
                                 whiteSpace: 'pre-wrap',
                                 marginTop: 5,
                             }}
@@ -127,7 +130,9 @@ function Knowledge() {
                     </EmptyState>
                 )}
             </Section>
+            </section>
 
+            <section className="laep-sheet">
             <details className="laep-disclosure">
                 <summary>{bi('提交知识条目', 'New knowledge entry')}</summary>
                 <form
@@ -182,7 +187,7 @@ function Knowledge() {
                             name="content"
                             required
                             rows={14}
-                            style={{ ...inputStyle, fontFamily: 'ui-monospace,monospace' }}
+                            style={{ ...inputStyle, fontFamily: MONO_FONT, fontSize: 12 }}
                             placeholder={bi(
                                 '背景、规则、示例、来源和注意事项',
                                 'Background, rules, examples, sources and caveats',
@@ -200,6 +205,7 @@ function Knowledge() {
                     )}
                 </div>
             </details>
+            </section>
         </div>
     );
 }

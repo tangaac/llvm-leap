@@ -95,7 +95,21 @@ function RunBrief({ run, onDone, onPatch, onEvidence, expandedControls = false, 
                             `${completed} / ${tasks.length} steps complete`,
                         )}
                     </span>
-                    <progress value={completed} max={tasks.length} />
+                    <span
+                        className="laep-progress-track"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={tasks.length}
+                        aria-valuenow={completed}
+                    >
+                        <span
+                            className="laep-progress-fill"
+                            data-status={run.status}
+                            style={{
+                                width: `${Math.round((completed / Math.max(1, tasks.length)) * 100)}%`,
+                            }}
+                        />
+                    </span>
                 </label>
             )}
             <div className="laep-run-next" data-status={run.status}>

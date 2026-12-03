@@ -47,7 +47,8 @@ const diffStyles = `
         font: 13px/1.55 system-ui;
     }
     .laep-diff header {
-        position: sticky; top: 0;
+        position: sticky; top: 0; z-index: 1;
+        display: flex; gap: 12px; align-items: center; justify-content: space-between;
         background: var(--dsw-alias-bg-layer-2, #101a26);
         padding: 10px 16px;
         border-bottom: 1px solid var(--dsw-alias-border-l2, #263649);
@@ -116,7 +117,8 @@ const diffStyles = `
     }
     .laep-diff .hunk {
         color: var(--dsw-alias-link, #8db9f1);
-        background: var(--dsw-alias-code-diff-added, #172b43);
+        background: var(--dsw-alias-bg-layer-1, #101a26);
+        border-block: 1px solid var(--dsw-alias-border-l2, #263649);
     }
     .laep-diff .meta { color: var(--dsw-alias-label-tertiary, #91a3b8); }
 `;
@@ -172,7 +174,7 @@ function DiffViewer({ diff, id, title, onClose }) {
             <header>
                 <span>{title}</span>
                 {onClose && (
-                    <button type="button" onClick={onClose} style={{ float: 'right' }}>
+                    <button type="button" onClick={onClose}>
                         {bi('关闭', 'Close')}
                     </button>
                 )}
@@ -251,6 +253,31 @@ export function DiffViewerProvider({ children }) {
         };
     }, []);
 
+    // 宿主切换深浅主题时，把新令牌同步到已打开的独立 Diff 弹窗。
+    useEffect(() => {
+        if (!popups.length) return;
+        const observer = new MutationObserver(() => {
+            for (const [popup] of windows.current) {
+                if (!popup.closed) copyThemeTo(popup);
+            }
+        });
+        observer.observe(document.body, {
+            attributes: true,
+            attributeFilter: ['data-ds-dark-theme', 'class', 'style'],
+        });
+        return () => observer.disconnect();
+    }, [popups.length]);
+
+    // 内嵌兜底弹层支持 Esc 关闭。
+    useEffect(() => {
+        if (!inline) return;
+        const onKey = (event) => {
+            if (event.key === 'Escape') setInline(null);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [inline]);
+
     function open(diff, title) {
         const id = `laep-diff-${sequence.current++}`;
         const popup = createPortal ? window.open('', '_blank') : null;
@@ -283,9 +310,27 @@ export function DiffViewerProvider({ children }) {
                     role="dialog"
                     aria-modal="true"
                     aria-label={inline.title}
-                    style={{ position: 'fixed', inset: '5%', zIndex: 60, overflow: 'auto' }}
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) setInline(null);
+                    }}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        zIndex: 60,
+                        background: 'rgba(8, 12, 20, .5)',
+                        overflow: 'auto',
+                        padding: '4vh 4vw',
+                    }}
                 >
-                    <DiffViewer {...inline} onClose={() => setInline(null)} />
+                    <div
+                        style={{
+                            borderRadius: 10,
+                            overflow: 'hidden',
+                            boxShadow: '0 24px 64px rgba(0, 0, 0, .35)',
+                        }}
+                    >
+                        <DiffViewer {...inline} onClose={() => setInline(null)} />
+                    </div>
                 </div>
             )}
         </DiffViewerContext.Provider>

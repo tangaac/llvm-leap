@@ -65,9 +65,10 @@ function WorkspaceNav() {
 
 function WorkspaceSections() {
     const { current, group, navigate, name } = useWorkspaceNavigation();
+    const { bi } = useLanguage();
     if (group.views.length < 2) return null;
     return (
-        <nav className="laep-section-nav" aria-label={name(group.id)}>
+        <nav className="laep-section-nav" aria-label={bi(...group.label)}>
             {group.views.map((id) => (
                 <button
                     key={id}
@@ -91,7 +92,7 @@ function OperationsNav() {
                 <button
                     key={id}
                     type="button"
-                    aria-pressed={view === id}
+                    aria-current={view === id ? 'page' : undefined}
                     onClick={() => setView(id)}
                 >
                     {name(id)}

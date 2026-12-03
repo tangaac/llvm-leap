@@ -1,44 +1,48 @@
-// 设计令牌：颜色全部走 DSH 宿主主题变量，深浅主题自动跟随；兜底值只在宿主未注入时生效。
+// 设计令牌：优先承接新版工作台 --wb-* 与 DSH 宿主 --dsw-alias-* 主题变量，深浅主题自动跟随。
+const MONO_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace';
+
 const T = {
-    fg: 'var(--dsw-alias-label-primary, #e7e9ee)',
-    fg2: 'var(--dsw-alias-label-secondary, #9aa2ad)',
-    fg3: 'var(--laep-fg3, var(--dsw-alias-label-tertiary, #7a818c))',
-    caption: 'var(--dsw-alias-label-caption, #7a818c)',
-    link: 'var(--laep-link, var(--dsw-alias-link, #7aaaff))',
-    surface: 'var(--dsw-alias-bg-module-platform, rgba(128,128,128,.07))',
-    surfaceInset: 'var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.10))',
-    skeleton: 'var(--dsw-alias-bg-skeleton, rgba(128,128,128,.08))',
-    hairline: 'var(--dsw-alias-border-l1, rgba(128,128,128,.13))',
-    border: 'var(--dsw-alias-border-l2, rgba(128,128,128,.22))',
-    borderStrong: 'var(--dsw-alias-border-l3, rgba(128,128,128,.3))',
-    layer1: 'var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.10))',
-    layer2: 'var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.16))',
-    hover: 'var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.12))',
-    active: 'var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.2))',
-    accent: 'var(--laep-accent, var(--dsw-alias-state-business-primary, #6f9dff))',
-    ok: 'var(--laep-ok, var(--dsw-alias-state-success-primary, #3bd584))',
-    warn: 'var(--laep-warn, var(--dsw-alias-state-warn-primary, #f7ad31))',
-    err: 'var(--laep-err, var(--dsw-alias-state-error-primary, #f25a5a))',
-    violet: 'var(--dsw-alias-state-done-primary, #a78bfa)',
-    idle: 'var(--laep-idle, var(--dsw-alias-state-idle-primary, #9aa2ad))',
+    fg: 'var(--wb-ink, var(--dsw-alias-label-primary, #192437))',
+    fg2: 'var(--wb-muted, var(--dsw-alias-label-secondary, #576479))',
+    fg3: 'var(--wb-muted, var(--laep-fg3, var(--dsw-alias-label-tertiary, #667387)))',
+    caption: 'var(--wb-muted, var(--dsw-alias-label-caption, #667387))',
+    link: 'var(--wb-accent, var(--laep-link, var(--dsw-alias-link, #315cc9)))',
+    surface: 'var(--wb-paper, var(--dsw-alias-bg-module-platform, #ffffff))',
+    surfaceInset: 'var(--wb-inset, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.08)))',
+    skeleton: 'var(--wb-skeleton, var(--dsw-alias-bg-skeleton, rgba(128,128,128,.10)))',
+    hairline: 'var(--wb-line, var(--dsw-alias-border-l1, rgba(128,128,128,.14)))',
+    border: 'var(--wb-line-strong, var(--dsw-alias-border-l2, rgba(128,128,128,.22)))',
+    borderStrong: 'var(--dsw-alias-border-l3, rgba(128,128,128,.32))',
+    layer1: 'var(--wb-inset, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.08)))',
+    layer2: 'var(--wb-paper, var(--dsw-alias-bg-layer-2, #20232a))',
+    hover: 'var(--wb-hover, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.10)))',
+    active: 'var(--wb-accent-bg, var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.16)))',
+    accent: 'var(--wb-accent, var(--laep-accent, var(--dsw-alias-state-business-primary, #315cc9)))',
+    ok: 'var(--wb-ok, var(--laep-ok, var(--dsw-alias-state-success-primary, #167651)))',
+    warn: 'var(--wb-attention, var(--laep-warn, var(--dsw-alias-state-warn-primary, #9a580d)))',
+    err: 'var(--wb-error, var(--laep-err, var(--dsw-alias-state-error-primary, #ad3734)))',
+    violet: 'var(--dsw-alias-state-done-primary, #8b5cf6)',
+    idle: 'var(--wb-muted, var(--laep-idle, var(--dsw-alias-state-idle-primary, #667387)))',
 };
 
 const mono = {
-    font: '12px ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    lineHeight: 1.55,
     overflowWrap: 'anywhere',
 };
 
-const R = { card: 10, inner: 8, chip: 4, modal: 12 };
+const R = { card: 10, inner: 7, chip: 5, modal: 12 };
 const PAD = { row: '11px 0', rowSub: '8px 0' };
 const FS = { title: 13, meta: 12, hint: 11 };
 
 const TYPO = {
-    pageTitle: { fontSize: 20, lineHeight: 1.3, fontWeight: 600, letterSpacing: -0.2 },
-    sectionTitle: { fontSize: 13, lineHeight: 1.4, fontWeight: 600 },
+    pageTitle: { fontSize: 22, lineHeight: 1.28, fontWeight: 680, letterSpacing: -0.3 },
+    sectionTitle: { fontSize: 14, lineHeight: 1.4, fontWeight: 650 },
     body: { fontSize: 13, lineHeight: 1.6 },
     meta: { fontSize: 12, lineHeight: 1.5 },
-    label: { fontSize: 11, lineHeight: 1.4, fontWeight: 600, letterSpacing: 0.3 },
-    mono: { fontSize: 12, lineHeight: 1.6, fontFamily: mono.font, overflowWrap: 'anywhere' },
+    label: { fontSize: 11, lineHeight: 1.4, fontWeight: 600, letterSpacing: 0.2 },
+    mono: { fontSize: 12, lineHeight: 1.55, fontFamily: MONO_FONT, overflowWrap: 'anywhere' },
 };
 
 // 状态单一真源：颜色、字形（双编码）、中英文标签集中维护，避免多表漂移。
@@ -131,12 +135,13 @@ const PRIORITY_META = {
 const SEV_COLOR = { critical: T.err, high: T.err, medium: T.warn, low: T.fg2, info: T.fg3 };
 
 const inputStyle = {
-    background: T.surfaceInset,
+    background: 'var(--wb-paper, var(--dsw-alias-bg-module-platform, rgba(128,128,128,.08)))',
     border: `1px solid ${T.border}`,
     borderRadius: R.inner,
     color: T.fg,
-    padding: '6px 9px',
+    padding: '6px 10px',
     font: 'inherit',
+    lineHeight: 1.45,
     width: '100%',
     boxSizing: 'border-box',
 };
@@ -147,13 +152,24 @@ function btnBase(kind) {
     const isDanger = kind === 'danger';
     const isText = kind === 'text';
     return {
-        border: `1px solid ${isPrimary || isText ? 'transparent' : isDanger ? T.err : T.border}`,
+        border: `1px solid ${
+            isPrimary || isText
+                ? 'transparent'
+                : isDanger
+                  ? 'color-mix(in srgb, var(--wb-error, #ad3734) 45%, transparent)'
+                  : T.border
+        }`,
         cursor: 'pointer',
         borderRadius: R.inner,
-        padding: isText ? '3px 5px' : '5px 12px',
+        padding: isText ? '4px 6px' : '5px 12px',
         font: 'inherit',
         fontSize: 12,
-        background: isPrimary ? 'var(--dsw-alias-button-info-fill, #4168e6)' : 'transparent',
+        fontWeight: isPrimary || isDanger ? 600 : 500,
+        background: isPrimary
+            ? 'var(--dsw-alias-button-info-fill, #315cc9)'
+            : isDanger
+              ? 'color-mix(in srgb, var(--wb-error, #ad3734) 11%, transparent)'
+              : 'transparent',
         color: isPrimary
             ? 'var(--dsw-alias-label-on-color, #fff)'
             : isDanger
@@ -161,20 +177,21 @@ function btnBase(kind) {
               : isText
                 ? T.link
                 : T.fg,
-        transition: 'background-color 120ms ease-out, border-color 120ms ease-out',
+        transition: 'background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out',
     };
 }
 
 const NODE = {
-    background: T.surfaceInset,
+    background: T.surface,
     border: `1px solid ${T.hairline}`,
     borderRadius: R.inner,
-    padding: '8px 10px',
+    padding: '9px 11px',
     minWidth: 130,
     flex: '1 1 130px',
 };
 
 export {
+    MONO_FONT,
     T,
     mono,
     R,

@@ -229,7 +229,9 @@ function SessionTraceDetail({
                     <PrimButton onClick={onReturn}>
                         {sessionReturn === 'issues'
                             ? bi('返回工单', 'Back to issue')
-                            : bi('返回自动化配置', 'Back to automation')}
+                            : sessionReturn === 'runs'
+                              ? bi('返回运行', 'Back to runs')
+                              : bi('返回自动化配置', 'Back to automation')}
                     </PrimButton>
                 )}
                 <PrimButton
@@ -401,59 +403,63 @@ function Sessions() {
             style={{
                 display: 'grid',
                 gridTemplateColumns: narrow ? '1fr' : 'minmax(0, .9fr) minmax(0, 1.3fr)',
-                gap: 20,
+                gap: 18,
                 alignItems: 'start',
             }}
         >
-            <Section title={bi('运行轨迹', 'Run traces')} count={sessions.length}>
-                {sessions.length ? (
-                    <SessionRunTree
-                        sessions={sessions}
-                        wfs={wfs}
+            <section className="laep-sheet">
+                <Section title={bi('运行轨迹', 'Run traces')} count={sessions.length}>
+                    {sessions.length ? (
+                        <SessionRunTree
+                            sessions={sessions}
+                            wfs={wfs}
+                            roles={roles}
+                            selectedSessionId={selectedSession?.id}
+                            onSelect={(row) => openSession(row, sessionReturn)}
+                            showIssueTitle
+                        />
+                    ) : (
+                        <EmptyState>
+                            {bi(
+                                '尚未捕获到 Agent Session。角色会话运行后，事件轨迹会自动归档到 Issue。',
+                                'No Agent sessions captured yet. Traces are archived after a role session runs.',
+                            )}
+                        </EmptyState>
+                    )}
+                </Section>
+            </section>
+            <section className="laep-sheet">
+                <Section
+                    title={
+                        sessionDetail
+                            ? bi('会话详情', 'Session details')
+                            : bi('执行轨迹', 'Execution trace')
+                    }
+                    extra={
+                        sessionDetail && (
+                            <PrimButton
+                                variant="text"
+                                onClick={() => {
+                                    setSessionDetail(null);
+                                    setSelectedSession(null);
+                                    setSessionReturn(null);
+                                }}
+                            >
+                                {bi('关闭详情', 'Close details')}
+                            </PrimButton>
+                        )
+                    }
+                >
+                    <SessionTraceDetail
+                        detail={sessionDetail}
+                        selectedSession={selectedSession}
+                        sessionReturn={sessionReturn}
                         roles={roles}
-                        selectedSessionId={selectedSession?.id}
-                        onSelect={(row) => openSession(row, sessionReturn)}
-                        showIssueTitle
+                        onReturn={() => setView(sessionReturn)}
+                        onLoadMore={loadMore}
                     />
-                ) : (
-                    <EmptyState>
-                        {bi(
-                            '尚未捕获到 Agent Session。角色会话运行后，事件轨迹会自动归档到 Issue。',
-                            'No Agent sessions captured yet. Traces are archived after a role session runs.',
-                        )}
-                    </EmptyState>
-                )}
-            </Section>
-            <Section
-                title={
-                    sessionDetail
-                        ? bi('会话详情', 'Session details')
-                        : bi('执行轨迹', 'Execution trace')
-                }
-                extra={
-                    sessionDetail && (
-                        <PrimButton
-                            variant="text"
-                            onClick={() => {
-                                setSessionDetail(null);
-                                setSelectedSession(null);
-                                setSessionReturn(null);
-                            }}
-                        >
-                            {bi('关闭详情', 'Close details')}
-                        </PrimButton>
-                    )
-                }
-            >
-                <SessionTraceDetail
-                    detail={sessionDetail}
-                    selectedSession={selectedSession}
-                    sessionReturn={sessionReturn}
-                    roles={roles}
-                    onReturn={() => setView(sessionReturn)}
-                    onLoadMore={loadMore}
-                />
-            </Section>
+                </Section>
+            </section>
         </div>
     );
 }

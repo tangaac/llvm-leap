@@ -60,6 +60,7 @@ function Overview() {
                             type="button"
                             className="laep-queue-tab"
                             aria-pressed={active === id}
+                            data-alert={count > 0 ? (id === 'blocked' ? 'error' : 'true') : undefined}
                             onClick={() => setQueue(id)}
                         >
                             {label}

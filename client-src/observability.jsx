@@ -41,12 +41,12 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
                 {node.executor && <TagChip tag={`exec:${node.executor}`} compact />}
                 {node.model && <TagChip tag={node.model} compact />}
                 {node.condensed && <TagChip tag={bi('已压缩', 'condensed')} compact />}
-                <span style={{ ...mono, fontSize: 10, color: T.fg3 }}>
+                <span style={{ ...mono, fontSize: 11, color: T.fg3 }}>
                     {node.child_session_id ?? node.id}
                 </span>
                 <span style={{ flex: 1 }} />
                 {totalTokens != null && (
-                    <span style={{ fontSize: 10, color: T.fg3 }}>
+                    <span style={{ fontSize: 11, color: T.fg3 }}>
                         {`${totalTokens.toLocaleString()} tok`}
                         {usage?.cost_usd != null ? ` · $${Number(usage.cost_usd).toFixed(4)}` : ''}
                     </span>
@@ -138,6 +138,7 @@ function SubagentNode({ node, depth = 0, steeringId, setSteeringId, steerText, s
                     style={{ display: 'flex', gap: 6, marginTop: 8 }}
                 >
                     <input
+                        aria-label={bi('运行中引导指令', 'Mid-run steering instruction')}
                         style={{ ...inputStyle, flex: 1 }}
                         value={steerText}
                         onChange={(e) => setSteerText(e.target.value)}

@@ -98,6 +98,7 @@ function Schedules() {
                         alignItems: 'start',
                     }}
                 >
+                    <section className="laep-sheet">
                     <Section
                         title={bi('持久化调度', 'Persisted schedules')}
                         count={schedules.length}
@@ -228,8 +229,10 @@ function Schedules() {
                             </EmptyState>
                         )}
                     </Section>
+                    </section>
 
                     {showEditor && (
+                        <section className="laep-sheet">
                         <Section
                             title={
                                 editingSchedule
@@ -427,11 +430,13 @@ function Schedules() {
                                 </div>
                             </form>
                         </Section>
+                        </section>
                     )}
                 </div>
             )}
 
             {tab === 'history' && (
+                <section className="laep-sheet">
                 <Section
                     title={bi('调度执行历史', 'Schedule execution history')}
                     count={scheduleRuns.length}
@@ -466,6 +471,7 @@ function Schedules() {
                         </EmptyState>
                     )}
                 </Section>
+                </section>
             )}
         </div>
     );

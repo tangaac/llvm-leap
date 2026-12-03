@@ -47,43 +47,46 @@ window.__ModuleLoader__.load({
         var import_react = __toESM(require("react"), 1);
 
         // client-src/styles.js
+        var MONO_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace';
         var T = {
-          fg: "var(--dsw-alias-label-primary, #e7e9ee)",
-          fg2: "var(--dsw-alias-label-secondary, #9aa2ad)",
-          fg3: "var(--laep-fg3, var(--dsw-alias-label-tertiary, #7a818c))",
-          caption: "var(--dsw-alias-label-caption, #7a818c)",
-          link: "var(--laep-link, var(--dsw-alias-link, #7aaaff))",
-          surface: "var(--dsw-alias-bg-module-platform, rgba(128,128,128,.07))",
-          surfaceInset: "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.10))",
-          skeleton: "var(--dsw-alias-bg-skeleton, rgba(128,128,128,.08))",
-          hairline: "var(--dsw-alias-border-l1, rgba(128,128,128,.13))",
-          border: "var(--dsw-alias-border-l2, rgba(128,128,128,.22))",
-          borderStrong: "var(--dsw-alias-border-l3, rgba(128,128,128,.3))",
-          layer1: "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.10))",
-          layer2: "var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.16))",
-          hover: "var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.12))",
-          active: "var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.2))",
-          accent: "var(--laep-accent, var(--dsw-alias-state-business-primary, #6f9dff))",
-          ok: "var(--laep-ok, var(--dsw-alias-state-success-primary, #3bd584))",
-          warn: "var(--laep-warn, var(--dsw-alias-state-warn-primary, #f7ad31))",
-          err: "var(--laep-err, var(--dsw-alias-state-error-primary, #f25a5a))",
-          violet: "var(--dsw-alias-state-done-primary, #a78bfa)",
-          idle: "var(--laep-idle, var(--dsw-alias-state-idle-primary, #9aa2ad))"
+          fg: "var(--wb-ink, var(--dsw-alias-label-primary, #192437))",
+          fg2: "var(--wb-muted, var(--dsw-alias-label-secondary, #576479))",
+          fg3: "var(--wb-muted, var(--laep-fg3, var(--dsw-alias-label-tertiary, #667387)))",
+          caption: "var(--wb-muted, var(--dsw-alias-label-caption, #667387))",
+          link: "var(--wb-accent, var(--laep-link, var(--dsw-alias-link, #315cc9)))",
+          surface: "var(--wb-paper, var(--dsw-alias-bg-module-platform, #ffffff))",
+          surfaceInset: "var(--wb-inset, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.08)))",
+          skeleton: "var(--wb-skeleton, var(--dsw-alias-bg-skeleton, rgba(128,128,128,.10)))",
+          hairline: "var(--wb-line, var(--dsw-alias-border-l1, rgba(128,128,128,.14)))",
+          border: "var(--wb-line-strong, var(--dsw-alias-border-l2, rgba(128,128,128,.22)))",
+          borderStrong: "var(--dsw-alias-border-l3, rgba(128,128,128,.32))",
+          layer1: "var(--wb-inset, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.08)))",
+          layer2: "var(--wb-paper, var(--dsw-alias-bg-layer-2, #20232a))",
+          hover: "var(--wb-hover, var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.10)))",
+          active: "var(--wb-accent-bg, var(--dsw-alias-interactive-bg-active, rgba(128,128,128,.16)))",
+          accent: "var(--wb-accent, var(--laep-accent, var(--dsw-alias-state-business-primary, #315cc9)))",
+          ok: "var(--wb-ok, var(--laep-ok, var(--dsw-alias-state-success-primary, #167651)))",
+          warn: "var(--wb-attention, var(--laep-warn, var(--dsw-alias-state-warn-primary, #9a580d)))",
+          err: "var(--wb-error, var(--laep-err, var(--dsw-alias-state-error-primary, #ad3734)))",
+          violet: "var(--dsw-alias-state-done-primary, #8b5cf6)",
+          idle: "var(--wb-muted, var(--laep-idle, var(--dsw-alias-state-idle-primary, #667387)))"
         };
         var mono = {
-          font: "12px ui-monospace, SFMono-Regular, Menlo, monospace",
+          fontFamily: MONO_FONT,
+          fontSize: 12,
+          lineHeight: 1.55,
           overflowWrap: "anywhere"
         };
-        var R = { card: 10, inner: 8, chip: 4, modal: 12 };
+        var R = { card: 10, inner: 7, chip: 5, modal: 12 };
         var PAD = { row: "11px 0", rowSub: "8px 0" };
         var FS = { title: 13, meta: 12, hint: 11 };
         var TYPO = {
-          pageTitle: { fontSize: 20, lineHeight: 1.3, fontWeight: 600, letterSpacing: -0.2 },
-          sectionTitle: { fontSize: 13, lineHeight: 1.4, fontWeight: 600 },
+          pageTitle: { fontSize: 22, lineHeight: 1.28, fontWeight: 680, letterSpacing: -0.3 },
+          sectionTitle: { fontSize: 14, lineHeight: 1.4, fontWeight: 650 },
           body: { fontSize: 13, lineHeight: 1.6 },
           meta: { fontSize: 12, lineHeight: 1.5 },
-          label: { fontSize: 11, lineHeight: 1.4, fontWeight: 600, letterSpacing: 0.3 },
-          mono: { fontSize: 12, lineHeight: 1.6, fontFamily: mono.font, overflowWrap: "anywhere" }
+          label: { fontSize: 11, lineHeight: 1.4, fontWeight: 600, letterSpacing: 0.2 },
+          mono: { fontSize: 12, lineHeight: 1.55, fontFamily: MONO_FONT, overflowWrap: "anywhere" }
         };
         var STATUS_META = {
           pending: { color: T.idle, zh: "待执行", en: "Pending" },
@@ -169,12 +172,13 @@ window.__ModuleLoader__.load({
         };
         var SEV_COLOR = { critical: T.err, high: T.err, medium: T.warn, low: T.fg2, info: T.fg3 };
         var inputStyle = {
-          background: T.surfaceInset,
+          background: "var(--wb-paper, var(--dsw-alias-bg-module-platform, rgba(128,128,128,.08)))",
           border: `1px solid ${T.border}`,
           borderRadius: R.inner,
           color: T.fg,
-          padding: "6px 9px",
+          padding: "6px 10px",
           font: "inherit",
+          lineHeight: 1.45,
           width: "100%",
           boxSizing: "border-box"
         };
@@ -183,22 +187,23 @@ window.__ModuleLoader__.load({
           const isDanger = kind === "danger";
           const isText = kind === "text";
           return {
-            border: `1px solid ${isPrimary || isText ? "transparent" : isDanger ? T.err : T.border}`,
+            border: `1px solid ${isPrimary || isText ? "transparent" : isDanger ? "color-mix(in srgb, var(--wb-error, #ad3734) 45%, transparent)" : T.border}`,
             cursor: "pointer",
             borderRadius: R.inner,
-            padding: isText ? "3px 5px" : "5px 12px",
+            padding: isText ? "4px 6px" : "5px 12px",
             font: "inherit",
             fontSize: 12,
-            background: isPrimary ? "var(--dsw-alias-button-info-fill, #4168e6)" : "transparent",
+            fontWeight: isPrimary || isDanger ? 600 : 500,
+            background: isPrimary ? "var(--dsw-alias-button-info-fill, #315cc9)" : isDanger ? "color-mix(in srgb, var(--wb-error, #ad3734) 11%, transparent)" : "transparent",
             color: isPrimary ? "var(--dsw-alias-label-on-color, #fff)" : isDanger ? T.err : isText ? T.link : T.fg,
-            transition: "background-color 120ms ease-out, border-color 120ms ease-out"
+            transition: "background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out"
           };
         }
         var NODE = {
-          background: T.surfaceInset,
+          background: T.surface,
           border: `1px solid ${T.hairline}`,
           borderRadius: R.inner,
-          padding: "8px 10px",
+          padding: "9px 11px",
           minWidth: 130,
           flex: "1 1 130px"
         };
@@ -1307,18 +1312,23 @@ window.__ModuleLoader__.load({
         }) {
           const { primitives } = useHost();
           const content = busy ? "…" : children;
+          const dangerStyle = variant === "danger" ? {
+            color: T.err,
+            borderColor: "color-mix(in srgb, var(--wb-error, #ad3734) 42%, transparent)",
+            background: "color-mix(in srgb, var(--wb-error, #ad3734) 10%, transparent)"
+          } : null;
           if (primitives?.Button) {
             return /* @__PURE__ */ import_react5.default.createElement(
               primitives.Button,
               {
                 ...attributes,
-                variant: variant === "text" ? "ghost" : variant,
+                variant: variant === "text" ? "ghost" : variant === "danger" ? "outline" : variant,
                 size: "sm",
                 type,
                 disabled: disabled || !!busy,
                 onClick,
                 title,
-                style
+                style: dangerStyle ? { ...dangerStyle, ...style || {} } : style
               },
               content
             );
@@ -1358,6 +1368,7 @@ window.__ModuleLoader__.load({
           const { statusLabel: statusLabel2 } = useLanguage();
           const meta = STATUS_META[s];
           const tone = color || meta?.color || T.fg2;
+          const isNeutral = tone === T.idle || tone === T.fg2 || tone === T.fg3;
           return /* @__PURE__ */ import_react5.default.createElement(
             "span",
             {
@@ -1367,11 +1378,13 @@ window.__ModuleLoader__.load({
                 alignItems: "center",
                 gap: 5,
                 fontSize: 11,
+                fontWeight: 500,
                 lineHeight: 1.4,
-                padding: "1px 8px",
-                borderRadius: 10,
-                background: T.surfaceInset,
-                color: T.fg2,
+                padding: "2px 8px",
+                borderRadius: 999,
+                background: isNeutral ? T.surfaceInset : `color-mix(in srgb, ${tone} 13%, transparent)`,
+                border: `1px solid ${isNeutral ? T.hairline : `color-mix(in srgb, ${tone} 28%, transparent)`}`,
+                color: isNeutral ? T.fg2 : tone,
                 whiteSpace: "nowrap"
               }
             },
@@ -1383,6 +1396,7 @@ window.__ModuleLoader__.load({
           const { priorityLabel, priorityDesc } = useLanguage();
           const meta = PRIORITY_META[priority] ?? PRIORITY_META.P2;
           const isMd = size === "md";
+          const isLow = priority === "P3";
           return /* @__PURE__ */ import_react5.default.createElement(
             "span",
             {
@@ -1391,7 +1405,8 @@ window.__ModuleLoader__.load({
                 display: "inline-flex",
                 gap: 5,
                 alignItems: "center",
-                background: T.surfaceInset,
+                background: isLow ? T.surfaceInset : `color-mix(in srgb, ${meta.color} 12%, transparent)`,
+                border: `1px solid ${isLow ? T.hairline : `color-mix(in srgb, ${meta.color} 28%, transparent)`}`,
                 borderRadius: 999,
                 padding: isMd ? "3px 10px" : "2px 8px",
                 color: meta.color,
@@ -1411,8 +1426,9 @@ window.__ModuleLoader__.load({
                 borderRadius: 999,
                 background: T.surfaceInset,
                 color: T.fg2,
-                padding: compact ? "1px 7px" : "2px 8px",
-                ...TYPO.label
+                padding: compact ? "2px 8px" : "2px 9px",
+                ...TYPO.label,
+                fontWeight: 500
               }
             },
             tag
@@ -1440,19 +1456,21 @@ window.__ModuleLoader__.load({
                   type: "button",
                   role: "tab",
                   "aria-selected": selected,
+                  tabIndex: selected ? 0 : -1,
                   onClick: () => onChange(id),
-                  className: "laep-focus laep-hover",
+                  className: "laep-focus",
                   style: {
                     background: "transparent",
                     border: "none",
                     borderBottom: `2px solid ${selected ? T.accent : "transparent"}`,
                     marginBottom: -1,
-                    padding: "7px 0 6px",
+                    padding: "8px 2px 8px",
                     font: "inherit",
                     ...TYPO.body,
-                    fontWeight: selected ? 600 : 400,
+                    fontWeight: selected ? 600 : 500,
                     color: selected ? T.fg : T.fg2,
-                    cursor: "pointer"
+                    cursor: "pointer",
+                    transition: "color 120ms ease-out, border-color 120ms ease-out"
                   }
                 },
                 text
@@ -1494,11 +1512,13 @@ window.__ModuleLoader__.load({
             background: "transparent",
             border: `1px solid ${T.hairline}`,
             borderRadius: R.card,
-            padding: 14
+            padding: 16
           } : {
             background: T.surface,
+            border: `1px solid ${T.hairline}`,
             borderRadius: R.card,
-            padding: 14
+            padding: "16px 18px",
+            boxShadow: "var(--wb-shadow-card, none)"
           };
           return /* @__PURE__ */ import_react5.default.createElement("div", { style: { minWidth: 0, ...shell, ...style || {} } }, title && /* @__PURE__ */ import_react5.default.createElement(
             "div",
@@ -1507,7 +1527,7 @@ window.__ModuleLoader__.load({
                 display: "flex",
                 alignItems: "baseline",
                 gap: 8,
-                marginBottom: 10
+                marginBottom: 12
               }
             },
             /* @__PURE__ */ import_react5.default.createElement("span", { style: TYPO.sectionTitle }, title),
@@ -1523,8 +1543,11 @@ window.__ModuleLoader__.load({
               style: {
                 display: "grid",
                 gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                borderTop: `1px solid ${T.border}`,
-                borderBottom: `1px solid ${T.border}`,
+                gap: 1,
+                background: T.hairline,
+                border: `1px solid ${T.hairline}`,
+                borderRadius: R.card,
+                overflow: "hidden",
                 ...style || {}
               }
             },
@@ -1532,8 +1555,9 @@ window.__ModuleLoader__.load({
               (child, index) => import_react5.default.isValidElement(child) ? import_react5.default.cloneElement(child, {
                 key: child.key ?? index,
                 style: {
-                  ...child.props.style ?? {},
-                  borderRight: index === items.length - 1 ? "none" : `1px solid ${T.border}`
+                  background: T.surface,
+                  borderRight: "none",
+                  ...child.props.style ?? {}
                 }
               }) : child
             )
@@ -1544,23 +1568,22 @@ window.__ModuleLoader__.load({
             "div",
             {
               style: {
-                fontSize: 24,
+                fontSize: 25,
                 lineHeight: 1.2,
-                fontWeight: 600,
+                fontWeight: 700,
                 letterSpacing: -0.5,
                 color: accent || T.fg,
                 fontVariantNumeric: "tabular-nums",
-                marginTop: 2
+                marginTop: 4
               }
             },
             value
-          ), hint && /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginTop: 1 } }, hint));
+          ), hint && /* @__PURE__ */ import_react5.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3, marginTop: 2 } }, hint));
           const box = {
             textAlign: "left",
-            background: "transparent",
+            background: T.surface,
             border: "none",
-            borderRight: `1px solid ${T.border}`,
-            padding: "10px 14px",
+            padding: "13px 16px",
             color: T.fg,
             font: "inherit",
             minWidth: 0,
@@ -1680,7 +1703,19 @@ window.__ModuleLoader__.load({
                 paddingBottom: 10
               }
             },
-            /* @__PURE__ */ import_react5.default.createElement("span", { style: { paddingTop: 4 } }, /* @__PURE__ */ import_react5.default.createElement(Dot, { color: event.tone, size: 9 })),
+            /* @__PURE__ */ import_react5.default.createElement(
+              "span",
+              {
+                style: {
+                  paddingTop: 5,
+                  display: "flex",
+                  justifyContent: "center",
+                  position: "relative",
+                  zIndex: 1
+                }
+              },
+              /* @__PURE__ */ import_react5.default.createElement(Dot, { color: event.tone, size: 9 })
+            ),
             /* @__PURE__ */ import_react5.default.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ import_react5.default.createElement("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } }, /* @__PURE__ */ import_react5.default.createElement("b", { style: { ...TYPO.body, fontWeight: 600 } }, eventLabel(event.type)), /* @__PURE__ */ import_react5.default.createElement("span", { style: { flex: 1 } }), /* @__PURE__ */ import_react5.default.createElement(
               "time",
               {
@@ -1830,10 +1865,10 @@ window.__ModuleLoader__.load({
               "div",
               {
                 key: index,
+                className: "laep-skeleton-bar",
                 style: {
                   height,
                   borderRadius: R.chip,
-                  background: T.skeleton,
                   width: `${100 - index * 12}%`
                 }
               }
@@ -2181,6 +2216,7 @@ window.__ModuleLoader__.load({
                 type: "button",
                 className: "laep-queue-tab",
                 "aria-pressed": active === id,
+                "data-alert": count > 0 ? id === "blocked" ? "error" : "true" : void 0,
                 onClick: () => setQueue(id)
               },
               label,
@@ -2342,7 +2378,7 @@ window.__ModuleLoader__.load({
             "label",
             bi("全部标签", "All labels"),
             labels.map((value) => [value, value])
-          )), /* @__PURE__ */ import_react9.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react9.default.createElement("summary", null, bi("优先级说明", "Priority criteria")), /* @__PURE__ */ import_react9.default.createElement("dl", { className: "laep-patch-identifiers" }, PRIORITIES.map((priority) => /* @__PURE__ */ import_react9.default.createElement(import_react9.default.Fragment, { key: priority }, /* @__PURE__ */ import_react9.default.createElement("dt", null, priority, " · ", priorityLabel(priority)), /* @__PURE__ */ import_react9.default.createElement("dd", null, priorityDesc(priority))))))), hasFilters && /* @__PURE__ */ import_react9.default.createElement(PrimButton, { variant: "text", onClick: reset }, bi("清除筛选", "Clear filters"))), results.length ? results.map((item) => /* @__PURE__ */ import_react9.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react9.default.createElement(
+          )), /* @__PURE__ */ import_react9.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react9.default.createElement("summary", null, bi("优先级说明", "Priority criteria")), /* @__PURE__ */ import_react9.default.createElement("dl", { className: "laep-criteria-list" }, PRIORITIES.map((priority) => /* @__PURE__ */ import_react9.default.createElement(import_react9.default.Fragment, { key: priority }, /* @__PURE__ */ import_react9.default.createElement("dt", null, priority, " · ", priorityLabel(priority)), /* @__PURE__ */ import_react9.default.createElement("dd", null, priorityDesc(priority))))))), hasFilters && /* @__PURE__ */ import_react9.default.createElement(PrimButton, { variant: "text", onClick: reset }, bi("清除筛选", "Clear filters"))), results.length ? results.map((item) => /* @__PURE__ */ import_react9.default.createElement(WorkItemRow, { key: item.id, item })) : /* @__PURE__ */ import_react9.default.createElement(
             EmptyState,
             {
               action: /* @__PURE__ */ import_react9.default.createElement(
@@ -2533,11 +2569,12 @@ window.__ModuleLoader__.load({
             {
               ref: scroller,
               tabIndex: 0,
+              className: "laep-dag-surface",
               "aria-label": bi(
                 "任务依赖图，可横向滚动",
                 "Task dependency graph, scroll horizontally"
               ),
-              style: { overflow: "auto", padding: "4px 0" }
+              style: { overflow: "auto", padding: "10px 12px" }
             },
             /* @__PURE__ */ import_react10.default.createElement(
               "div",
@@ -2580,6 +2617,7 @@ window.__ModuleLoader__.load({
                     key: task.id,
                     type: "button",
                     title: task.title,
+                    className: "laep-dag-node",
                     "aria-pressed": active,
                     "data-selected": active ? "true" : "false",
                     onClick: () => setSelectedId(task.id),
@@ -2597,8 +2635,7 @@ window.__ModuleLoader__.load({
                       color: T.fg,
                       background: active ? T.layer2 : T.surfaceInset,
                       borderColor: active ? T.accent : onChain ? T.borderStrong : T.hairline,
-                      borderLeft: `3px solid ${tone}`,
-                      transition: "background-color 150ms ease-out, border-color 150ms ease-out"
+                      borderLeft: `3px solid ${tone}`
                     }
                   },
                   /* @__PURE__ */ import_react10.default.createElement(
@@ -2634,7 +2671,7 @@ window.__ModuleLoader__.load({
                       formatElapsed(lastAttempt?.duration_ms)
                     ].filter(Boolean).join(" · ")
                   ),
-                  /* @__PURE__ */ import_react10.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 10, color: T.accent } }, `+${task.subagents.length} sub`))
+                  /* @__PURE__ */ import_react10.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } }, /* @__PURE__ */ import_react10.default.createElement(Pill, { s: task.status }), task.executor && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, task.executor), Array.isArray(task.subagents) && task.subagents.length > 0 && /* @__PURE__ */ import_react10.default.createElement("span", { style: { fontSize: 11, color: T.accent } }, `+${task.subagents.length} sub`))
                 );
               })
             )
@@ -2649,7 +2686,7 @@ window.__ModuleLoader__.load({
                 bottom: 0,
                 width: 40,
                 pointerEvents: "none",
-                background: "linear-gradient(to right, transparent, var(--dsw-alias-bg-base, rgba(0,0,0,.04)))"
+                background: "linear-gradient(to right, transparent, var(--wb-paper, rgba(0,0,0,.04)))"
               }
             }
           )), /* @__PURE__ */ import_react10.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 2 } }, overflowing ? bi(
@@ -2847,7 +2884,26 @@ window.__ModuleLoader__.load({
           return /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-brief" }, tasks.length > 0 && /* @__PURE__ */ import_react11.default.createElement("label", { className: "laep-progress" }, /* @__PURE__ */ import_react11.default.createElement("span", null, bi(
             `已完成 ${completed} / ${tasks.length} 步`,
             `${completed} / ${tasks.length} steps complete`
-          )), /* @__PURE__ */ import_react11.default.createElement("progress", { value: completed, max: tasks.length })), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-next", "data-status": run.status }, /* @__PURE__ */ import_react11.default.createElement("div", null, /* @__PURE__ */ import_react11.default.createElement("strong", null, !terminal && task?.title || bi("运行进展", "Run progress")), text && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-muted" }, text), !terminal && (task?.error || task?.output?.summary) && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-output" }, task.error || task.output.summary)), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, needsPatch && patchReady !== true && onPatch && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "primary", onClick: () => onPatch(task.patchset_id) }, bi("查看补丁与审批", "Open patch and approval")), canDecide && (!needsPatch || patchReady === true) && /* @__PURE__ */ import_react11.default.createElement(CheckpointActions, { task, onDone }), onEvidence && !terminal && task && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: onEvidence }, bi("查看步骤证据", "Inspect step evidence")), /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "primary", emphasizePrimary: true }), expandedControls && run.status !== "failed" && /* @__PURE__ */ import_react11.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react11.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "secondary" }))))));
+          )), /* @__PURE__ */ import_react11.default.createElement(
+            "span",
+            {
+              className: "laep-progress-track",
+              role: "progressbar",
+              "aria-valuemin": 0,
+              "aria-valuemax": tasks.length,
+              "aria-valuenow": completed
+            },
+            /* @__PURE__ */ import_react11.default.createElement(
+              "span",
+              {
+                className: "laep-progress-fill",
+                "data-status": run.status,
+                style: {
+                  width: `${Math.round(completed / Math.max(1, tasks.length) * 100)}%`
+                }
+              }
+            )
+          )), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-next", "data-status": run.status }, /* @__PURE__ */ import_react11.default.createElement("div", null, /* @__PURE__ */ import_react11.default.createElement("strong", null, !terminal && task?.title || bi("运行进展", "Run progress")), text && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-muted" }, text), !terminal && (task?.error || task?.output?.summary) && /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-output" }, task.error || task.output.summary)), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, needsPatch && patchReady !== true && onPatch && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "primary", onClick: () => onPatch(task.patchset_id) }, bi("查看补丁与审批", "Open patch and approval")), canDecide && (!needsPatch || patchReady === true) && /* @__PURE__ */ import_react11.default.createElement(CheckpointActions, { task, onDone }), onEvidence && !terminal && task && /* @__PURE__ */ import_react11.default.createElement(PrimButton, { variant: "text", onClick: onEvidence }, bi("查看步骤证据", "Inspect step evidence")), /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "primary", emphasizePrimary: true }), expandedControls && run.status !== "failed" && /* @__PURE__ */ import_react11.default.createElement("details", { className: "laep-disclosure laep-inline-actions" }, /* @__PURE__ */ import_react11.default.createElement("summary", null, bi("运行操作", "Run actions")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "laep-run-actions" }, /* @__PURE__ */ import_react11.default.createElement(RunActionBar, { run, onDone, mode: "secondary" }))))));
         }
         function RunDetails({ run, detail, reload, isLoading, failed }) {
           const { itemTitle, openWorkItem, openTaskSession, cc, loadPatch, patchDetails } = useWorkspace();
@@ -3003,7 +3059,8 @@ window.__ModuleLoader__.load({
                 font: 13px/1.55 system-ui;
             }
             .laep-diff header {
-                position: sticky; top: 0;
+                position: sticky; top: 0; z-index: 1;
+                display: flex; gap: 12px; align-items: center; justify-content: space-between;
                 background: var(--dsw-alias-bg-layer-2, #101a26);
                 padding: 10px 16px;
                 border-bottom: 1px solid var(--dsw-alias-border-l2, #263649);
@@ -3072,7 +3129,8 @@ window.__ModuleLoader__.load({
             }
             .laep-diff .hunk {
                 color: var(--dsw-alias-link, #8db9f1);
-                background: var(--dsw-alias-code-diff-added, #172b43);
+                background: var(--dsw-alias-bg-layer-1, #101a26);
+                border-block: 1px solid var(--dsw-alias-border-l2, #263649);
             }
             .laep-diff .meta { color: var(--dsw-alias-label-tertiary, #91a3b8); }
         `;
@@ -3110,7 +3168,7 @@ window.__ModuleLoader__.load({
         function DiffViewer({ diff, id, title, onClose }) {
           const { bi } = useLanguage();
           const files = diffFiles(diff, bi("Diff 元信息", "Diff metadata"));
-          return /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react12.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: var(--dsw-alias-bg-base, #0b1017); }" + diffStyles), /* @__PURE__ */ import_react12.default.createElement("header", null, /* @__PURE__ */ import_react12.default.createElement("span", null, title), onClose && /* @__PURE__ */ import_react12.default.createElement("button", { type: "button", onClick: onClose, style: { float: "right" } }, bi("关闭", "Close"))), /* @__PURE__ */ import_react12.default.createElement("main", null, /* @__PURE__ */ import_react12.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react12.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react12.default.createElement("section", null, files.map(({ name, lines }, index) => {
+          return /* @__PURE__ */ import_react12.default.createElement("div", { className: "laep-diff" }, /* @__PURE__ */ import_react12.default.createElement("style", null, onClose ? diffStyles : "body { margin: 0; background: var(--dsw-alias-bg-base, #0b1017); }" + diffStyles), /* @__PURE__ */ import_react12.default.createElement("header", null, /* @__PURE__ */ import_react12.default.createElement("span", null, title), onClose && /* @__PURE__ */ import_react12.default.createElement("button", { type: "button", onClick: onClose }, bi("关闭", "Close"))), /* @__PURE__ */ import_react12.default.createElement("main", null, /* @__PURE__ */ import_react12.default.createElement("aside", null, files.map(({ name }, index) => /* @__PURE__ */ import_react12.default.createElement("a", { key: index, href: `#${id}-${index}` }, name))), /* @__PURE__ */ import_react12.default.createElement("section", null, files.map(({ name, lines }, index) => {
             const rows = annotate(lines);
             const added = rows.filter((row) => row.kind === "add").length;
             const removed = rows.filter((row) => row.kind === "del").length;
@@ -3145,6 +3203,27 @@ window.__ModuleLoader__.load({
               opened.clear();
             };
           }, []);
+          (0, import_react12.useEffect)(() => {
+            if (!popups.length) return;
+            const observer = new MutationObserver(() => {
+              for (const [popup] of windows.current) {
+                if (!popup.closed) copyThemeTo(popup);
+              }
+            });
+            observer.observe(document.body, {
+              attributes: true,
+              attributeFilter: ["data-ds-dark-theme", "class", "style"]
+            });
+            return () => observer.disconnect();
+          }, [popups.length]);
+          (0, import_react12.useEffect)(() => {
+            if (!inline) return;
+            const onKey = (event) => {
+              if (event.key === "Escape") setInline(null);
+            };
+            window.addEventListener("keydown", onKey);
+            return () => window.removeEventListener("keydown", onKey);
+          }, [inline]);
           function open(diff, title) {
             const id = `laep-diff-${sequence.current++}`;
             const popup = createPortal ? window.open("", "_blank") : null;
@@ -3172,9 +3251,29 @@ window.__ModuleLoader__.load({
               role: "dialog",
               "aria-modal": "true",
               "aria-label": inline.title,
-              style: { position: "fixed", inset: "5%", zIndex: 60, overflow: "auto" }
+              onClick: (event) => {
+                if (event.target === event.currentTarget) setInline(null);
+              },
+              style: {
+                position: "fixed",
+                inset: 0,
+                zIndex: 60,
+                background: "rgba(8, 12, 20, .5)",
+                overflow: "auto",
+                padding: "4vh 4vw"
+              }
             },
-            /* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) })
+            /* @__PURE__ */ import_react12.default.createElement(
+              "div",
+              {
+                style: {
+                  borderRadius: 10,
+                  overflow: "hidden",
+                  boxShadow: "0 24px 64px rgba(0, 0, 0, .35)"
+                }
+              },
+              /* @__PURE__ */ import_react12.default.createElement(DiffViewer, { ...inline, onClose: () => setInline(null) })
+            )
           ));
         }
         function useDiffViewer() {
@@ -3182,7 +3281,7 @@ window.__ModuleLoader__.load({
         }
 
         // client-src/patch-review.jsx
-        var SMALL2 = { fontSize: 11, color: T.fg3 };
+        var SMALL = { fontSize: 11, color: T.fg3 };
         function PatchChangedFiles({ files }) {
           if (!files.length) return null;
           return /* @__PURE__ */ import_react13.default.createElement(
@@ -3204,7 +3303,7 @@ window.__ModuleLoader__.load({
                   key: i,
                   style: {
                     ...mono,
-                    fontSize: 10,
+                    fontSize: 12,
                     padding: "4px 0",
                     borderTop: `1px solid ${T.hairline}`,
                     color: T.fg2
@@ -3266,7 +3365,7 @@ window.__ModuleLoader__.load({
                 }
               },
               /* @__PURE__ */ import_react13.default.createElement(Pill, { s: review.status }),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL2 }, `${review.kind ?? "review"} · ${review.reviewer_id ?? "reviewer"}`),
+              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL }, `${review.kind ?? "review"} · ${review.reviewer_id ?? "reviewer"}`),
               /* @__PURE__ */ import_react13.default.createElement(
                 "span",
                 {
@@ -3316,7 +3415,7 @@ window.__ModuleLoader__.load({
                   {
                     style: {
                       ...mono,
-                      fontSize: 10,
+                      fontSize: 11,
                       color: T.fg3,
                       overflowWrap: "anywhere"
                     }
@@ -3330,7 +3429,7 @@ window.__ModuleLoader__.load({
                 {
                   style: {
                     cursor: "pointer",
-                    fontSize: 10,
+                    fontSize: 11,
                     color: T.fg3
                   }
                 },
@@ -3344,7 +3443,7 @@ window.__ModuleLoader__.load({
                   style: {
                     margin: "4px 0",
                     paddingLeft: 18,
-                    fontSize: 10,
+                    fontSize: 11,
                     color: T.fg2
                   }
                 },
@@ -3373,7 +3472,7 @@ window.__ModuleLoader__.load({
                 }
               },
               /* @__PURE__ */ import_react13.default.createElement(Pill, { s: approval.decision }),
-              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL2 }, `${approval.actor_id ?? bi("维护者", "Maintainer")} · ${approval.actor_role ?? ""}`),
+              /* @__PURE__ */ import_react13.default.createElement("span", { style: SMALL }, `${approval.actor_id ?? bi("维护者", "Maintainer")} · ${approval.actor_role ?? ""}`),
               /* @__PURE__ */ import_react13.default.createElement("span", { style: { flex: "1 1 100%", fontSize: 11, color: T.fg2 } }, approval.reason || bi("未填写批准理由", "No approval reason"))
             ))
           ));
@@ -3467,8 +3566,8 @@ window.__ModuleLoader__.load({
               f.severity
             ),
             /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 12 } }, f.title),
-            f.file_path && /* @__PURE__ */ import_react13.default.createElement("span", { style: { ...mono, fontSize: 10, color: T.fg3 } }, f.file_path + (f.line_start ? ":" + f.line_start : "")),
-            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, `${f.kind}/${f.reviewer}`),
+            f.file_path && /* @__PURE__ */ import_react13.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3 } }, f.file_path + (f.line_start ? ":" + f.line_start : "")),
+            /* @__PURE__ */ import_react13.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${f.kind}/${f.reviewer}`),
             /* @__PURE__ */ import_react13.default.createElement("span", { style: { flex: 1 } }),
             f.resolution_status === "open" && ["critical", "high"].includes(f.severity) ? /* @__PURE__ */ import_react13.default.createElement(
               PrimButton,
@@ -3841,7 +3940,7 @@ window.__ModuleLoader__.load({
             `${bi("输出 token", "Output tokens")} ${usage?.output_tokens ?? unknown}`,
             `${bi("成本", "Cost")} ${usage?.cost_usd == null ? unknown : "$" + usage.cost_usd}`,
             usage?.partial ? bi("部分 token 数据", "Partial token data") : null
-          ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, sessionReturn && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onReturn }, sessionReturn === "issues" ? bi("返回工单", "Back to issue") : bi("返回自动化配置", "Back to automation")), /* @__PURE__ */ import_react14.default.createElement(
+          ].filter(Boolean).join(" · ")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 } }, sessionReturn && /* @__PURE__ */ import_react14.default.createElement(PrimButton, { onClick: onReturn }, sessionReturn === "issues" ? bi("返回工单", "Back to issue") : sessionReturn === "runs" ? bi("返回运行", "Back to runs") : bi("返回自动化配置", "Back to automation")), /* @__PURE__ */ import_react14.default.createElement(
             PrimButton,
             {
               onClick: () => {
@@ -3965,11 +4064,11 @@ window.__ModuleLoader__.load({
               style: {
                 display: "grid",
                 gridTemplateColumns: narrow ? "1fr" : "minmax(0, .9fr) minmax(0, 1.3fr)",
-                gap: 20,
+                gap: 18,
                 alignItems: "start"
               }
             },
-            /* @__PURE__ */ import_react14.default.createElement(Section, { title: bi("运行轨迹", "Run traces"), count: sessions.length }, sessions.length ? /* @__PURE__ */ import_react14.default.createElement(
+            /* @__PURE__ */ import_react14.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react14.default.createElement(Section, { title: bi("运行轨迹", "Run traces"), count: sessions.length }, sessions.length ? /* @__PURE__ */ import_react14.default.createElement(
               SessionRunTree,
               {
                 sessions,
@@ -3982,8 +4081,8 @@ window.__ModuleLoader__.load({
             ) : /* @__PURE__ */ import_react14.default.createElement(EmptyState, null, bi(
               "尚未捕获到 Agent Session。角色会话运行后，事件轨迹会自动归档到 Issue。",
               "No Agent sessions captured yet. Traces are archived after a role session runs."
-            ))),
-            /* @__PURE__ */ import_react14.default.createElement(
+            )))),
+            /* @__PURE__ */ import_react14.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react14.default.createElement(
               Section,
               {
                 title: sessionDetail ? bi("会话详情", "Session details") : bi("执行轨迹", "Execution trace"),
@@ -4011,7 +4110,7 @@ window.__ModuleLoader__.load({
                   onLoadMore: loadMore
                 }
               )
-            )
+            ))
           );
         }
 
@@ -4020,7 +4119,7 @@ window.__ModuleLoader__.load({
           const { bi, t, fmtTime: fmtTime2, relTime: relTime2, kindLabel } = useLanguage();
           const isMock = isMockTitle(w.title);
           const title = stripMockPrefix(w.title);
-          return /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-issue-header" }, /* @__PURE__ */ import_react15.default.createElement("button", { className: "laep-plain-button laep-issue-back", type: "button", onClick: onBack }, "‹ ", bi("工单列表", "Work items")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: "1 1 360px", minWidth: 0 } }, /* @__PURE__ */ import_react15.default.createElement("h1", { className: "laep-issue-title" }, title), /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet laep-issue-header" }, /* @__PURE__ */ import_react15.default.createElement("button", { className: "laep-plain-button laep-issue-back", type: "button", onClick: onBack }, "‹ ", bi("工单列表", "Work items")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: "1 1 360px", minWidth: 0 } }, /* @__PURE__ */ import_react15.default.createElement("h1", { className: "laep-issue-title" }, title), /* @__PURE__ */ import_react15.default.createElement(
             "div",
             {
               style: { display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }
@@ -4211,7 +4310,7 @@ window.__ModuleLoader__.load({
           const taskById = new Map(
             newestRuns.flatMap((run) => (run.tasks ?? []).map((task) => [task.id, task]))
           );
-          return /* @__PURE__ */ import_react15.default.createElement(Section, { title: t("conversations"), count: sessionsForIssue.length }, /* @__PURE__ */ import_react15.default.createElement("p", { style: { ...SMALL, margin: "0 0 6px" } }, bi("按工作流运行和任务步骤归档", "Grouped by workflow run and task step")), sessionsForIssue.length ? /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(Section, { title: t("conversations"), count: sessionsForIssue.length }, /* @__PURE__ */ import_react15.default.createElement("p", { style: { ...TYPO.meta, color: T.fg3, margin: "0 0 8px" } }, bi("按工作流运行和任务步骤归档", "Grouped by workflow run and task step")), sessionsForIssue.length ? /* @__PURE__ */ import_react15.default.createElement(
             SessionRunTree,
             {
               sessions: sessionsForIssue,
@@ -4226,22 +4325,22 @@ window.__ModuleLoader__.load({
                 run_id: session.run_id
               })
             }
-          ) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无已关联的 Agent 会话。", "No Agent sessions are linked yet.")));
+          ) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无已关联的 Agent 会话。", "No Agent sessions are linked yet."))));
         }
         function IssueHistoryTab({ w, tasks }) {
           const { bi, t } = useLanguage();
           const events = w.events ?? [];
           const timelineEvents = groupTimelineEvents(events);
           const audits = (w.audit ?? []).slice().reverse();
-          return /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react15.default.createElement(
+          return /* @__PURE__ */ import_react15.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(
             Section,
             {
               title: bi("活动时间线", "Activity timeline"),
               count: timelineEvents.length,
-              extra: /* @__PURE__ */ import_react15.default.createElement("span", { style: SMALL }, `${events.length} ${bi("个事件", "events")}`)
+              extra: /* @__PURE__ */ import_react15.default.createElement("span", { style: { ...TYPO.meta, color: T.fg3 } }, `${events.length} ${bi("个事件", "events")}`)
             },
             /* @__PURE__ */ import_react15.default.createElement(Timeline, { events: timelineEvents, tasks, empty: t("noHistory") })
-          ), /* @__PURE__ */ import_react15.default.createElement(Section, { title: bi("操作审计", "Audit trail"), count: audits.length }, audits.length ? audits.map((entry) => /* @__PURE__ */ import_react15.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无相关审计操作。", "No related audit actions."))));
+          )), /* @__PURE__ */ import_react15.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react15.default.createElement(Section, { title: bi("操作审计", "Audit trail"), count: audits.length }, audits.length ? audits.map((entry) => /* @__PURE__ */ import_react15.default.createElement(AuditRow, { key: entry.id, entry })) : /* @__PURE__ */ import_react15.default.createElement(EmptyState, null, bi("暂无相关审计操作。", "No related audit actions.")))));
         }
         function IssueDetail() {
           const {
@@ -4400,7 +4499,7 @@ window.__ModuleLoader__.load({
           const workflows = allWfs.filter(
             (flow) => (!flow.pack_id || flow.pack_id === packId) && (!flow.input_kinds?.length || flow.input_kinds.includes(kind))
           );
-          const chosen = workflows.find((flow) => flow.id === workflowId) ?? workflows[0];
+          const chosen = workflows.find((flow) => `${flow.id}@${flow.version}` === workflowId) ?? workflows[0];
           const canStart = Boolean(chosen);
           const verifier = verifierId || pack?.default_verifier_profile || verifiers[0]?.id || "node-npm";
           const submitting = busy === "create";
@@ -4458,12 +4557,25 @@ window.__ModuleLoader__.load({
               ref,
               className: "laep-create-dialog",
               "aria-label": title,
+              onClick: (event) => {
+                if (event.target === ref.current && !submitting) setCreating(false);
+              },
               onCancel: (event) => {
                 event.preventDefault();
                 if (!submitting) setCreating(false);
               }
             },
-            /* @__PURE__ */ import_react16.default.createElement("form", { className: "laep-create-form", onSubmit: submit }, /* @__PURE__ */ import_react16.default.createElement("h2", null, title), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("标题", "Title") }, /* @__PURE__ */ import_react16.default.createElement(
+            /* @__PURE__ */ import_react16.default.createElement("form", { className: "laep-create-form", onSubmit: submit }, /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-head" }, /* @__PURE__ */ import_react16.default.createElement("h2", null, title), /* @__PURE__ */ import_react16.default.createElement(
+              "button",
+              {
+                type: "button",
+                className: "laep-create-close",
+                "aria-label": t("cancel"),
+                disabled: submitting,
+                onClick: () => setCreating(false)
+              },
+              "×"
+            )), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-body" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("标题", "Title") }, /* @__PURE__ */ import_react16.default.createElement(
               PrimInput,
               {
                 name: "title",
@@ -4516,27 +4628,49 @@ window.__ModuleLoader__.load({
               {
                 className: "laep-select",
                 name: "workflow_id",
-                value: chosen.id,
+                value: `${chosen.id}@${chosen.version}`,
                 onChange: (event) => setWorkflow(event.target.value)
               },
-              workflows.map((flow) => /* @__PURE__ */ import_react16.default.createElement("option", { key: flow.id, value: flow.id }, flow.name, " (v", flow.version, ")"))
+              workflows.map((flow) => /* @__PURE__ */ import_react16.default.createElement(
+                "option",
+                {
+                  key: `${flow.id}@${flow.version}`,
+                  value: `${flow.id}@${flow.version}`
+                },
+                flow.name,
+                " (v",
+                flow.version,
+                ")"
+              ))
             )), !canStart && /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-muted" }, bi(
               "此类型暂无可用工作流，可以先登记工单。",
               "You can save this item now. No workflow is available for this type."
-            )), /* @__PURE__ */ import_react16.default.createElement("details", { className: "laep-disclosure laep-create-advanced" }, /* @__PURE__ */ import_react16.default.createElement("summary", null, bi("高级运行设置", "Advanced run settings")), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("Git 仓库或项目路径", "Git repository or project path") }, /* @__PURE__ */ import_react16.default.createElement(
-              PrimInput,
+            )), /* @__PURE__ */ import_react16.default.createElement("details", { className: "laep-disclosure laep-create-advanced" }, /* @__PURE__ */ import_react16.default.createElement("summary", null, bi("高级运行设置", "Advanced run settings")), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields", style: { marginTop: 10 } }, /* @__PURE__ */ import_react16.default.createElement(
+              Field,
               {
-                name: "repo_url",
-                placeholder: pack?.default_repo_config?.upstreamRepo || "org/service-repo"
-              }
-            )), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("基线分支", "Base branch") }, /* @__PURE__ */ import_react16.default.createElement(
+                label: bi("Git 仓库或项目路径", "Git repository or project path")
+              },
+              /* @__PURE__ */ import_react16.default.createElement(
+                PrimInput,
+                {
+                  name: "repo_url",
+                  placeholder: pack?.default_repo_config?.upstreamRepo || "org/service-repo"
+                }
+              )
+            ), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("基线分支", "Base branch") }, /* @__PURE__ */ import_react16.default.createElement(
               PrimInput,
               {
                 key: packId,
                 name: "base_branch",
                 defaultValue: pack?.default_repo_config?.defaultBranch || "main"
               }
-            ))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("隔离工作区路径", "Isolated workspace path") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "workspace_path", placeholder: "/worktrees/repo/ai-fix-123" })), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("执行器", "Executor") }, /* @__PURE__ */ import_react16.default.createElement("select", { className: "laep-select", name: "executor", defaultValue: "dsh" }, (executors.length ? executors : [{ id: "dsh", name: "DeepSeek DSH" }]).map((row) => /* @__PURE__ */ import_react16.default.createElement("option", { key: row.id, value: row.id }, row.name ?? row.id, " ", row.status && `(${row.status})`)))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("验证配置", "Verification profile") }, /* @__PURE__ */ import_react16.default.createElement(
+            ))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("隔离工作区路径", "Isolated workspace path") }, /* @__PURE__ */ import_react16.default.createElement(
+              PrimInput,
+              {
+                name: "workspace_path",
+                placeholder: "/worktrees/repo/ai-fix-123"
+              }
+            )), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("执行器", "Executor") }, /* @__PURE__ */ import_react16.default.createElement("select", { className: "laep-select", name: "executor", defaultValue: "dsh" }, (executors.length ? executors : [{ id: "dsh", name: "DeepSeek DSH" }]).map((row) => /* @__PURE__ */ import_react16.default.createElement("option", { key: row.id, value: row.id }, row.name ?? row.id, " ", row.status && `(${row.status})`)))), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("验证配置", "Verification profile") }, /* @__PURE__ */ import_react16.default.createElement(
               "select",
               {
                 className: "laep-select",
@@ -4545,7 +4679,7 @@ window.__ModuleLoader__.load({
                 onChange: (event) => setVerifier(event.target.value)
               },
               verifiers.map((row) => /* @__PURE__ */ import_react16.default.createElement("option", { key: row.id, value: row.id }, row.name ?? row.id))
-            ))), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("Token 预算上限", "Token limit") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "max_tokens", type: "number", min: 0 })), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("费用上限 USD", "Cost limit USD") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "max_cost_usd", type: "number", min: 0, step: "0.1" })))), error && /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-error", role: "alert" }, bi("创建失败", "Could not create the work item"), " · ", error), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-actions" }, /* @__PURE__ */ import_react16.default.createElement(PrimButton, { disabled: submitting, onClick: () => setCreating(false) }, t("cancel")), /* @__PURE__ */ import_react16.default.createElement(
+            ))), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-fields" }, /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("Token 预算上限", "Token limit") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "max_tokens", type: "number", min: 0 })), /* @__PURE__ */ import_react16.default.createElement(Field, { label: bi("费用上限 USD", "Cost limit USD") }, /* @__PURE__ */ import_react16.default.createElement(PrimInput, { name: "max_cost_usd", type: "number", min: 0, step: "0.1" })))), error && /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-error", role: "alert" }, bi("创建失败", "Could not create the work item"), " · ", error)), /* @__PURE__ */ import_react16.default.createElement("div", { className: "laep-create-actions" }, /* @__PURE__ */ import_react16.default.createElement(PrimButton, { disabled: submitting, onClick: () => setCreating(false) }, t("cancel")), /* @__PURE__ */ import_react16.default.createElement(
               PrimButton,
               {
                 variant: "primary",
@@ -4729,12 +4863,11 @@ window.__ModuleLoader__.load({
                 )
               ),
               /* @__PURE__ */ import_react17.default.createElement(PrimButton, { variant: "primary", type: "submit", disabled: busy != null }, bi("安全保存 Token", "Save token securely"))
-            ), gitlabTest && /* @__PURE__ */ import_react17.default.createElement("div", { style: { marginTop: 10, fontSize: FS.meta } }, /* @__PURE__ */ import_react17.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", gitlabTest.project ?? bi("GitLab 连接测试", "GitLab connection test"))), /* @__PURE__ */ import_react17.default.createElement(
+            ), gitlabTest && /* @__PURE__ */ import_react17.default.createElement("div", { style: { marginTop: 10, fontSize: FS.meta } }, /* @__PURE__ */ import_react17.default.createElement(Pill, { s: gitlabTest.ok ? "succeeded" : "failed" }), " ", gitlabTest.project ?? bi("GitLab 连接测试", "GitLab connection test"))), /* @__PURE__ */ import_react17.default.createElement("section", { className: "laep-sheet", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ import_react17.default.createElement(
               Section,
               {
                 title: "Merge Requests",
                 count: mergeRequests.length,
-                style: { gridColumn: "1 / -1" },
                 extra: /* @__PURE__ */ import_react17.default.createElement(
                   PrimButton,
                   {
@@ -4770,7 +4903,7 @@ window.__ModuleLoader__.load({
                 ),
                 /* @__PURE__ */ import_react17.default.createElement("span", { style: { color: T.fg3 } }, request.state)
               )) : /* @__PURE__ */ import_react17.default.createElement(EmptyState, null, bi("没有已加载的 Merge Request。", "No Merge Requests loaded."))
-            )),
+            ))),
             section === "webhooks" && /* @__PURE__ */ import_react17.default.createElement(
               Card,
               {
@@ -5085,7 +5218,7 @@ window.__ModuleLoader__.load({
                 alignItems: "start"
               }
             },
-            /* @__PURE__ */ import_react19.default.createElement(
+            /* @__PURE__ */ import_react19.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react19.default.createElement(
               Section,
               {
                 title: bi("持久化调度", "Persisted schedules"),
@@ -5197,8 +5330,8 @@ window.__ModuleLoader__.load({
                 "暂无调度。可为 LAEP Workflow 或 LAEP DSH 执行任务创建调度。",
                 "No schedules. Create a schedule for a LAEP workflow or a DSH task that runs LAEP tools."
               ))
-            ),
-            showEditor && /* @__PURE__ */ import_react19.default.createElement(
+            )),
+            showEditor && /* @__PURE__ */ import_react19.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react19.default.createElement(
               Section,
               {
                 title: editingSchedule ? bi("编辑调度", "Edit schedule") : bi("新建调度", "Create schedule")
@@ -5362,8 +5495,8 @@ window.__ModuleLoader__.load({
                 },
                 bi("取消编辑", "Cancel editing")
               )))
-            )
-          ), tab === "history" && /* @__PURE__ */ import_react19.default.createElement(
+            ))
+          ), tab === "history" && /* @__PURE__ */ import_react19.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react19.default.createElement(
             Section,
             {
               title: bi("调度执行历史", "Schedule execution history"),
@@ -5388,7 +5521,7 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react19.default.createElement("span", { style: { flex: 1 } }),
               /* @__PURE__ */ import_react19.default.createElement("span", { style: { fontSize: FS.meta, color: T.fg3 } }, x.error ?? x.result?.summary ?? "")
             )) : /* @__PURE__ */ import_react19.default.createElement(EmptyState, null, bi("暂无调度执行记录。", "No schedule execution records."))
-          ));
+          )));
         }
 
         // client-src/analytics.jsx
@@ -5409,55 +5542,63 @@ window.__ModuleLoader__.load({
           const bars = (title, obj, labeler) => {
             const entries = Object.entries(obj ?? {});
             const max = Math.max(1, ...entries.map(([, v]) => Number(v) || 0));
-            return /* @__PURE__ */ import_react20.default.createElement(Section, { title }, entries.length ? entries.map(([k, v]) => /* @__PURE__ */ import_react20.default.createElement(
+            return /* @__PURE__ */ import_react20.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react20.default.createElement(Section, { title }, entries.length ? entries.map(([k, v]) => /* @__PURE__ */ import_react20.default.createElement(
               "div",
               {
                 key: k,
                 style: {
                   display: "grid",
-                  gridTemplateColumns: "minmax(0, 140px) minmax(0, 1fr) 56px",
+                  gridTemplateColumns: "minmax(0, 128px) minmax(0, 1fr) 48px",
                   gap: 10,
                   alignItems: "center",
-                  padding: "5px 0",
+                  padding: "6px 0",
                   borderTop: `1px solid ${T.hairline}`
                 }
               },
               /* @__PURE__ */ import_react20.default.createElement("span", { style: { ...TYPO.meta, color: T.fg2 } }, labeler(k)),
-              /* @__PURE__ */ import_react20.default.createElement(Meter, { value: Number(v) || 0, max, color: T.accent }),
+              /* @__PURE__ */ import_react20.default.createElement(
+                Meter,
+                {
+                  value: Number(v) || 0,
+                  max,
+                  color: STATUS_META[k]?.color ?? T.accent
+                }
+              ),
               /* @__PURE__ */ import_react20.default.createElement(
                 "span",
                 {
                   style: {
                     ...TYPO.meta,
-                    color: T.fg3,
+                    color: T.fg,
+                    fontWeight: 600,
                     textAlign: "right",
                     fontVariantNumeric: "tabular-nums"
                   }
                 },
                 v
               )
-            )) : /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("noData")));
+            )) : /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("noData"))));
           };
-          return /* @__PURE__ */ import_react20.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 20 } }, /* @__PURE__ */ import_react20.default.createElement(KpiStrip, { columns: narrow ? 2 : 4 }, metrics.map((metric) => /* @__PURE__ */ import_react20.default.createElement(Kpi, { key: metric.label, label: metric.label, value: metric.value ?? "—" }))), /* @__PURE__ */ import_react20.default.createElement(
+          return /* @__PURE__ */ import_react20.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react20.default.createElement(KpiStrip, { columns: narrow ? 2 : 4 }, metrics.map((metric) => /* @__PURE__ */ import_react20.default.createElement(Kpi, { key: metric.label, label: metric.label, value: metric.value ?? "—" }))), /* @__PURE__ */ import_react20.default.createElement(
             "div",
             {
               style: {
                 display: "grid",
                 gridTemplateColumns: narrow ? "1fr" : "1fr 1fr",
-                gap: 20
+                gap: 18
               }
             },
             bars(t("workItemStatus"), a.work_items?.by_status, statusLabel2),
             bars(t("runStatus"), a.runs?.by_status, statusLabel2),
             bars(t("taskStatus"), a.tasks?.by_status, statusLabel2),
-            /* @__PURE__ */ import_react20.default.createElement(Section, { title: t("qualityChecks") }, a.quality_checks?.total == null ? /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("noData")) : /* @__PURE__ */ import_react20.default.createElement(import_react20.default.Fragment, null, /* @__PURE__ */ import_react20.default.createElement(
+            /* @__PURE__ */ import_react20.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react20.default.createElement(Section, { title: t("qualityChecks") }, a.quality_checks?.total == null ? /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("noData")) : /* @__PURE__ */ import_react20.default.createElement(import_react20.default.Fragment, null, /* @__PURE__ */ import_react20.default.createElement(
               "div",
               {
                 style: {
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "baseline",
-                  marginBottom: 6
+                  marginBottom: 8
                 }
               },
               /* @__PURE__ */ import_react20.default.createElement("span", { style: { ...TYPO.meta, color: T.fg2 } }, t("passRate")),
@@ -5465,8 +5606,9 @@ window.__ModuleLoader__.load({
                 "span",
                 {
                   style: {
-                    ...TYPO.meta,
-                    color: T.fg,
+                    fontSize: 18,
+                    fontWeight: 700,
+                    color: T.ok,
                     fontVariantNumeric: "tabular-nums"
                   }
                 },
@@ -5477,7 +5619,8 @@ window.__ModuleLoader__.load({
               {
                 value: Number(a.quality_checks.pass_rate) || 0,
                 max: 100,
-                color: T.ok
+                color: T.ok,
+                height: 8
               }
             ), /* @__PURE__ */ import_react20.default.createElement(
               "div",
@@ -5485,12 +5628,12 @@ window.__ModuleLoader__.load({
                 style: {
                   ...TYPO.meta,
                   color: T.fg3,
-                  marginTop: 6,
+                  marginTop: 8,
                   fontVariantNumeric: "tabular-nums"
                 }
               },
               `${t("checkCount")} ${a.quality_checks.total}`
-            )))
+            ))))
           ), /* @__PURE__ */ import_react20.default.createElement("div", { style: { ...TYPO.meta, color: T.fg3 } }, t("analyticsNote")));
         }
 
@@ -5516,7 +5659,7 @@ window.__ModuleLoader__.load({
                 alignItems: "start"
               }
             },
-            /* @__PURE__ */ import_react21.default.createElement(
+            /* @__PURE__ */ import_react21.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react21.default.createElement(
               Section,
               {
                 title: t("knowledge"),
@@ -5524,6 +5667,7 @@ window.__ModuleLoader__.load({
                 extra: /* @__PURE__ */ import_react21.default.createElement(
                   PrimInput,
                   {
+                    "aria-label": bi("搜索知识条目", "Search knowledge entries"),
                     value: query,
                     onChange: (e) => setQuery(e.target.value),
                     placeholder: bi("搜索知识条目…", "Search knowledge entries…"),
@@ -5550,14 +5694,15 @@ window.__ModuleLoader__.load({
                   /* @__PURE__ */ import_react21.default.createElement("b", { style: { fontSize: FS.title } }, k.title),
                   /* @__PURE__ */ import_react21.default.createElement(Pill, { s: k.status }),
                   /* @__PURE__ */ import_react21.default.createElement("span", { style: { flex: 1 } }),
-                  /* @__PURE__ */ import_react21.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, k.category)
+                  /* @__PURE__ */ import_react21.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, k.category)
                 ),
                 /* @__PURE__ */ import_react21.default.createElement(
                   "div",
                   {
                     style: {
-                      fontSize: 11,
+                      fontSize: 12,
                       color: T.fg2,
+                      lineHeight: 1.55,
                       whiteSpace: "pre-wrap",
                       marginTop: 5
                     }
@@ -5613,8 +5758,8 @@ window.__ModuleLoader__.load({
                 )
               )),
               filtered.length === 0 && /* @__PURE__ */ import_react21.default.createElement(EmptyState, null, bi("暂无匹配知识条目。", "No matching knowledge entries."))
-            ),
-            /* @__PURE__ */ import_react21.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react21.default.createElement("summary", null, bi("提交知识条目", "New knowledge entry")), /* @__PURE__ */ import_react21.default.createElement(
+            )),
+            /* @__PURE__ */ import_react21.default.createElement("section", { className: "laep-sheet" }, /* @__PURE__ */ import_react21.default.createElement("details", { className: "laep-disclosure" }, /* @__PURE__ */ import_react21.default.createElement("summary", null, bi("提交知识条目", "New knowledge entry")), /* @__PURE__ */ import_react21.default.createElement(
               "form",
               {
                 onSubmit: async (e) => {
@@ -5664,7 +5809,7 @@ window.__ModuleLoader__.load({
                   name: "content",
                   required: true,
                   rows: 14,
-                  style: { ...inputStyle, fontFamily: "ui-monospace,monospace" },
+                  style: { ...inputStyle, fontFamily: MONO_FONT, fontSize: 12 },
                   placeholder: bi(
                     "背景、规则、示例、来源和注意事项",
                     "Background, rules, examples, sources and caveats"
@@ -5675,7 +5820,7 @@ window.__ModuleLoader__.load({
             ), /* @__PURE__ */ import_react21.default.createElement("div", { style: { fontSize: FS.hint, color: T.fg3, marginTop: 8 } }, bi(
               "只有批准的条目会通过 laep_search_knowledge 提供给 Agent。知识条目不会自动被当作可信指令执行。",
               "Only approved entries are exposed to Agents through laep_search_knowledge. Knowledge entries are not automatically trusted instructions."
-            )))
+            ))))
           );
         }
 
@@ -5749,7 +5894,7 @@ window.__ModuleLoader__.load({
                     {
                       style: {
                         ...mono,
-                        fontSize: 10,
+                        fontSize: 11,
                         color: T.fg2,
                         flex: 1,
                         minWidth: 0,
@@ -5803,7 +5948,7 @@ window.__ModuleLoader__.load({
                 paddingBottom: 8
               }
             },
-            /* @__PURE__ */ import_react23.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ import_react23.default.createElement("b", { style: { fontSize: FS.title } }, node.role ?? "subagent"), /* @__PURE__ */ import_react23.default.createElement(Pill, { s: node.status ?? "running" }), node.executor && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: `exec:${node.executor}`, compact: true }), node.model && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: node.model, compact: true }), node.condensed && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: bi("已压缩", "condensed"), compact: true }), /* @__PURE__ */ import_react23.default.createElement("span", { style: { ...mono, fontSize: 10, color: T.fg3 } }, node.child_session_id ?? node.id), /* @__PURE__ */ import_react23.default.createElement("span", { style: { flex: 1 } }), totalTokens != null && /* @__PURE__ */ import_react23.default.createElement("span", { style: { fontSize: 10, color: T.fg3 } }, `${totalTokens.toLocaleString()} tok`, usage?.cost_usd != null ? ` · $${Number(usage.cost_usd).toFixed(4)}` : ""), isActive && /* @__PURE__ */ import_react23.default.createElement(import_react23.default.Fragment, null, node.status === "paused" ? /* @__PURE__ */ import_react23.default.createElement(
+            /* @__PURE__ */ import_react23.default.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ import_react23.default.createElement("b", { style: { fontSize: FS.title } }, node.role ?? "subagent"), /* @__PURE__ */ import_react23.default.createElement(Pill, { s: node.status ?? "running" }), node.executor && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: `exec:${node.executor}`, compact: true }), node.model && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: node.model, compact: true }), node.condensed && /* @__PURE__ */ import_react23.default.createElement(TagChip, { tag: bi("已压缩", "condensed"), compact: true }), /* @__PURE__ */ import_react23.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3 } }, node.child_session_id ?? node.id), /* @__PURE__ */ import_react23.default.createElement("span", { style: { flex: 1 } }), totalTokens != null && /* @__PURE__ */ import_react23.default.createElement("span", { style: { fontSize: 11, color: T.fg3 } }, `${totalTokens.toLocaleString()} tok`, usage?.cost_usd != null ? ` · $${Number(usage.cost_usd).toFixed(4)}` : ""), isActive && /* @__PURE__ */ import_react23.default.createElement(import_react23.default.Fragment, null, node.status === "paused" ? /* @__PURE__ */ import_react23.default.createElement(
               PrimButton,
               {
                 busy: busy === `sub:resume:${node.id}`,
@@ -5879,6 +6024,7 @@ window.__ModuleLoader__.load({
               /* @__PURE__ */ import_react23.default.createElement(
                 "input",
                 {
+                  "aria-label": bi("运行中引导指令", "Mid-run steering instruction"),
                   style: { ...inputStyle, flex: 1 },
                   value: steerText,
                   onChange: (e) => setSteerText(e.target.value),
@@ -6144,11 +6290,11 @@ window.__ModuleLoader__.load({
                   },
                   /* @__PURE__ */ import_react24.default.createElement("b", { style: { fontSize: 12 } }, skill.name),
                   skill.pack && /* @__PURE__ */ import_react24.default.createElement(TagChip, { tag: `pack:${skill.pack}`, compact: true }),
-                  /* @__PURE__ */ import_react24.default.createElement("span", { style: { ...mono, fontSize: 10, color: T.fg3, marginLeft: "auto" } }, skill.source ?? "repo")
+                  /* @__PURE__ */ import_react24.default.createElement("span", { style: { ...mono, fontSize: 11, color: T.fg3, marginLeft: "auto" } }, skill.source ?? "repo")
                 ),
                 /* @__PURE__ */ import_react24.default.createElement("div", { style: { fontSize: FS.meta, color: T.fg2, marginTop: 6 } }, skill.description || bi("无描述", "No description")),
                 /* @__PURE__ */ import_react24.default.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } }, (skill.roles ?? []).map((role) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `r:${role}`, tag: `role:${role}`, compact: true })), (skill.keywords ?? []).map((kw) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `k:${kw}`, tag: `#${kw}`, compact: true })), (skill.paths ?? []).map((p) => /* @__PURE__ */ import_react24.default.createElement(TagChip, { key: `p:${p}`, tag: `path:${p}`, compact: true }))),
-                (skill.source_path ?? skill.path) && /* @__PURE__ */ import_react24.default.createElement("div", { style: { ...mono, fontSize: 10, color: T.fg3, marginTop: 6 } }, skill.source_path ?? skill.path),
+                (skill.source_path ?? skill.path) && /* @__PURE__ */ import_react24.default.createElement("div", { style: { ...mono, fontSize: 11, color: T.fg3, marginTop: 6 } }, skill.source_path ?? skill.path),
                 (skill.content ?? skill.body) && /* @__PURE__ */ import_react24.default.createElement(
                   Evidence,
                   {
@@ -6358,7 +6504,7 @@ window.__ModuleLoader__.load({
             ["definitions", bi("工作流定义", "Workflow definitions")],
             ["agents", bi("执行器、角色与 Skills", "Executors, Agents & Skills")]
           ];
-          return /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react25.default.createElement(
+          return /* @__PURE__ */ import_react25.default.createElement("div", { className: "laep-detail-stack" }, /* @__PURE__ */ import_react25.default.createElement("div", { className: "laep-sheet" }, /* @__PURE__ */ import_react25.default.createElement("div", { style: { marginBottom: 16 } }, /* @__PURE__ */ import_react25.default.createElement(
             TabBar,
             {
               tabs,
@@ -6366,7 +6512,7 @@ window.__ModuleLoader__.load({
               onChange: setTab,
               label: bi("自动化配置分区", "Automation configuration")
             }
-          ), tab === "agents" ? /* @__PURE__ */ import_react25.default.createElement(AgentCatalog, null) : /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react25.default.createElement(
+          )), tab === "agents" ? /* @__PURE__ */ import_react25.default.createElement(AgentCatalog, null) : /* @__PURE__ */ import_react25.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 16 } }, /* @__PURE__ */ import_react25.default.createElement(
             Section,
             {
               title: bi("可用工作流", "Available workflows"),
@@ -6562,8 +6708,8 @@ window.__ModuleLoader__.load({
                 "aria-label": bi("Workflow JSON 定义", "Workflow JSON definition"),
                 style: {
                   ...inputStyle,
-                  fontFamily: "ui-monospace,monospace",
-                  fontSize: 11
+                  fontFamily: MONO_FONT,
+                  fontSize: 12
                 }
               }
             ),
@@ -6586,7 +6732,7 @@ window.__ModuleLoader__.load({
               },
               bi("校验并发布", "Validate and publish")
             ))
-          )));
+          ))));
         }
 
         // client-src/navigation.jsx
@@ -6646,8 +6792,9 @@ window.__ModuleLoader__.load({
         }
         function WorkspaceSections() {
           const { current, group, navigate, name } = useWorkspaceNavigation();
+          const { bi } = useLanguage();
           if (group.views.length < 2) return null;
-          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-section-nav", "aria-label": name(group.id) }, group.views.map((id) => /* @__PURE__ */ import_react26.default.createElement(
+          return /* @__PURE__ */ import_react26.default.createElement("nav", { className: "laep-section-nav", "aria-label": bi(...group.label) }, group.views.map((id) => /* @__PURE__ */ import_react26.default.createElement(
             "button",
             {
               key: id,
@@ -6666,7 +6813,7 @@ window.__ModuleLoader__.load({
             {
               key: id,
               type: "button",
-              "aria-pressed": view === id,
+              "aria-current": view === id ? "page" : void 0,
               onClick: () => setView(id)
             },
             name(id)
@@ -6677,18 +6824,27 @@ window.__ModuleLoader__.load({
         var import_react27 = __toESM(require("react"), 1);
         var CSS = `
         .laep-workbench {
-            --wb-bg: #f6f7fa;
-            --wb-paper: #fff;
-            --wb-ink: var(--dsw-alias-label-primary, #192437);
-            --wb-muted: var(--dsw-alias-label-secondary, #576479);
-            --wb-line: color-mix(in srgb, var(--wb-ink) 12%, transparent);
+            --wb-bg: #f5f7fa;
+            --wb-paper: #ffffff;
+            --wb-inset: #eef2f6;
+            --wb-ink: var(--dsw-alias-label-primary, #172133);
+            --wb-muted: var(--dsw-alias-label-secondary, #556277);
+            --wb-line: color-mix(in srgb, var(--wb-ink) 11%, transparent);
+            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 18%, transparent);
             --wb-hover: color-mix(in srgb, var(--wb-ink) 5%, transparent);
-            --wb-accent: var(--dsw-alias-state-business-primary, #315cc9);
-            --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 12%, var(--wb-paper));
+            --wb-skeleton: color-mix(in srgb, var(--wb-ink) 8%, transparent);
+            --wb-accent: var(--dsw-alias-state-business-primary, #2c5cc5);
+            --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 11%, var(--wb-paper));
             --wb-attention: #9a580d;
-            --wb-error: #ad3734;
-            --wb-ok: #167651;
-            --wb-space: clamp(16px, 2.7vw, 38px);
+            --wb-attention-bg: color-mix(in srgb, var(--wb-attention) 11%, var(--wb-paper));
+            --wb-error: #b33434;
+            --wb-error-bg: color-mix(in srgb, var(--wb-error) 10%, var(--wb-paper));
+            --wb-ok: #15734e;
+            --wb-ok-bg: color-mix(in srgb, var(--wb-ok) 11%, var(--wb-paper));
+            --wb-shadow-card: 0 1px 2px rgba(15, 23, 42, .04);
+            --wb-shadow-popover: 0 8px 24px rgba(15, 23, 42, .12), 0 1px 3px rgba(15, 23, 42, .06);
+            --wb-shadow-seg: 0 1px 2px rgba(15, 23, 42, .08);
+            --wb-space: clamp(16px, 2.7vw, 36px);
             display: flex;
             flex-direction: column;
             container-type: inline-size;
@@ -6700,26 +6856,42 @@ window.__ModuleLoader__.load({
             font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
         }
         body[data-ds-dark-theme] .laep-workbench {
-            --wb-bg: #181a20;
-            --wb-paper: #20232a;
+            --wb-bg: #16181e;
+            --wb-paper: #1e2129;
+            --wb-inset: #171a21;
             --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
-            --wb-muted: var(--dsw-alias-label-secondary, #a9b2c1);
-            --wb-attention: #f2bc6e;
-            --wb-error: #f38c8a;
-            --wb-ok: #67c99b;
+            --wb-muted: var(--dsw-alias-label-secondary, #9da7b8);
+            --wb-line: color-mix(in srgb, var(--wb-ink) 10%, transparent);
+            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 18%, transparent);
+            --wb-hover: color-mix(in srgb, var(--wb-ink) 6%, transparent);
+            --wb-skeleton: color-mix(in srgb, var(--wb-ink) 9%, transparent);
+            --wb-accent: var(--dsw-alias-state-business-primary, #7aa2ff);
+            --wb-accent-bg: color-mix(in srgb, var(--wb-accent) 16%, var(--wb-paper));
+            --wb-attention: #f0b963;
+            --wb-attention-bg: color-mix(in srgb, var(--wb-attention) 13%, var(--wb-paper));
+            --wb-error: #f28482;
+            --wb-error-bg: color-mix(in srgb, var(--wb-error) 13%, var(--wb-paper));
+            --wb-ok: #5cc995;
+            --wb-ok-bg: color-mix(in srgb, var(--wb-ok) 13%, var(--wb-paper));
+            --wb-shadow-card: 0 1px 2px rgba(0, 0, 0, .24);
+            --wb-shadow-popover: 0 12px 32px rgba(0, 0, 0, .48), 0 0 0 1px var(--wb-line-strong);
+            --wb-shadow-seg: 0 1px 2px rgba(0, 0, 0, .34);
         }
         .laep-workbench *, .laep-workbench *::before, .laep-workbench *::after { box-sizing: border-box; }
         .laep-workbench button, .laep-workbench summary, .laep-workbench select { touch-action: manipulation; }
-        .laep-workbench :is(button, summary, a, input, textarea, select):focus-visible {
+        .laep-workbench :is(button, summary, a, input, textarea, select):focus-visible,
+        .laep-create-dialog :is(button, summary, a, input, textarea, select):focus-visible {
             outline: 2px solid var(--wb-accent);
             outline-offset: 2px;
         }
+
+        /* 顶部主工具栏 */
         .laep-toolbar {
             padding: 0 var(--wb-space);
-            min-height: 58px;
+            min-height: 54px;
             display: flex;
             align-items: center;
-            gap: 24px;
+            gap: 20px;
             flex: 0 0 auto;
             background: var(--wb-paper);
             border-bottom: 1px solid var(--wb-line);
@@ -6734,133 +6906,714 @@ window.__ModuleLoader__.load({
             font: inherit;
             cursor: pointer;
         }
-        .laep-brand { padding: 4px 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 730; }
-        .laep-brand-glyph { display: grid; gap: 3px; width: 18px; }
-        .laep-brand-glyph i { display: block; height: 3px; border-radius: 1px; background: var(--wb-accent); }
-        .laep-brand-glyph i:nth-child(2) { width: 73%; }
-        .laep-brand-glyph i:nth-child(3) { width: 46%; }
-        .laep-primary-nav { display: flex; align-items: center; min-width: 0; gap: 3px; }
-        .laep-primary-nav button, .laep-section-nav button { padding: 7px 11px; border-radius: 6px; color: var(--wb-muted); }
-        .laep-primary-nav button:hover, .laep-section-nav button:hover { background: var(--wb-hover); color: var(--wb-ink); }
-        .laep-primary-nav button[aria-current], .laep-section-nav button[aria-current] {
-            color: var(--wb-ink); background: var(--wb-accent-bg); font-weight: 650;
+        .laep-brand {
+            padding: 4px 2px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: .01em;
         }
-        .laep-toolbar-actions, .laep-heading-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
+        .laep-brand-glyph { display: grid; gap: 3px; width: 17px; }
+        .laep-brand-glyph i { display: block; height: 2.5px; border-radius: 1.5px; background: var(--wb-accent); }
+        .laep-brand-glyph i:nth-child(2) { width: 74%; opacity: .82; }
+        .laep-brand-glyph i:nth-child(3) { width: 48%; opacity: .64; }
+
+        /* 一级导航（顶栏胶囊） */
+        .laep-primary-nav { display: flex; align-items: center; min-width: 0; gap: 4px; }
+        .laep-primary-nav button {
+            padding: 6px 11px;
+            border-radius: 7px;
+            color: var(--wb-muted);
+            font-weight: 500;
+            transition: background-color 120ms ease-out, color 120ms ease-out;
+        }
+        .laep-primary-nav button:hover { background: var(--wb-hover); color: var(--wb-ink); }
+        .laep-primary-nav button[aria-current] {
+            color: var(--wb-ink);
+            background: var(--wb-accent-bg);
+            font-weight: 600;
+        }
+
+        .laep-toolbar-actions, .laep-heading-tools {
+            margin-inline-start: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
         .laep-utilities { position: relative; }
-        .laep-utilities summary { list-style: none; cursor: pointer; padding: 0 8px; border: 1px solid var(--wb-line); border-radius: 6px; font-size: 20px; line-height: 1.45; }
+        .laep-utilities summary {
+            list-style: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 30px;
+            height: 28px;
+            padding: 0 7px;
+            border: 1px solid var(--wb-line-strong);
+            border-radius: 7px;
+            color: var(--wb-muted);
+            background: transparent;
+            transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+        }
+        .laep-utilities summary:hover,
+        .laep-utilities[open] summary {
+            background: var(--wb-hover);
+            color: var(--wb-ink);
+            border-color: var(--wb-line-strong);
+        }
         .laep-utilities summary::-webkit-details-marker { display: none; }
-        .laep-utilities-menu { position: absolute; inset: calc(100% + 6px) 0 auto auto; display: grid; gap: 5px; min-width: 105px; padding: 6px; background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 8px; box-shadow: 0 6px 20px #0002; }
+        .laep-utilities-menu {
+            position: absolute;
+            inset: calc(100% + 6px) 0 auto auto;
+            display: grid;
+            gap: 4px;
+            min-width: 122px;
+            padding: 6px;
+            background: var(--wb-paper);
+            border: 1px solid var(--wb-line-strong);
+            border-radius: 9px;
+            box-shadow: var(--wb-shadow-popover);
+            z-index: 10;
+        }
+
+        /* 主内容滚动壳 */
         .laep-workbench-main { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
-        .laep-page { width: 100%; max-width: 1380px; margin: auto; padding: 24px var(--wb-space) 56px; }
-        .laep-page-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
-        .laep-page-heading h1, .laep-issue-title { font-size: clamp(22px, 3vw, 30px); line-height: 1.24; margin: 0; font-weight: 690; overflow-wrap: anywhere; letter-spacing: -.025em; }
-        .laep-section-nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; }
-        .laep-section-nav button { padding: 5px 10px; }
-        .laep-select { max-width: 100%; font: inherit; color: var(--wb-ink); background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 6px; padding: 5px 7px; }
-        .laep-health { color: var(--wb-muted); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+        .laep-page { width: 100%; max-width: 1380px; margin: auto; padding: 20px var(--wb-space) 56px; }
+        .laep-page-heading {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .laep-page-heading h1, .laep-issue-title {
+            font-size: clamp(20px, 2.5vw, 26px);
+            line-height: 1.26;
+            margin: 0;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+            letter-spacing: -.02em;
+        }
+
+        /* 二级导航（清晰底线页签，与一级顶栏、三级分段器拉开视觉层级） */
+        .laep-section-nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 18px;
+            margin: -4px 0 18px;
+            border-bottom: 1px solid var(--wb-line);
+        }
+        .laep-section-nav button {
+            padding: 8px 2px 9px;
+            margin-bottom: -1px;
+            border-bottom: 2px solid transparent;
+            border-radius: 0;
+            color: var(--wb-muted);
+            font-weight: 500;
+            transition: color 120ms ease-out, border-color 120ms ease-out;
+        }
+        .laep-section-nav button:hover { color: var(--wb-ink); }
+        .laep-section-nav button[aria-current] {
+            color: var(--wb-ink);
+            border-bottom-color: var(--wb-accent);
+            font-weight: 600;
+        }
+
+        /* 统一输入与下拉控件 */
+        .laep-select {
+            max-width: 100%;
+            font: inherit;
+            font-size: 13px;
+            line-height: 1.45;
+            color: var(--wb-ink);
+            background: var(--wb-paper);
+            border: 1px solid var(--wb-line-strong);
+            border-radius: 7px;
+            padding: 5px 9px;
+            transition: border-color 120ms ease-out, background-color 120ms ease-out;
+        }
+        .laep-select:hover { border-color: color-mix(in srgb, var(--wb-ink) 28%, transparent); }
+        .laep-select:focus-visible { border-color: var(--wb-accent); }
+        .laep-workbench .laep-input,
+        .laep-create-dialog .laep-input {
+            background: var(--wb-paper) !important;
+            border: 1px solid var(--wb-line-strong) !important;
+            border-radius: 7px !important;
+            color: var(--wb-ink) !important;
+            padding: 6px 10px !important;
+            line-height: 1.45 !important;
+            box-shadow: none !important;
+        }
+        .laep-workbench .laep-input:focus,
+        .laep-create-dialog .laep-input:focus {
+            border-color: var(--wb-accent) !important;
+        }
+
+        /* API 健康状态微标 */
+        .laep-health {
+            color: var(--wb-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            white-space: nowrap;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--wb-paper);
+            border: 1px solid var(--wb-line);
+        }
         .laep-health i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--wb-ok); }
-        .laep-fetch-error { border-left: 3px solid var(--wb-error); padding: 8px 12px; margin-bottom: 16px; background: var(--wb-paper); overflow-wrap: anywhere; }
-        .laep-fetch-error summary { color: var(--wb-error); cursor: pointer; }
-        .laep-toast { position: absolute; z-index: 3; bottom: 14px; right: var(--wb-space); max-width: min(480px, calc(100% - 32px)); padding: 10px 14px; background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 8px; box-shadow: 0 5px 24px #0002; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .laep-sheet { min-width: 0; padding: 18px 20px; background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 10px; }
-        .laep-sheet h2 { font-size: 15px; line-height: 1.4; margin: 0; font-weight: 680; }
-        .laep-sheet-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+        .laep-health[data-offline=true] {
+            color: var(--wb-error);
+            background: var(--wb-error-bg);
+            border-color: color-mix(in srgb, var(--wb-error) 30%, transparent);
+        }
+        .laep-health[data-offline=true] i { background: var(--wb-error); }
+
+        .laep-fetch-error {
+            border-left: 3px solid var(--wb-error);
+            border-radius: 0 8px 8px 0;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            background: var(--wb-error-bg);
+            overflow-wrap: anywhere;
+        }
+        .laep-fetch-error summary { color: var(--wb-error); cursor: pointer; font-weight: 600; }
+
+        /* 实底高对比浮层 Toast */
+        .laep-toast {
+            position: absolute;
+            z-index: 6;
+            bottom: 16px;
+            right: var(--wb-space);
+            max-width: min(460px, calc(100% - 32px));
+            padding: 10px 14px;
+            background: var(--wb-paper);
+            color: var(--wb-ink);
+            border: 1px solid var(--wb-line-strong);
+            border-left: 3px solid var(--wb-accent);
+            border-radius: 9px;
+            box-shadow: var(--wb-shadow-popover);
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            animation: laep-toast-in 150ms ease-out;
+        }
+        @keyframes laep-toast-in {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 核心卡片容器（统一全站画布节奏） */
+        .laep-sheet {
+            min-width: 0;
+            padding: 18px 20px;
+            background: var(--wb-paper);
+            border: 1px solid var(--wb-line);
+            border-radius: 11px;
+            box-shadow: var(--wb-shadow-card);
+        }
+        .laep-sheet h2 { font-size: 15px; line-height: 1.4; margin: 0; font-weight: 600; }
+        .laep-sheet-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
         .laep-muted { color: var(--wb-muted); }
-        .laep-inbox-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 18px; align-items: start; }
+
+        /* 总览双栏 */
+        .laep-inbox-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
         .laep-inbox-side { display: grid; gap: 16px; }
-        .laep-segments { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-bottom: 14px; }
-        .laep-segments button { padding: 5px 10px; color: var(--wb-muted); border-radius: 6px; }
-        .laep-segments button:hover { background: var(--wb-hover); }
-        .laep-segments button[aria-pressed=true] { background: var(--wb-hover); color: var(--wb-ink); font-weight: 650; }
-        .laep-queue-tab strong { font-size: 11px; margin-inline-start: 5px; font-variant-numeric: tabular-nums; color: var(--wb-muted); }
-        .laep-record { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 1px; text-align: start; border-top: 1px solid var(--wb-line); }
+
+        /* 三级分段控制器（柔和内凹槽 + 抬起激活胶囊） */
+        .laep-segments {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 2px;
+            padding: 3px;
+            margin-bottom: 14px;
+            background: var(--wb-inset);
+            border: 1px solid var(--wb-line);
+            border-radius: 8px;
+            max-width: 100%;
+        }
+        .laep-segments button {
+            padding: 5px 10px;
+            color: var(--wb-muted);
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
+        }
+        .laep-segments button:hover { color: var(--wb-ink); }
+        .laep-segments button[aria-pressed=true],
+        .laep-segments button[aria-current] {
+            background: var(--wb-paper);
+            color: var(--wb-ink);
+            font-weight: 600;
+            box-shadow: var(--wb-shadow-seg);
+        }
+        .laep-queue-tab strong {
+            font-size: 11px;
+            margin-inline-start: 5px;
+            font-variant-numeric: tabular-nums;
+            color: var(--wb-muted);
+            font-weight: 600;
+        }
+        .laep-queue-tab[data-alert=true] strong { color: var(--wb-attention); }
+        .laep-queue-tab[data-alert=error] strong { color: var(--wb-error); }
+
+        /* 列表行（带水平呼吸与圆角 hover 高亮） */
+        .laep-record {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: calc(100% + 20px);
+            margin-inline: -10px;
+            padding: 11px 10px;
+            border-radius: 8px;
+            text-align: start;
+            border-top: 1px solid var(--wb-line);
+            transition: background-color 120ms ease-out;
+        }
+        .laep-record:first-of-type { border-top-color: var(--wb-line); }
         button.laep-record:hover { background: var(--wb-hover); }
-        .laep-record-icon { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--wb-attention); background: color-mix(in srgb, currentColor 12%, transparent); font-size: 14px; font-weight: 660; }
-        .laep-record-icon[data-tone=failed] { color: var(--wb-error); }
-        .laep-record-icon[data-tone=active] { color: var(--wb-accent); }
+        .laep-record-icon {
+            flex: 0 0 auto;
+            display: grid;
+            place-items: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            color: var(--wb-attention);
+            background: var(--wb-attention-bg);
+            border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .laep-record-icon[data-tone=failed] {
+            color: var(--wb-error);
+            background: var(--wb-error-bg);
+        }
+        .laep-record-icon[data-tone=active] {
+            color: var(--wb-accent);
+            background: var(--wb-accent-bg);
+        }
         .laep-record-copy { display: grid; gap: 3px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
-        .laep-record-title { color: var(--wb-ink); font-weight: 640; line-height: 1.4; }
+        .laep-record-title { color: var(--wb-ink); font-weight: 600; line-height: 1.42; }
         .laep-record-meta { color: var(--wb-muted); font-size: 12px; line-height: 1.45; }
-        .laep-record-action { flex: 0 1 auto; text-align: end; color: var(--wb-accent); font-size: 12px; font-weight: 650; }
-        .laep-side-footer { border-top: 1px solid var(--wb-line); padding-top: 6px; }
-        .laep-record-trailing { color: var(--wb-muted); font-size: 16px; flex-shrink: 0; }
-        .laep-inbox-empty { min-height: 155px; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 20px 8px; text-align: center; color: var(--wb-muted); border-top: 1px solid var(--wb-line); }
-        .laep-inbox-empty strong { color: var(--wb-ink); }
-        .laep-metric-row { border-top: 1px solid var(--wb-line); padding-block: 8px; }
-        .laep-metric-row strong { font-variant-numeric: tabular-nums; font-size: 17px; }
+        .laep-record-action {
+            flex: 0 0 auto;
+            text-align: end;
+            color: var(--wb-accent);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 6px;
+            transition: background-color 120ms ease-out;
+        }
+        button.laep-record:hover .laep-record-action { background: var(--wb-accent-bg); }
+        .laep-side-footer {
+            border-top: 1px solid var(--wb-line);
+            margin-top: 4px;
+            padding-top: 10px;
+        }
+        .laep-record-trailing { color: var(--wb-muted); font-size: 15px; flex-shrink: 0; }
+        .laep-inbox-empty {
+            min-height: 148px;
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            gap: 6px;
+            padding: 20px 12px;
+            text-align: center;
+            color: var(--wb-muted);
+            border-top: 1px solid var(--wb-line);
+        }
+        .laep-inbox-empty strong { color: var(--wb-ink); font-size: 14px; }
+        .laep-metric-row { padding-block: 10px; }
+        .laep-metric-row strong {
+            font-variant-numeric: tabular-nums;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+        }
         .laep-delivery-row { flex-wrap: wrap; cursor: default; }
-        .laep-delivery-row a { color: var(--wb-accent); }
-        .laep-run-grid { display: grid; grid-template-columns: minmax(190px, .8fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+        .laep-delivery-row a { color: var(--wb-accent); text-decoration: none; font-size: 12px; }
+        .laep-delivery-row a:hover { text-decoration: underline; }
+
+        /* 主从分栏（运行 / 补丁审查 / 会话） */
+        .laep-run-grid {
+            display: grid;
+            grid-template-columns: minmax(210px, .82fr) minmax(0, 2fr);
+            gap: 18px;
+            align-items: start;
+        }
         .laep-run-list { min-width: 0; padding: 12px; }
         .laep-run-list .laep-select { width: 100%; margin-bottom: 10px; }
-        .laep-run-options { max-height: 550px; overflow-y: auto; }
-        .laep-run-option { display: grid; gap: 4px; border-radius: 6px; padding: 8px; width: 100%; text-align: start; }
+        .laep-run-options { max-height: min(68vh, 620px); overflow-y: auto; display: grid; gap: 3px; }
+        .laep-run-option {
+            display: grid;
+            gap: 5px;
+            border-radius: 8px;
+            padding: 9px 10px;
+            width: 100%;
+            text-align: start;
+            border: 1px solid transparent;
+            transition: background-color 120ms ease-out, border-color 120ms ease-out;
+        }
         .laep-run-option:hover { background: var(--wb-hover); }
-        .laep-run-option[aria-current] { background: var(--wb-accent-bg); }
-        .laep-run-option .laep-record-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
-        .laep-run-detail .laep-run-title { font-size: 20px; line-height: 1.35; margin: 7px 0 4px; overflow-wrap: anywhere; }
-        .laep-run-next { border-inline-start: 3px solid var(--wb-accent); padding: 9px 12px; background: var(--wb-hover); overflow-wrap: anywhere; }
-        .laep-run-next[data-status=waiting_human], .laep-run-next[data-status=paused] { border-color: var(--wb-attention); }
-        .laep-run-next[data-status=failed] { border-color: var(--wb-error); }
-        .laep-run-next[data-status=succeeded] { border-color: var(--wb-ok); }
+        .laep-run-option[aria-current] {
+            background: var(--wb-accent-bg);
+            border-color: color-mix(in srgb, var(--wb-accent) 32%, transparent);
+        }
+        .laep-run-option .laep-record-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 5px 10px;
+        }
+
+        .laep-run-detail .laep-run-title {
+            font-size: 20px;
+            line-height: 1.35;
+            font-weight: 700;
+            margin: 6px 0 4px;
+            overflow-wrap: anywhere;
+            letter-spacing: -.015em;
+        }
+        .laep-run-next {
+            border-inline-start: 3px solid var(--wb-accent);
+            border-radius: 0 9px 9px 0;
+            padding: 12px 14px;
+            background: var(--wb-inset);
+            border-top: 1px solid var(--wb-line);
+            border-right: 1px solid var(--wb-line);
+            border-bottom: 1px solid var(--wb-line);
+            overflow-wrap: anywhere;
+        }
+        .laep-run-next[data-status=waiting_human], .laep-run-next[data-status=paused] {
+            border-inline-start-color: var(--wb-attention);
+            background: var(--wb-attention-bg);
+        }
+        .laep-run-next[data-status=failed] {
+            border-inline-start-color: var(--wb-error);
+            background: var(--wb-error-bg);
+        }
+        .laep-run-next[data-status=succeeded] {
+            border-inline-start-color: var(--wb-ok);
+            background: var(--wb-ok-bg);
+        }
         .laep-run-next .laep-run-actions:empty { display: none; }
         .laep-run-next .laep-run-actions { margin-bottom: 0; }
-        .laep-run-output { white-space: pre-wrap; margin-block-start: 5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-        .laep-run-menu { justify-content: flex-start; }
+        .laep-run-output {
+            white-space: pre-wrap;
+            margin-block-start: 6px;
+            color: var(--wb-ink);
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            overflow: hidden;
+        }
+        .laep-run-menu {
+            justify-content: flex-start;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid var(--wb-line);
+        }
         .laep-run-menu .laep-disclosure, .laep-inline-actions { margin-block: 0; }
         .laep-inline-actions[open] { flex-basis: 100%; }
         .laep-inline-actions > div { margin-top: 8px; }
-        .laep-run-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-block: 12px; }
-        .laep-progress { display: grid; gap: 5px; color: var(--wb-muted); font-size: 12px; margin-block: 12px; }
-        .laep-progress progress { width: 100%; height: 5px; accent-color: var(--wb-accent); }
+        .laep-run-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-block: 12px; }
+
+        /* 定制进度条（替代不一致的原生 progress） */
+        .laep-progress {
+            display: grid;
+            gap: 6px;
+            color: var(--wb-muted);
+            font-size: 12px;
+            margin-block: 14px;
+        }
+        .laep-progress-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            font-variant-numeric: tabular-nums;
+        }
+        .laep-progress-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--wb-inset);
+            border: 1px solid var(--wb-line);
+            overflow: hidden;
+        }
+        .laep-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--wb-accent);
+            transition: width 220ms ease-out;
+        }
+        .laep-progress-fill[data-status=succeeded] { background: var(--wb-ok); }
+        .laep-progress-fill[data-status=waiting_human],
+        .laep-progress-fill[data-status=paused] { background: var(--wb-attention); }
+        .laep-progress-fill[data-status=failed] { background: var(--wb-error); }
+
+        /* 折叠披露区 */
         .laep-disclosure { margin-block: 12px; }
-        .laep-disclosure summary { cursor: pointer; color: var(--wb-muted); }
-        .laep-detail-stack { display: grid; gap: 14px; }
-        .laep-patch-heading { border-top: 0; padding-top: 0; }
-        .laep-patch-gate { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--wb-attention); }
-        .laep-patch-gate li[data-complete=true] { color: var(--wb-ok); }
+        .laep-disclosure summary {
+            cursor: pointer;
+            color: var(--wb-muted);
+            font-weight: 500;
+            padding: 3px 0;
+            transition: color 120ms ease-out;
+        }
+        .laep-disclosure summary:hover { color: var(--wb-ink); }
+        .laep-detail-stack { display: grid; gap: 16px; }
+
+        /* DAG 内凹工程画布与节点 */
+        .laep-dag-surface {
+            background: var(--wb-inset);
+            border: 1px solid var(--wb-line);
+            border-radius: 9px;
+            padding: 10px 12px;
+        }
+        .laep-dag-node {
+            transition: background-color 140ms ease-out, border-color 140ms ease-out, box-shadow 140ms ease-out;
+        }
+        .laep-dag-node:hover {
+            border-color: var(--wb-line-strong) !important;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, .08);
+        }
+
+        /* 补丁质量门与元信息 */
+        .laep-patch-heading { border-top: 0; padding-top: 0; margin-inline: 0; width: 100%; padding-inline: 0; }
+        .laep-patch-gate {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0 0 14px;
+            padding: 0;
+            list-style: none;
+        }
+        .laep-patch-gate li {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--wb-attention);
+            background: var(--wb-attention-bg);
+            border: 1px solid color-mix(in srgb, var(--wb-attention) 25%, transparent);
+        }
+        .laep-patch-gate li[data-complete=true] {
+            color: var(--wb-ok);
+            background: var(--wb-ok-bg);
+            border-color: color-mix(in srgb, var(--wb-ok) 25%, transparent);
+        }
         .laep-checkpoint-hint { margin: 4px 0 8px; }
         .laep-patch-content { padding-block: 8px; }
-        .laep-patch-identifiers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; }
-        .laep-patch-identifiers dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
-        .laep-item-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+        .laep-patch-identifiers {
+            display: grid;
+            grid-template-columns: max-content minmax(0, 1fr);
+            gap: 5px 14px;
+            margin: 8px 0 0;
+        }
+        .laep-patch-identifiers dt { color: var(--wb-muted); font-size: 12px; }
+        .laep-patch-identifiers dd {
+            margin: 0;
+            overflow-wrap: anywhere;
+            font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+        }
+        .laep-criteria-list {
+            display: grid;
+            grid-template-columns: max-content minmax(0, 1fr);
+            gap: 6px 14px;
+            margin: 8px 0 0;
+        }
+        .laep-criteria-list dt { font-weight: 600; font-size: 12px; color: var(--wb-ink); }
+        .laep-criteria-list dd { margin: 0; font-size: 12px; color: var(--wb-muted); line-height: 1.5; }
+
+        .laep-item-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
         .laep-list-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
         .laep-sheet > .laep-list-toolbar { margin-bottom: 14px; }
         .laep-list-toolbar input { flex: 1 1 210px; min-width: 140px; }
         .laep-list-filters { margin-block: 0; }
         .laep-list-filters[open] { flex-basis: 100%; }
         .laep-list-filters .laep-list-toolbar { margin-top: 8px; }
-        .laep-list-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--wb-line); padding-top: 10px; color: var(--wb-muted); font-variant-numeric: tabular-nums; }
-        .laep-issue-back { margin-bottom: 8px; padding: 0; color: var(--wb-accent); }
+        .laep-list-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border-top: 1px solid var(--wb-line);
+            padding-top: 12px;
+            margin-top: 4px;
+            color: var(--wb-muted);
+            font-variant-numeric: tabular-nums;
+        }
+        .laep-issue-back {
+            margin-bottom: 10px;
+            padding: 2px 0;
+            color: var(--wb-accent);
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .laep-issue-back:hover { text-decoration: underline; }
         .laep-issue-header { margin-bottom: 16px; }
         .laep-issue-header .laep-issue-title { margin-bottom: 10px; }
-        .laep-create-dialog { --wb-ink: var(--dsw-alias-label-primary, #192437); --wb-paper: var(--dsw-alias-bg-layer-2, #fff); --wb-muted: var(--dsw-alias-label-secondary, #576479); --wb-line: color-mix(in srgb, var(--wb-ink) 16%, transparent); font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--wb-ink); background: var(--wb-paper); border: 1px solid var(--wb-line); border-radius: 12px; box-sizing: border-box; width: min(540px, calc(100vw - 24px)); max-height: 90dvh; padding: 0; }
-        .laep-create-dialog::backdrop { background: #0a101c66; }
-        .laep-create-form { padding: 18px 22px; }
-        .laep-create-form h2 { margin: 0 0 16px; font-size: 19px; }
+
+        /* 骨架屏微动效 */
+        .laep-skeleton-bar {
+            background: linear-gradient(
+                90deg,
+                var(--wb-skeleton, rgba(128, 128, 128, .10)) 25%,
+                color-mix(in srgb, var(--wb-ink, #888) 14%, transparent) 50%,
+                var(--wb-skeleton, rgba(128, 128, 128, .10)) 75%
+            );
+            background-size: 220% 100%;
+            animation: laep-shimmer 1.5s ease-in-out infinite;
+        }
+        @keyframes laep-shimmer {
+            0% { background-position: 100% 0; }
+            100% { background-position: -100% 0; }
+        }
+
+        /* 原生 Portal 弹窗（显式补齐深浅双主题、--wb-accent 与三段全宽粘底布局） */
+        .laep-create-dialog {
+            --wb-ink: var(--dsw-alias-label-primary, #172133);
+            --wb-paper: var(--dsw-alias-bg-layer-2, #ffffff);
+            --wb-inset: #f2f4f8;
+            --wb-muted: var(--dsw-alias-label-secondary, #556277);
+            --wb-line: color-mix(in srgb, var(--wb-ink) 12%, transparent);
+            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 20%, transparent);
+            --wb-accent: var(--dsw-alias-state-business-primary, #2c5cc5);
+            --wb-error: #b33434;
+            font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+            color: var(--wb-ink);
+            background: var(--wb-paper);
+            border: 1px solid var(--wb-line-strong);
+            border-radius: 13px;
+            box-shadow: 0 20px 56px rgba(10, 16, 28, .28);
+            box-sizing: border-box;
+            width: min(560px, calc(100vw - 24px));
+            max-height: 90dvh;
+            padding: 0;
+            overflow: hidden;
+        }
+        body[data-ds-dark-theme] .laep-create-dialog {
+            --wb-ink: var(--dsw-alias-label-primary, #edf0f6);
+            --wb-paper: var(--dsw-alias-bg-layer-2, #1e2129);
+            --wb-inset: #16181e;
+            --wb-muted: var(--dsw-alias-label-secondary, #9da7b8);
+            --wb-line: color-mix(in srgb, var(--wb-ink) 11%, transparent);
+            --wb-line-strong: color-mix(in srgb, var(--wb-ink) 20%, transparent);
+            --wb-accent: var(--dsw-alias-state-business-primary, #7aa2ff);
+            --wb-error: #f28482;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, .62);
+        }
+        .laep-create-dialog *, .laep-create-dialog *::before, .laep-create-dialog *::after {
+            box-sizing: border-box;
+        }
+        .laep-create-dialog::backdrop {
+            background: rgba(8, 12, 22, .56);
+            backdrop-filter: blur(2px);
+        }
+        .laep-create-form {
+            display: flex;
+            flex-direction: column;
+            max-height: 90dvh;
+        }
+        .laep-create-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 22px 14px;
+            border-bottom: 1px solid var(--wb-line);
+            flex: 0 0 auto;
+        }
+        .laep-create-head h2 { margin: 0; font-size: 17px; font-weight: 650; }
+        .laep-create-close {
+            background: transparent;
+            border: 0;
+            color: var(--wb-muted);
+            cursor: pointer;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            font-size: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .laep-create-close:hover { background: var(--wb-line); color: var(--wb-ink); }
+        .laep-create-body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 16px 22px;
+        }
         .laep-create-form label > .laep-select { display: block; width: 100%; box-sizing: border-box; }
-        .laep-create-form textarea { resize: vertical; }
+        .laep-create-form textarea { resize: vertical; min-height: 76px; }
         .laep-create-form :is(input, textarea)::placeholder { color: var(--wb-muted); opacity: 1; }
         .laep-create-fields { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-        .laep-create-fields > * { flex: 1 1 108px; min-width: 0; }
-        .laep-create-start { display: flex; align-items: center; gap: 6px; margin: 10px 0; }
-        .laep-create-advanced { border-top: 1px solid var(--wb-line); padding-top: 9px; }
-        .laep-create-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; background: var(--wb-paper); border-top: 1px solid var(--wb-line); padding-block: 10px; }
-        .laep-create-error { color: var(--dsw-alias-state-error-primary, #b4272b); margin-block: 8px; overflow-wrap: anywhere; }
-        @container (max-width: 830px) {
+        .laep-create-fields > * { flex: 1 1 112px; min-width: 0; }
+        .laep-create-start { display: flex; align-items: center; gap: 7px; margin: 10px 0; cursor: pointer; }
+        .laep-create-start input { accent-color: var(--wb-accent); }
+        .laep-create-advanced { border-top: 1px solid var(--wb-line); padding-top: 10px; margin-top: 10px; }
+        .laep-create-actions {
+            flex: 0 0 auto;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            background: var(--wb-paper);
+            border-top: 1px solid var(--wb-line);
+            padding: 12px 22px;
+        }
+        .laep-create-error {
+            color: var(--wb-error);
+            margin-block: 8px;
+            overflow-wrap: anywhere;
+            font-size: 12px;
+        }
+
+        @container (max-width: 860px) {
             .laep-inbox-grid { grid-template-columns: 1fr; }
         }
-        @container (max-width: 660px) {
+        @container (max-width: 680px) {
             .laep-run-grid { grid-template-columns: 1fr; }
-            .laep-run-options { max-height: 195px; }
-            .laep-toolbar { gap: 9px; }
-            .laep-primary-nav button { padding-inline: 7px; }
+            .laep-run-options { max-height: 210px; }
+            .laep-toolbar { gap: 10px; }
+            .laep-primary-nav button { padding-inline: 8px; }
         }
-        @container (max-width: 440px) {
-            .laep-toolbar { flex-wrap: wrap; min-height: 0; padding-block: 7px; }
+        @container (max-width: 560px) {
+            .laep-toolbar { flex-wrap: wrap; min-height: 0; padding-block: 8px; row-gap: 6px; }
             .laep-toolbar-actions { order: 0; }
             .laep-primary-nav { order: 1; flex-basis: 100%; }
-            .laep-sheet { padding: 13px; }
+        }
+        @container (max-width: 440px) {
+            .laep-sheet { padding: 14px; }
+            .laep-record { margin-inline: -6px; padding-inline: 6px; width: calc(100% + 12px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .laep-workbench *, .laep-create-dialog * { transition: none !important; animation: none !important; }
         }
         `;
         function WorkbenchStyles() {
@@ -6912,6 +7665,21 @@ window.__ModuleLoader__.load({
           (0, import_react28.useEffect)(() => {
             if (main.current) main.current.scrollTop = 0;
           }, [view, selectedWorkItem]);
+          (0, import_react28.useEffect)(() => {
+            const closeOnOutside = (event) => {
+              const menu = utilities.current;
+              if (menu?.open && !menu.contains(event.target)) menu.open = false;
+            };
+            const closeOnEscape = (event) => {
+              if (event.key === "Escape" && utilities.current?.open) utilities.current.open = false;
+            };
+            document.addEventListener("pointerdown", closeOnOutside);
+            document.addEventListener("keydown", closeOnEscape);
+            return () => {
+              document.removeEventListener("pointerdown", closeOnOutside);
+              document.removeEventListener("keydown", closeOnEscape);
+            };
+          }, []);
           return /* @__PURE__ */ import_react28.default.createElement("div", { ref: panelRef, className: "laep-panel laep-workbench" }, /* @__PURE__ */ import_react28.default.createElement(LaepStyles, null), /* @__PURE__ */ import_react28.default.createElement(WorkbenchStyles, null), /* @__PURE__ */ import_react28.default.createElement("header", { className: "laep-toolbar" }, /* @__PURE__ */ import_react28.default.createElement(
             "button",
             {
@@ -6928,7 +7696,19 @@ window.__ModuleLoader__.load({
               title: bi("工作台选项", "Workbench options"),
               "aria-label": bi("工作台选项", "Workbench options")
             },
-            "⋯"
+            /* @__PURE__ */ import_react28.default.createElement(
+              "svg",
+              {
+                width: "15",
+                height: "15",
+                viewBox: "0 0 16 16",
+                fill: "currentColor",
+                "aria-hidden": "true"
+              },
+              /* @__PURE__ */ import_react28.default.createElement("circle", { cx: "3.2", cy: "8", r: "1.35" }),
+              /* @__PURE__ */ import_react28.default.createElement("circle", { cx: "8", cy: "8", r: "1.35" }),
+              /* @__PURE__ */ import_react28.default.createElement("circle", { cx: "12.8", cy: "8", r: "1.35" })
+            )
           ), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-utilities-menu" }, /* @__PURE__ */ import_react28.default.createElement(
             PrimButton,
             {
@@ -6951,12 +7731,21 @@ window.__ModuleLoader__.load({
           ))), /* @__PURE__ */ import_react28.default.createElement(
             PrimButton,
             {
-              variant: view === "dash" && data.cc?.counts?.work_items > 0 ? "outline" : "primary",
+              variant: group.id === "dash" || group.id === "issues" ? "primary" : "outline",
               onClick: () => setCreating(true)
             },
             /* @__PURE__ */ import_react28.default.createElement("span", { "aria-hidden": "true" }, "＋"),
             t("newWorkItem")
-          ))), /* @__PURE__ */ import_react28.default.createElement("main", { ref: main, className: "laep-workbench-main" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page" }, /* @__PURE__ */ import_react28.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page-heading" }, /* @__PURE__ */ import_react28.default.createElement("h1", null, isIssue ? t("detail") : name(current)), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-heading-tools" }, view === "dash" && health?.ok && /* @__PURE__ */ import_react28.default.createElement("span", { className: "laep-health", title: t("apiLiveness") }, /* @__PURE__ */ import_react28.default.createElement("i", { "aria-hidden": "true" }), bi("API 已连接", "API connected")), packs.length > 1 && (group.id === "issues" || view === "workflows") && /* @__PURE__ */ import_react28.default.createElement(
+          ))), /* @__PURE__ */ import_react28.default.createElement("main", { ref: main, className: "laep-workbench-main" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page" }, /* @__PURE__ */ import_react28.default.createElement(WorkspaceSections, null), (!isIssue || !issueDetail) && /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-page-heading" }, /* @__PURE__ */ import_react28.default.createElement("h1", null, isIssue ? t("detail") : name(current)), /* @__PURE__ */ import_react28.default.createElement("div", { className: "laep-heading-tools" }, view === "dash" && health && /* @__PURE__ */ import_react28.default.createElement(
+            "span",
+            {
+              className: "laep-health",
+              "data-offline": health.ok ? void 0 : "true",
+              title: t("apiLiveness")
+            },
+            /* @__PURE__ */ import_react28.default.createElement("i", { "aria-hidden": "true" }),
+            health.ok ? bi("API 已连接", "API connected") : bi("API 暂不可用", "API unavailable")
+          ), packs.length > 1 && (group.id === "issues" || view === "workflows") && /* @__PURE__ */ import_react28.default.createElement(
             "select",
             {
               className: "laep-select",
@@ -6966,7 +7755,7 @@ window.__ModuleLoader__.load({
             },
             /* @__PURE__ */ import_react28.default.createElement("option", { value: "all" }, bi("全部领域", "All domains")),
             packs.map((pack) => /* @__PURE__ */ import_react28.default.createElement("option", { key: pack.id, value: pack.id }, pack.name))
-          ))), failures.length > 0 && /* @__PURE__ */ import_react28.default.createElement("details", { className: "laep-fetch-error" }, /* @__PURE__ */ import_react28.default.createElement("summary", null, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react28.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react28.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react28.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react28.default.createElement(OperationsNav, null), loading ? /* @__PURE__ */ import_react28.default.createElement(Skeleton, { rows: 5, height: 18 }) : view === "issues" ? /* @__PURE__ */ import_react28.default.createElement(import_react28.default.Fragment, null, /* @__PURE__ */ import_react28.default.createElement("div", { hidden: isIssue }, /* @__PURE__ */ import_react28.default.createElement(IssueList, null)), isIssue && /* @__PURE__ */ import_react28.default.createElement(IssueDetail, { key: selectedWorkItem })) : Screen && /* @__PURE__ */ import_react28.default.createElement(Screen, { key: view }))), toast && /* @__PURE__ */ import_react28.default.createElement("div", { role: "status", className: "laep-toast" }, toast), /* @__PURE__ */ import_react28.default.createElement(CreateWorkItem, null));
+          ))), failures.length > 0 && /* @__PURE__ */ import_react28.default.createElement("details", { className: "laep-fetch-error" }, /* @__PURE__ */ import_react28.default.createElement("summary", null, bi("部分数据加载失败", "Some data could not be loaded")), /* @__PURE__ */ import_react28.default.createElement("ul", null, failures.map((failure) => /* @__PURE__ */ import_react28.default.createElement("li", { key: failure }, failure))), /* @__PURE__ */ import_react28.default.createElement(PrimButton, { onClick: () => refresh() }, bi("重新加载", "Reload data"))), current === "operations" && /* @__PURE__ */ import_react28.default.createElement(OperationsNav, null), loading ? /* @__PURE__ */ import_react28.default.createElement(Skeleton, { rows: 5, height: 18 }) : view === "issues" ? /* @__PURE__ */ import_react28.default.createElement(import_react28.default.Fragment, null, /* @__PURE__ */ import_react28.default.createElement("div", { hidden: isIssue }, /* @__PURE__ */ import_react28.default.createElement(IssueList, null)), isIssue && /* @__PURE__ */ import_react28.default.createElement(IssueDetail, { key: selectedWorkItem })) : Screen && /* @__PURE__ */ import_react28.default.createElement(Screen, { key: view }))), /* @__PURE__ */ import_react28.default.createElement("div", { role: "status", "aria-live": "polite", className: toast ? "laep-toast" : void 0, hidden: !toast }, toast || ""), /* @__PURE__ */ import_react28.default.createElement(CreateWorkItem, null));
         }
 
         // client-src/entry.jsx

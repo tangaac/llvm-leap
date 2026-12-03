@@ -85,17 +85,25 @@ function PrimButton({
 }) {
     const { primitives } = useHost();
     const content = busy ? '…' : children;
+    const dangerStyle =
+        variant === 'danger'
+            ? {
+                  color: T.err,
+                  borderColor: 'color-mix(in srgb, var(--wb-error, #ad3734) 42%, transparent)',
+                  background: 'color-mix(in srgb, var(--wb-error, #ad3734) 10%, transparent)',
+              }
+            : null;
     if (primitives?.Button) {
         return (
             <primitives.Button
                 {...attributes}
-                variant={variant === 'text' ? 'ghost' : variant}
+                variant={variant === 'text' ? 'ghost' : variant === 'danger' ? 'outline' : variant}
                 size="sm"
                 type={type}
                 disabled={disabled || !!busy}
                 onClick={onClick}
                 title={title}
-                style={style}
+                style={dangerStyle ? { ...dangerStyle, ...(style || {}) } : style}
             >
                 {content}
             </primitives.Button>
@@ -133,11 +141,12 @@ function Dot({ color, size = 7, pulse = false }) {
     );
 }
 
-// 状态胶囊：颜色 + 字形双编码，全部查 STATUS_META 单真源。
+// 状态胶囊：颜色 + 字形 + 语义微染底三层低噪双编码，全部查 STATUS_META 单真源。
 function Pill({ s, color, title, label }) {
     const { statusLabel } = useLanguage();
     const meta = STATUS_META[s];
     const tone = color || meta?.color || T.fg2;
+    const isNeutral = tone === T.idle || tone === T.fg2 || tone === T.fg3;
     return (
         <span
             title={title}
@@ -146,11 +155,19 @@ function Pill({ s, color, title, label }) {
                 alignItems: 'center',
                 gap: 5,
                 fontSize: 11,
+                fontWeight: 500,
                 lineHeight: 1.4,
-                padding: '1px 8px',
-                borderRadius: 10,
-                background: T.surfaceInset,
-                color: T.fg2,
+                padding: '2px 8px',
+                borderRadius: 999,
+                background: isNeutral
+                    ? T.surfaceInset
+                    : `color-mix(in srgb, ${tone} 13%, transparent)`,
+                border: `1px solid ${
+                    isNeutral
+                        ? T.hairline
+                        : `color-mix(in srgb, ${tone} 28%, transparent)`
+                }`,
+                color: isNeutral ? T.fg2 : tone,
                 whiteSpace: 'nowrap',
             }}
         >
@@ -170,6 +187,7 @@ function PriorityChip({ priority, size = 'sm' }) {
     const { priorityLabel, priorityDesc } = useLanguage();
     const meta = PRIORITY_META[priority] ?? PRIORITY_META.P2;
     const isMd = size === 'md';
+    const isLow = priority === 'P3';
     return (
         <span
             title={priorityDesc(priority)}
@@ -177,7 +195,14 @@ function PriorityChip({ priority, size = 'sm' }) {
                 display: 'inline-flex',
                 gap: 5,
                 alignItems: 'center',
-                background: T.surfaceInset,
+                background: isLow
+                    ? T.surfaceInset
+                    : `color-mix(in srgb, ${meta.color} 12%, transparent)`,
+                border: `1px solid ${
+                    isLow
+                        ? T.hairline
+                        : `color-mix(in srgb, ${meta.color} 28%, transparent)`
+                }`,
                 borderRadius: 999,
                 padding: isMd ? '3px 10px' : '2px 8px',
                 color: meta.color,
@@ -198,8 +223,9 @@ function TagChip({ tag, compact = false }) {
                 borderRadius: 999,
                 background: T.surfaceInset,
                 color: T.fg2,
-                padding: compact ? '1px 7px' : '2px 8px',
+                padding: compact ? '2px 8px' : '2px 9px',
                 ...TYPO.label,
+                fontWeight: 500,
             }}
         >
             {tag}
@@ -227,19 +253,21 @@ function TabBar({ tabs, active, onChange, label }) {
                         type="button"
                         role="tab"
                         aria-selected={selected}
+                        tabIndex={selected ? 0 : -1}
                         onClick={() => onChange(id)}
-                        className="laep-focus laep-hover"
+                        className="laep-focus"
                         style={{
                             background: 'transparent',
                             border: 'none',
                             borderBottom: `2px solid ${selected ? T.accent : 'transparent'}`,
                             marginBottom: -1,
-                            padding: '7px 0 6px',
+                            padding: '8px 2px 8px',
                             font: 'inherit',
                             ...TYPO.body,
-                            fontWeight: selected ? 600 : 400,
+                            fontWeight: selected ? 600 : 500,
                             color: selected ? T.fg : T.fg2,
                             cursor: 'pointer',
+                            transition: 'color 120ms ease-out, border-color 120ms ease-out',
                         }}
                     >
                         {text}
@@ -296,12 +324,14 @@ function Card({ title, extra, children, style, variant = 'surface' }) {
                     background: 'transparent',
                     border: `1px solid ${T.hairline}`,
                     borderRadius: R.card,
-                    padding: 14,
+                    padding: 16,
                 }
               : {
                     background: T.surface,
+                    border: `1px solid ${T.hairline}`,
                     borderRadius: R.card,
-                    padding: 14,
+                    padding: '16px 18px',
+                    boxShadow: 'var(--wb-shadow-card, none)',
                 };
     return (
         <div style={{ minWidth: 0, ...shell, ...(style || {}) }}>
@@ -311,7 +341,7 @@ function Card({ title, extra, children, style, variant = 'surface' }) {
                         display: 'flex',
                         alignItems: 'baseline',
                         gap: 8,
-                        marginBottom: 10,
+                        marginBottom: 12,
                     }}
                 >
                     <span style={TYPO.sectionTitle}>{title}</span>
@@ -333,8 +363,11 @@ function KpiStrip({ children, columns = 5, style }) {
             style={{
                 display: 'grid',
                 gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                borderTop: `1px solid ${T.border}`,
-                borderBottom: `1px solid ${T.border}`,
+                gap: 1,
+                background: T.hairline,
+                border: `1px solid ${T.hairline}`,
+                borderRadius: R.card,
+                overflow: 'hidden',
                 ...(style || {}),
             }}
         >
@@ -343,9 +376,9 @@ function KpiStrip({ children, columns = 5, style }) {
                     ? React.cloneElement(child, {
                           key: child.key ?? index,
                           style: {
+                              background: T.surface,
+                              borderRight: 'none',
                               ...(child.props.style ?? {}),
-                              borderRight:
-                                  index === items.length - 1 ? 'none' : `1px solid ${T.border}`,
                           },
                       })
                     : child,
@@ -360,26 +393,25 @@ function Kpi({ label, value, accent, hint, onClick, style }) {
             <div style={{ ...TYPO.label, color: T.fg3 }}>{label}</div>
             <div
                 style={{
-                    fontSize: 24,
+                    fontSize: 25,
                     lineHeight: 1.2,
-                    fontWeight: 600,
+                    fontWeight: 700,
                     letterSpacing: -0.5,
                     color: accent || T.fg,
                     fontVariantNumeric: 'tabular-nums',
-                    marginTop: 2,
+                    marginTop: 4,
                 }}
             >
                 {value}
             </div>
-            {hint && <div style={{ ...TYPO.meta, color: T.fg3, marginTop: 1 }}>{hint}</div>}
+            {hint && <div style={{ ...TYPO.meta, color: T.fg3, marginTop: 2 }}>{hint}</div>}
         </>
     );
     const box = {
         textAlign: 'left',
-        background: 'transparent',
+        background: T.surface,
         border: 'none',
-        borderRight: `1px solid ${T.border}`,
-        padding: '10px 14px',
+        padding: '13px 16px',
         color: T.fg,
         font: 'inherit',
         minWidth: 0,
@@ -509,7 +541,15 @@ function TimelineEvent({ event, tasks }) {
                 paddingBottom: 10,
             }}
         >
-            <span style={{ paddingTop: 4 }}>
+            <span
+                style={{
+                    paddingTop: 5,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    position: 'relative',
+                    zIndex: 1,
+                }}
+            >
                 <Dot color={event.tone} size={9} />
             </span>
             <div style={{ minWidth: 0 }}>
@@ -687,10 +727,10 @@ function Skeleton({ rows = 3, height = 14, style }) {
             {Array.from({ length: rows }, (_, index) => (
                 <div
                     key={index}
+                    className="laep-skeleton-bar"
                     style={{
                         height,
                         borderRadius: R.chip,
-                        background: T.skeleton,
                         width: `${100 - index * 12}%`,
                     }}
                 />

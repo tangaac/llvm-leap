@@ -8,10 +8,29 @@ const main = document.querySelector('#page');
 const title = document.querySelector('#page-title');
 const feedback = document.querySelector('#feedback');
 const language = document.querySelector('#language');
+const themeButton = document.querySelector('#theme');
 const refresh = document.querySelector('#refresh');
 const filters = { query: '', status: '' };
 let locale = createLocale(localStorage.getItem('laep-lang'));
 let request;
+
+const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(mode, persist = false) {
+    document.documentElement.dataset.theme = mode;
+    themeButton.textContent = locale.t(mode === 'dark' ? 'themeLight' : 'themeDark');
+    if (persist) localStorage.setItem('laep-theme', mode);
+}
+applyTheme(localStorage.getItem('laep-theme') ?? (themeMedia.matches ? 'dark' : 'light'));
+themeMedia.addEventListener('change', (event) => {
+    if (!localStorage.getItem('laep-theme'))
+        applyTheme(event.matches ? 'dark' : 'light');
+});
+themeButton.addEventListener('click', () => {
+    applyTheme(
+        document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark',
+        true,
+    );
+});
 
 function locationState() {
     const [name, ...encodedParts] = location.hash.slice(1).split('/');
@@ -47,6 +66,9 @@ function translateChrome({ page, heading }) {
     }
     title.textContent = t(heading);
     language.textContent = lang === 'zh' ? 'EN' : '中文';
+    themeButton.textContent = t(
+        document.documentElement.dataset.theme === 'dark' ? 'themeLight' : 'themeDark',
+    );
 }
 
 function notify(message, error = false) {
