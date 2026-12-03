@@ -7,9 +7,10 @@ assert.deepEqual(
     steps.map((step) => step.isError),
     [false, false, false, false],
 );
+// v4：publish_mr 在未配置 GitLab 的验收环境按设计停待人工（投递意图已登记）。
 assert.deepEqual(
     run.tasks.map((task) => task.status),
-    ['succeeded', 'succeeded', 'succeeded', 'succeeded', 'pending'],
+    ['succeeded', 'succeeded', 'succeeded', 'waiting_human', 'pending'],
 );
 
 const calls = read('./model.log').trim().split('\n').map(JSON.parse);
@@ -24,7 +25,7 @@ for (const task of roles) {
     const modelCalls = calls.filter((call) => call.type === task.task_type);
     const implementation = task.task_type === 'implementation';
     const expectedTools = ['laep_list_source', 'laep_read_source', 'structured_output'];
-    if (implementation) expectedTools.push('laep_write_source');
+    if (implementation) expectedTools.push('laep_write_source', 'laep_build_test');
     assert.ok(modelCalls.length >= 3);
     for (const call of modelCalls)
         assert.deepEqual(call.names.toSorted(), expectedTools.toSorted());
@@ -42,9 +43,13 @@ for (const task of roles) {
 }
 assert.equal(read('./worktree/llvm/test/fperm.txt'), 'baseline\n');
 assert.equal(read('./llvm/llvm/test/fperm.txt'), 'baseline\n');
-assert.equal(run.tasks[2].patchset_id, run.tasks[3].patchset_id);
-assert.equal(run.tasks[2].patchset_id, run.patchset_id);
+assert.equal(run.tasks[1].patchset_id, run.tasks[2].patchset_id);
+assert.equal(run.tasks[1].patchset_id, run.patchset_id);
+// v4：实现 gate 证据（build_and_lit）由平台捕获并附在实现输出上，与 PatchSet
+// 同事务绑定质检（ADR-004）。
+assert.equal(run.tasks[1].output.build_gate.status, 'passed');
+assert.ok(run.tasks[1].output.build_gate.evidence.length >= 1);
 console.log(
-    'DSH Web: three independent role sessions, read-only denials, attempt-only write and PatchSet review passed.',
+    'DSH Web: three independent role sessions, read-only denials, attempt-only write, platform-captured build gate and PatchSet review passed.',
 );
 console.log('Fixture Run:', run.id);

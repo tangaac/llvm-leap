@@ -22,7 +22,10 @@ export function loadRelease(definition, packRegistry = defaultPackRegistry()) {
     if (!id) return null;
     const entry = packRegistry.releaseEntry(id);
     assert(entry && entry.contract, `unsupported workflow release ${id}`);
-    const root = entry.rootUrl ?? new URL(`./releases/${id}/`, import.meta.url);
+    // 破坏性更新（2026-12-03）：旧 platform/workflows/releases/ 树已删除，
+    // Domain Pack 必须显式提供 rootUrl，不再有隐式回退目录。
+    assert(entry.rootUrl, `pack entry for ${id} must declare rootUrl`);
+    const root = entry.rootUrl;
     const read = (file) => readFileSync(new URL(file, root), 'utf8');
     const manifest = JSON.parse(read('manifest.json'));
     assert(

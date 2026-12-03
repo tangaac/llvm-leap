@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { captureWorktreePatch, withTaskWorkspace } from '../platform/runtime/git-snapshot.js';
-import { verifyLlvmPatch } from '../platform/runtime/llvm-verifier.js';
+import { verifyLlvmPatch } from '../platform/packs/llvm/verifier.js';
 const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 let root, main, worktree, base;
 before(() => {

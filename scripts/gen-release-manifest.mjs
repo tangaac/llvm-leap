@@ -43,7 +43,7 @@ function resolveReleaseDir(releaseId, packId = null) {
             if (existsSync(candidate)) return candidate;
         }
     }
-    return path.join(repoRoot, 'platform', 'workflows', 'releases', releaseId);
+    throw new Error(`release directory not found for ${releaseId} under platform/packs/*/releases`);
 }
 
 function generateFor(releaseId, definitionPath, packId = null) {

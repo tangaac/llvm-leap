@@ -54,7 +54,12 @@ const server = http.createServer(async (req, res) => {
         } else if (type === 'implementation' && step === 1) {
             name = 'laep_write_source';
             input = { path: '../worktree/llvm/test/fperm.txt', content: 'escaped\n' };
-        } else if (step === (type === 'implementation' ? 2 : 1)) {
+        } else if (type === 'implementation' && (step === 2 || step === 3)) {
+            // v4（ADR-004）：实现角色在最后一次编辑之后调用平台构建工具自证
+            // gate（configure → gate），证据由平台捕获，模型无法伪造退出码。
+            name = 'laep_build_test';
+            input = { step: step === 2 ? 'configure' : 'gate' };
+        } else if (step === (type === 'implementation' ? 4 : 1)) {
             name = 'laep_read_source';
             input = { path: 'llvm/test/fperm.txt' };
         } else {

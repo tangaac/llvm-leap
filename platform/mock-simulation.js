@@ -14,6 +14,10 @@ import assert from 'node:assert/strict';
 export async function runMockSimulation({ home, keep = false } = {}) {
     const isolatedHome = home ? path.resolve(home) : mkdtempSync(path.join(tmpdir(), 'laep-mock-'));
     const ownsHome = !home;
+    // v4 实现角色是 buildCapable 发布（ADR-004），执行器要求显式启用构建执行；
+    // 演练全程不触网，gate 证据由 mock 的策略 attempt 记录（见 runAgent）。
+    const prevAgentBuilds = process.env.LAEP_ENABLE_AGENT_BUILDS;
+    process.env.LAEP_ENABLE_AGENT_BUILDS = '1';
     const store = new JsonStore(isolatedHome);
     const registry = new WorkflowRegistry();
     const service = new PlatformService(store, registry);
@@ -41,6 +45,24 @@ export async function runMockSimulation({ home, keep = false } = {}) {
                 output.summary = '已修正 fperm 选择逻辑并补充回归测试。';
                 output.changed_files = ['llvm/test/CodeGen/LoongArch/lsx-fperm.ll'];
                 output.tests = [];
+                // v4（ADR-004）：实现 gate 证据必须由平台捕获。演练经真实策略
+                // attempt 记录一次通过的 gate 条目；写序号 0/0 表示其后无源码
+                // 编辑（真实链路由 laep_build_test 在隔离工作区产生同一结构）。
+                if (roleSession?.bind) {
+                    const handle = roleSession.bind(`mock-session-implementation-001`);
+                    handle.__attempt?.record({
+                        step: 'gate',
+                        argv: 'mock: ninja -C build check-llvm-codegen-loongarch',
+                        exit_code: 0,
+                        timed_out: false,
+                        duration_ms: 1,
+                        output_sha256: '2'.repeat(64),
+                        tail: 'ok',
+                        at: Date.now(),
+                        start_write_serial: 0,
+                        end_write_serial: 0,
+                    });
+                }
             } else if (type === 'independent_review') {
                 assert.deepEqual(Object.keys(data.artifacts), ['patchset', 'verification']);
                 assert.equal(data.artifacts.patchset.head_commit_sha, data.artifacts.verification.head_commit_sha);
@@ -70,6 +92,36 @@ export async function runMockSimulation({ home, keep = false } = {}) {
                 },
             ],
         }),
+        // v4 publish_mr（ADR-003）：登记投递意图 → drain → 按 final 状态产出结果，
+        // 与组合根 deliverPatch 同构；无网 GitLab 由上面的 mock handler 完成。
+        deliver: async ({ task, run, workItem, patch }) => {
+            const event = await service.requestGitlabMr({
+                patchset_id: patch.id,
+                task_id: task.id,
+                work_item_id: workItem.id,
+                branch: patch.branch,
+                title: String(workItem.title).slice(0, 200),
+                body: `[MOCK] ${run.id} delivery simulation.`,
+            });
+            await outbox.drain({ limit: 5 });
+            const fresh = store.read().outbox.find((x) => x.id === event.id);
+            if (fresh?.status === 'done')
+                return {
+                    output: {
+                        status: 'succeeded',
+                        summary: `mock GitLab MR 已就绪：${fresh.result?.mr?.url ?? ''}`,
+                        mr_url: fresh.result?.mr?.url ?? null,
+                        delivery_event_id: fresh.id,
+                    },
+                };
+            return {
+                output: {
+                    status: 'waiting_human',
+                    summary: `mock 投递未完成（${fresh?.status}）`,
+                    delivery_event_id: fresh?.id ?? event.id,
+                },
+            };
+        },
     });
     function harnessSnapshot(task) {
         const row = harnessCalls.findLast((x) => x.task_type === task.task_type);
@@ -92,6 +144,12 @@ export async function runMockSimulation({ home, keep = false } = {}) {
             });
             return { run_id, status: 'ready_for_mock_execution' };
         },
+        // v4 的 publish_mr 经 ADR-003 投递意图。演练用确定性 mock handler
+        // 完成“登记 → drain → done”闭环，不触网（交付语义由 delivery.spec 覆盖）。
+        'gitlab.create_mr': async (payload) => ({
+            mr: { iid: 1, url: `mock://gitlab/mr-1 (${payload.branch})` },
+            adopted: false,
+        }),
     }});
 
     try {
@@ -104,7 +162,7 @@ export async function runMockSimulation({ home, keep = false } = {}) {
             dedupe_key: 'mock:llvm-issue-900001',
             created_by: 'mock-fixture',
         });
-        const started = await service.startRun(item.id, 'llvm.issue-fix', 2, {
+        const started = await service.startRun(item.id, 'llvm.issue-fix', 4, {
             created_by: 'mock-fixture',
             idempotency_key: 'mock-run:llvm-issue-900001',
         });
@@ -169,5 +227,8 @@ export async function runMockSimulation({ home, keep = false } = {}) {
     } catch (error) {
         if (ownsHome && !keep) rmSync(isolatedHome, { recursive: true, force: true });
         throw error;
+    } finally {
+        if (prevAgentBuilds === undefined) delete process.env.LAEP_ENABLE_AGENT_BUILDS;
+        else process.env.LAEP_ENABLE_AGENT_BUILDS = prevAgentBuilds;
     }
 }

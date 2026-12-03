@@ -25,7 +25,7 @@ trap cleanup EXIT
 
 export DSH_HOME="$root/dsh" LAEP_HOME="$root/laep"
 export LAEP_LLVM_CHECKOUT="$root/llvm" DEEPSEEK_API_KEY=synthetic-fixture-key
-export LAEP_ENABLE_AGENT_WRITES=1 LAEP_ENABLE_LOCAL_VERIFICATION=1 LAEP_LIT_TARGET=check-llvm
+export LAEP_ENABLE_AGENT_WRITES=1 LAEP_ENABLE_AGENT_BUILDS=1 LAEP_ENABLE_LOCAL_VERIFICATION=1 LAEP_LIT_TARGET=check-llvm
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 mkdir -p "$DSH_HOME/profiles/web/node_modules" "$LAEP_LLVM_CHECKOUT/llvm/test"
 ln -s "$repo" "$DSH_HOME/profiles/web/node_modules/dsh-llvm-issue-workflow"

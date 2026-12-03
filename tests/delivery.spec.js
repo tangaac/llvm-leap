@@ -11,10 +11,11 @@ import { configureLaepHome, getRuntime } from '../platform/runtime.js';
 
 let home, store, registry, service;
 
-// 推进一个 v3 run 直到 publish_mr 就绪（triage→implement→verify→review 全部成功）。
+// 推进一个 v4 run 直到 publish_mr 就绪（triage→implement→review 全部成功）。
 // 直接走 claim/finish，绕过 agent 执行器 —— 证据绑定与 release 契约校验仍在。
+// v4（ADR-004）：验证折叠进实现任务，gate 证据与 PatchSet 同事务绑定。
 async function driveToPublishMr(item, run, tasks) {
-    const [triage, impl, verify, review] = tasks;
+    const [triage, impl, review, publishMr] = tasks;
     let claimed = await service.claimNextTask(run.id);
     assert.equal(claimed.id, triage.id);
     await service.finishTask(claimed.id, claimed.lease_id, 'succeeded', {
@@ -43,25 +44,20 @@ async function driveToPublishMr(item, run, tasks) {
                 insertions: 1,
                 deletions: 0,
             },
-        });
-    claimed = await service.claimNextTask(run.id);
-    assert.equal(claimed.id, verify.id);
-    const patch = claimed.patchset;
-    await service.finishTask(claimed.id, claimed.lease_id, 'succeeded',
-        { output: { status: 'succeeded', summary: 'verified' } },
-        {
             check: {
                 status: 'passed',
-                head_commit_sha: patch.head_commit_sha,
-                command: 'ninja check',
+                check_type: 'build_and_lit',
+                head_commit_sha: 'head456',
+                command: 'ninja -C build check-llvm',
                 exit_code: 0,
                 environment_fingerprint: 'test-env',
-                evidence: ['build log'],
-                summary: 'passed',
+                evidence: [{ step: 'gate', command: 'ninja -C build check-llvm', exit_code: 0 }],
+                summary: 'gate passed after final edit',
             },
         });
     claimed = await service.claimNextTask(run.id);
     assert.equal(claimed.id, review.id);
+    const patch = claimed.patchset;
     await service.finishTask(claimed.id, claimed.lease_id, 'succeeded',
         { output: { status: 'succeeded', summary: 'reviewed', findings: [] } },
         {
@@ -86,11 +82,11 @@ after(() => rmSync(home, { recursive: true, force: true }));
 
 test('requestGitlabMr registers one idempotent intent per PatchSet in the outbox', async () => {
     const item = await service.createWorkItem({ title: 'Delivery intent' });
-    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 3);
+    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 4);
     const patch = await driveToPublishMr(item, run, tasks);
     const first = await service.requestGitlabMr({
         patchset_id: patch.id,
-        task_id: tasks[4].id,
+        task_id: tasks[3].id,
         work_item_id: item.id,
         branch: 'ai/test-delivery',
         title: 'Delivery intent',
@@ -160,12 +156,12 @@ test('publish_mr runner task completes through the wired deliver executor', asyn
     );
     const result = await runner.advance(run.id);
     assert.deepEqual(delivered.length, 1);
-    assert.equal(result.task.id, tasks[4].id);
+    assert.equal(result.task.id, tasks[3].id);
     assert.equal(result.task.status, 'succeeded');
     // 不带 deliver 执行器时安全降级为 waiting_human。
     const bare = new WorkflowRunner(service, { runTask: async () => ({ status: 'succeeded' }) });
     const item2 = await service.createWorkItem({ title: 'Delivery unconfigured' });
-    const run2 = await service.startRun(item2.id, 'llvm.issue-fix', 3);
+    const run2 = await service.startRun(item2.id, 'llvm.issue-fix', 4);
     await driveToPublishMr(item2, run2.run, run2.tasks);
     const stalled = await bare.advance(run2.run.id);
     assert.equal(stalled.status, 'waiting_human');
@@ -175,20 +171,20 @@ test('publish_mr runner task completes through the wired deliver executor', asyn
 test('reconcileGitlabDeliveries completes parked publish_mr tasks after a crash', async () => {
     // 模拟崩溃窗口：事件已 done，但 publish_mr 任务停在 waiting_human。
     const item = await service.createWorkItem({ title: 'Delivery crash recovery' });
-    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 3);
+    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 4);
     const patch = await driveToPublishMr(item, run, tasks);
     const event = await service.requestGitlabMr({
         patchset_id: patch.id,
-        task_id: tasks[4].id,
+        task_id: tasks[3].id,
         work_item_id: item.id,
         branch: 'ai/test-delivery',
     });
     // publish_mr 现在处于 ready（未 claim）；claim 后把它打到 waiting_human，
     // 再模拟 handler 已投递但落账断档（事件 done + result.mr）。
     const claimed = await service.claimNextTask(run.id);
-    assert.equal(claimed.id, tasks[4].id);
+    assert.equal(claimed.id, tasks[3].id);
     await store.transaction((s) => {
-        const t = s.tasks[tasks[4].id];
+        const t = s.tasks[tasks[3].id];
         t.status = 'waiting_human';
         t.lease_id = null;
     });
@@ -200,7 +196,7 @@ test('reconcileGitlabDeliveries completes parked publish_mr tasks after a crash'
     const healed = await service.reconcileGitlabDeliveries();
     assert.ok(healed.healed >= 1);
     const detail = await service.getWorkItem(item.id);
-    const publish = detail.tasks.find((t) => t.id === tasks[4].id);
+    const publish = detail.tasks.find((t) => t.id === tasks[3].id);
     assert.equal(publish.status, 'succeeded');
     assert.equal(publish.output.mr_url, 'https://gitlab.internal/mr/9');
 });
@@ -365,11 +361,11 @@ test('assertBaseReachable rejects a PatchSet base that is ahead of the internal 
 
 test('requestGitlabMr payload carries base_commit_sha for the delivery guard', async () => {
     const item = await service.createWorkItem({ title: 'Delivery guard payload' });
-    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 3);
+    const { run, tasks } = await service.startRun(item.id, 'llvm.issue-fix', 4);
     const patch = await driveToPublishMr(item, run, tasks);
     const event = await service.requestGitlabMr({
         patchset_id: patch.id,
-        task_id: tasks[4].id,
+        task_id: tasks[3].id,
         work_item_id: item.id,
         branch: 'ai/test-delivery',
     });

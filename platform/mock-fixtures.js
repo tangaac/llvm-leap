@@ -17,8 +17,8 @@ const future = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString(
 
 // 场景的任务状态按 v3 执行契约的 6 个任务顺序排列：
 // triage → implementation → verification → independent_review → delivery → human_checkpoint。
-// 数组长度必须覆盖工作流的全部任务，少一个就会把 undefined 写进 task.status
-// （非法领域状态，界面显示为"未知"）。第 6 个任务是维护者检查点。
+// 数组长度按 v3 形态（6 任务）书写仍兼容 v4（5 任务）：循环以 runTasks 为准、
+// 缺省 pending，多余项被忽略。维护者检查点保持收尾。
 const scenarios = [
     {
         key: 'queued', kind: 'bug', priority: 'P1', workflow: 'llvm.issue-fix',
@@ -97,10 +97,10 @@ export async function seedMockFixtures(home) {
         const started = await service.startRun(
             item.id,
             spec.workflow,
-            // v4 起实现角色自带构建/测试 gate（ADR-004），种子场景的旧形态
-            // 演示数据（verification 任务绑定）只在 v3 语义下成立；v4 由真实链
-            // 演练与单元测试覆盖。后续项：补充 v4 形态的种子场景。
-            spec.workflow === 'llvm.patch-review' ? registry.latestVersion(spec.workflow) : 3,
+            // 统一种子到各 pack 的最新版本（llvm.issue-fix 现为 v4：实现角色
+            // 自带构建 gate，ADR-004）。种子只摆放任务/补丁集状态，不完成
+            // 实现任务，因此 v4 的 gate 绑定不参与种子路径。
+            registry.latestVersion(spec.workflow),
             {
             created_by: 'mock-fixture-seeder',
             idempotency_key: `mock-suite:v1:run:${spec.key}`,
@@ -268,7 +268,11 @@ export async function seedMockFixtures(home) {
             if (patch) {
                 for (const t of runTasks) t.patchset_id = patch.id;
                 if (spec.patch === 'passed-accepted') {
-                    const verificationTask = runTasks.find((t) => t.task_type === 'verification');
+                    // v4（ADR-004）起 gate 证据载体是 implementation 任务；兼容
+                    // 仍带独立 verification 任务的工作流形态。
+                    const verificationTask = runTasks.find(
+                        (t) => t.task_type === 'verification' || t.task_type === 'implementation',
+                    );
                     const check = Object.values(s.quality_checks).find((x) => x.patchset_id === patch.id);
                     if (check && verificationTask) {
                         check.task_id = verificationTask.id;

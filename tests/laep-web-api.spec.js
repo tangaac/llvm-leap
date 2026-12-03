@@ -68,8 +68,8 @@ test('web-api: create work item + start run + expand run detail', async () => {
             title: '面板冒烟工单',
             kind: 'bug',
             priority: 'P1',
-            // 显式 pin v2：本用例验证 5 任务 DAG 的基本推进，不随 latest 版本演进。
-            workflow_version: 2,
+            // 显式 pin v4：唯一固定角色发布（ADR-004），5 任务 DAG 基本推进冒烟。
+            workflow_version: 4,
             start_workflow: 'llvm.issue-fix',
         }),
         res,
@@ -180,7 +180,7 @@ test('web-api: issue detail includes workflow tasks, event history, sessions and
             title: 'Inspectable issue',
             kind: 'bug',
             priority: 'P1',
-            workflow_version: 2,
+            workflow_version: 4,
             start_workflow: 'llvm.issue-fix',
         }),
         res,

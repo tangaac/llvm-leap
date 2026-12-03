@@ -61,4 +61,4 @@ The GitLab settings page stores URL, project path, target branch and a masked Pe
 - The embedded API relies on DSH host access controls. The standalone server binds to loopback by default; non-loopback binds require its bearer token.
 - Session views redact sensitive values and show task input/output when the DSH host does not expose raw messages.
 
-For API routes, store details and operational limits, see [`platform/README.md`](platform/README.md). For workflow publication and execution contracts, see [ADR-002](docs/laep-design/adr/ADR-002-fixed-roles-and-pinned-execution-contract.md).
+For API routes, store details and operational limits, see [`platform/README.md`](platform/README.md).

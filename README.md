@@ -40,4 +40,4 @@ GitHub upstream access is read-only. The GitLab panel reads project and Merge Re
 - Each Task attempt has its own lease and isolated worktree. Late results cannot replace a newer attempt or a cancelled Run.
 - Reviews, verification evidence and maintainer approval bind to the same immutable PatchSet.
 
-See [`README-LAEP.md`](README-LAEP.md) for the operator guide, [`platform/README.md`](platform/README.md) for API and storage details, and [`docs/laep-design/`](docs/laep-design/) for architecture decisions.
+See [`README-LAEP.md`](README-LAEP.md) for the operator guide and [`platform/README.md`](platform/README.md) for API and storage details.

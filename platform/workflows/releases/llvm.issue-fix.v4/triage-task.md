@@ -1,1 +1,0 @@
-On completion produce an implementation_plan with the reproduction, suspected cause, ordered changes, and proposed checks. Make the changes and checks specific enough for a fresh implementation session. State when the reproduction is supplied by the reporter or inferred.

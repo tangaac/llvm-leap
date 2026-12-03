@@ -121,7 +121,7 @@ test('scheduler records retry intent after dispatch failure', async () => {
             name: 'Retry me',
             target_type: 'workflow',
             workflow_id: 'llvm.issue-fix',
-            workflow_version: 2,
+            workflow_version: 4,
             max_retries: 2,
         });
         const result = await scheduler.runNow(x.id);
@@ -151,7 +151,7 @@ test('misfire policy skip advances the next time without dispatching stale work'
             name: 'Skip stale scan',
             target_type: 'workflow',
             workflow_id: 'llvm.issue-fix',
-            workflow_version: 2,
+            workflow_version: 4,
             kind: 'interval',
             interval_minutes: 1,
             misfire_policy: 'skip',

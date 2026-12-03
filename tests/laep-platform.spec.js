@@ -11,8 +11,8 @@ import { validateDefinition } from '../platform/domain/workflow.js';
 import { patchsetGate } from '../platform/domain/review.js';
 import { dshExecutor } from '../platform/runtime/dsh-executor.js';
 import { KnowledgeService } from '../platform/application/knowledge.js';
-import * as v4policy from '../platform/workflows/releases/llvm.issue-fix.v4/dsh-policy.js';
-import { buildTestTools } from '../platform/workflows/releases/llvm.issue-fix.v4/dsh-tools.js';
+import * as v4policy from '../platform/packs/llvm/releases/llvm.issue-fix.v4/dsh-policy.js';
+import { buildTestTools } from '../platform/packs/llvm/releases/llvm.issue-fix.v4/dsh-tools.js';
 import { writeFileSync, chmodSync, mkdirSync, symlinkSync } from 'node:fs';
 
 let home, store, registry, service;
@@ -25,34 +25,34 @@ before(() => {
 test('workflow registry loads versioned issue-fix and review DAGs', () => {
     assert.ok(registry.get('llvm.issue-fix', 1));
     assert.ok(registry.get('llvm.patch-review', 1));
-    const pilot = registry.get('llvm.issue-fix', 2);
+    const pilot = registry.get('llvm.issue-fix', 4);
     assert.equal(pilot.tasks.length, 5);
     assert.throws(() => registry.register({ ...pilot, name: 'overwrite' }), { code: 'CONFLICT' });
     assert.throws(() => registry.register({ ...pilot, version: 5 }), /through Git/);
 });
-test('workflow v3 adds outbox-driven GitLab delivery before the maintainer checkpoint', () => {
-    const v3 = registry.get('llvm.issue-fix', 3);
-    const order = v3.tasks.map((t) => t.id);
+test('workflow v4 folds verification into implementation and keeps delivery before the maintainer checkpoint', () => {
+    const v4 = registry.get('llvm.issue-fix', 4);
+    const order = v4.tasks.map((t) => t.id);
     assert.deepEqual(order, [
         'triage',
         'implement',
-        'verify',
         'review',
         'publish_mr',
         'maintainer',
     ]);
-    assert.deepEqual(v3.tasks.find((t) => t.id === 'maintainer').depends_on, ['publish_mr']);
-    const release = registry.release('llvm.issue-fix', 3);
+    assert.deepEqual(v4.tasks.find((t) => t.id === 'maintainer').depends_on, ['publish_mr']);
+    const release = registry.release('llvm.issue-fix', 4);
     assert.match(release.digest, /^[a-f0-9]{64}$/);
     assert.equal(release.roles.delivery.role, 'delivery_automation');
     assert.deepEqual(release.roles.delivery.inputs, []);
+    assert.equal(release.buildCapable, true);
 });
 test('released fixed-role prompt evidence redacts secrets and pins its source', async () => {
     const { installRolePolicies } = await import(
-        '../platform/workflows/releases/llvm.issue-fix.v3/dsh-policy.js'
+        '../platform/packs/llvm/releases/llvm.issue-fix.v4/dsh-policy.js'
     );
     // 让 rolePoliciesAvailable 认为当前执行上下文已装载角色策略（最小 fake scope）。
-    // v3 运行的 gate 与 bind 都落在 v3 模块（版本选择，BUG-005），因此装 v3。
+    // v4 是唯一固定角色发布（破坏性更新后），其 gate 与 bind 都落在 v4 模块。
     await installRolePolicies(
         {
             inject: async (_seams, fn) =>
@@ -68,7 +68,7 @@ test('released fixed-role prompt evidence redacts secrets and pins its source', 
         },
         {},
     );
-    const release = registry.release('llvm.issue-fix', 3);
+    const release = registry.release('llvm.issue-fix', 4);
     const secret = 'fixture-evidence-secret-xyz';
     const workItem = {
         title: 'Evidence redaction',
@@ -128,115 +128,10 @@ test('released fixed-role prompt evidence redacts secrets and pins its source', 
     assert.equal(out.status, 'succeeded');
     const ev = out.execution_evidence;
     assert.match(ev.contract_sha256, /^[a-f0-9]{64}$/);
-    assert.equal(ev.preset, 'laep-issue-fix-v3-triage');
-    assert.match(ev.prompt.path, /llvm\.issue-fix\.v3\/$/);
+    assert.equal(ev.preset, 'laep-issue-fix-v4-triage');
+    assert.match(ev.prompt.path, /llvm\.issue-fix\.v4\/$/);
     assert.match(ev.prompt.text, /api_key=\[redacted\]/);
     assert.doesNotMatch(ev.prompt.text, new RegExp(secret));
-});
-test('issue-fix v3 role sessions bind into the v3 policy module, not v2 (BUG-005)', async () => {
-    const [v2, v3] = await Promise.all([
-        import('../platform/workflows/releases/llvm.issue-fix.v2/dsh-policy.js'),
-        import('../platform/workflows/releases/llvm.issue-fix.v3/dsh-policy.js'),
-    ]);
-    const makeScope = (presetValue) => {
-        const handlers = {};
-        const registered = [];
-        let guardFn;
-        const scope = {
-            agentPresets: {
-                register: async () => null,
-                presetForSession: () => presetValue,
-            },
-            effect: () => {},
-            tools: {
-                guard: (fn) => {
-                    guardFn = fn;
-                },
-            },
-            on: (name, fn) => {
-                handlers[name] = fn;
-            },
-        };
-        const agent = {
-            session: { id: 'laep-bind-regression' },
-            ctx: {
-                get: () => null,
-                tools: {
-                    restrict: () => {},
-                    register: (tool) => registered.push(tool),
-                    schemas: () => [{ name: 'structured_output' }, ...registered.map((t) => ({ name: t.name }))],
-                },
-            },
-        };
-        return { handlers, agent, scope, guard: () => guardFn };
-    };
-    const v2Scope = makeScope(null); // v2 前缀读不到 v3 preset → null
-    const v3Scope = makeScope('laep-issue-fix-v3-triage');
-    const fakeCtx = (scope) => ({
-        inject: async (_seams, fn) => fn(scope),
-    });
-    await v2.installRolePolicies(fakeCtx(v2Scope.scope), {});
-    await v3.installRolePolicies(fakeCtx(v3Scope.scope), {});
-    const release = registry.release('llvm.issue-fix', 3);
-    let captured;
-    const executor = dshExecutor(
-        {
-            agent: {
-                session: { id: 'fake-exec-session' },
-                ctx: {
-                    get: (name) =>
-                        name === 'subagents'
-                            ? {
-                                  getProvider: () => ({ capabilities: { agentPreset: true, outputSchema: true } }),
-                              }
-                            : { fake: 'presets' },
-                },
-            },
-        },
-        {
-            runAgent: async ({ roleSession }) => {
-                captured = roleSession;
-                return {
-                    ok: true,
-                    structured: {
-                        status: 'completed',
-                        summary: 'planned',
-                        blockers: [],
-                        implementation_plan: {
-                            reproduction: 'r',
-                            suspected_cause: 'c',
-                            steps: ['s'],
-                            proposed_checks: ['p'],
-                        },
-                    },
-                    sessionId: 'laep-bind-regression',
-                };
-            },
-        },
-    );
-    const out = await executor({
-        role: 'llvm_tech_lead',
-        task: {
-            task_type: 'triage',
-            owner_role: 'llvm_tech_lead',
-            tool_policy_id: 'read-only',
-            title: 'Triage',
-            acceptance_criteria: [],
-            attempt_count: 1,
-        },
-        workItem: { title: 'Bind regression', description: 'x', kind: 'bug', priority: 'P2' },
-        context: { release, run: { tasks: [] }, artifacts: {} },
-    });
-    assert.equal(out.status, 'succeeded');
-    const binding = captured.bind('laep-bind-regression');
-    // v3 的 agent/created 守卫必须能装配该会话（allowlist + configured）。
-    v3Scope.handlers['agent/created']({ agent: v3Scope.agent });
-    assert.equal(binding.configured(), true);
-    // v2 模块不得收到 v3 绑定：guard 对该会话放行（旧缺陷下会返回拒绝串）。
-    assert.equal(
-        v2Scope.guard()({ agent: { session: { id: 'laep-bind-regression' } }, name: 'anything' }),
-        undefined,
-    );
 });
 test('workflow definition rejects cycles and missing dependencies', () => {
     assert.throws(

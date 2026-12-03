@@ -4,7 +4,7 @@
     "workflow_version": 4,
     "definition_sha256": "72e84e4783392d0491e3851b835b3362f0bc4ce015879a38ebb51cc1ec995669",
     "files": {
-        "contract.js": "8d976d3d9dbd7910ab782899e207efe9cf500075042f3158d3b8865c0f00694a",
+        "contract.js": "bae561782b45ba0b7022f4f20efd2112edbdc90298bc75a551e32741242e2a43",
         "dsh-policy.js": "df65d608bc40f8169b0e991179455f30177ea4ef086efb7072fa96312f96ef96",
         "dsh-tools.js": "d1997ff5df500669f21e2751bbbca87a687375467ad26f33b2d138e2d6719e4c",
         "implement-role.md": "17d213e0960bc36fdb879a5e931fd7be6fd8dd6fe5843ce9bbffbf7339480b14",

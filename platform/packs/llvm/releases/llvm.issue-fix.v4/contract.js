@@ -56,7 +56,7 @@ export function renderPrompt(release, role, task, item, context, redact) {
             JSON.stringify(redact(data), null, 2),
         ].join('\n\n'),
         promptSource: {
-            path: `platform/workflows/releases/${release.manifest.id}/`,
+            path: `platform/packs/llvm/releases/${release.manifest.id}/`,
             version: release.digest,
             files,
         },

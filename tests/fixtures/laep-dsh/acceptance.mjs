@@ -16,7 +16,7 @@ export function apply(ctx) {
                     kind: 'bug',
                     workspace_path: fileURLToPath(new URL('./worktree', import.meta.url)),
                 });
-                const { run } = await service.startRun(item.id, 'llvm.issue-fix', 2);
+                const { run } = await service.startRun(item.id, 'llvm.issue-fix', 4);
                 parent = await ctx.agents.create({
                     sessionId: 'laep-fixture-parent-' + randomUUID(),
                     agentOptions: { provider: 'deepseek-official', model: 'deepseek-flash' },

@@ -13,7 +13,7 @@ test('full mock lifecycle uses isolated LAEP state and completes exact PatchSet 
     try {
         const report = await runMockSimulation({ home });
         assert.equal(report.run_status, 'succeeded');
-        assert.equal(report.workflow_version, 2);
+        assert.equal(report.workflow_version, 4);
         assert.match(report.execution_contract_sha256, /^[a-f0-9]{64}$/);
         const restarted = new PlatformService(new JsonStore(home), new WorkflowRegistry());
         const original = await restarted.getRun(report.run_id);
@@ -41,7 +41,8 @@ test('full mock lifecycle uses isolated LAEP state and completes exact PatchSet 
         );
         assert.deepEqual(
             report.outbox.map((x) => x.status),
-            ['done'],
+            // workflow.run_requested + v4 publish_mr 的 gitlab.create_mr 投递意图。
+            ['done', 'done'],
         );
         const state = JSON.parse(readFileSync(path.join(home, 'platform-state.json'), 'utf8'));
         assert.equal(Object.keys(state.work_items).length, 1);
@@ -68,7 +69,7 @@ test('pilot rejects invalid triage output and reuses the pinned contract on a ne
         });
         const v1Run = await service.startRun(item.id, 'llvm.issue-fix', 1);
         assert.equal(v1Run.run.execution_contract, undefined);
-        const { run } = await service.startRun(item.id, 'llvm.issue-fix', 2);
+        const { run } = await service.startRun(item.id, 'llvm.issue-fix', 4);
         const runTask = dshExecutor(
             {},
             {
