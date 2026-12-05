@@ -4,3 +4,4 @@ __pycache__/
 .env
 workflow.local.yaml
 work/
+.dispatch.lock
