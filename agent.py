@@ -1,10 +1,11 @@
 """Run one OpenHands step against a workspace supplied by the caller."""
 
+import fnmatch
 import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from openhands.sdk import Agent, AgentContext, Conversation, LLM, Tool
 from openhands.sdk.skills import Skill
@@ -72,11 +73,16 @@ SCHEMAS = {
 EDIT_STEPS = {"develop", "revise"}
 
 
-class WorktreeEditorExecutor(FileEditorExecutor):
-    """Keep the SDK file editor inside this checkout."""
+WRITE_COMMANDS = {"create", "write", "insert", "str_replace", "edit", "append", "undo"}
 
-    def __init__(self, workspace: str | Path) -> None:
+
+class WorktreeEditorExecutor(FileEditorExecutor):
+    """Keep the SDK file editor inside this checkout and off protected paths."""
+
+    def __init__(self, workspace: str | Path,
+                 protected_paths: list[str] | None = None) -> None:
         self.root = Path(workspace).resolve()
+        self.protected = list(protected_paths or [])
         super().__init__(workspace_root=str(self.root))
 
     def __call__(self, action: FileEditorAction, conversation=None) -> FileEditorObservation:
@@ -87,16 +93,28 @@ class WorktreeEditorExecutor(FileEditorExecutor):
                 command=action.command,
                 is_error=True,
             )
+        relative = path.relative_to(self.root).as_posix()
+        if action.command in WRITE_COMMANDS and any(
+            fnmatch.fnmatch(relative, pattern) for pattern in self.protected
+        ):
+            return FileEditorObservation.from_text(
+                text=f"{relative} is protected by workflow policy and cannot be modified.",
+                command=action.command,
+                is_error=True,
+            )
         return super().__call__(action.model_copy(update={"path": str(path)}), conversation)
 
 
 class WorktreeEditorTool(FileEditorTool):
+    protected_paths: ClassVar[list[str]] = []
+
     @classmethod
     def create(cls, conv_state):
         editor, = super().create(conv_state)
         editor.executor.close()
         return [editor.model_copy(update={
-            "executor": WorktreeEditorExecutor(conv_state.workspace.working_dir)
+            "executor": WorktreeEditorExecutor(
+                conv_state.workspace.working_dir, cls.protected_paths)
         })]
 
 
@@ -159,6 +177,8 @@ def run_agent_step(
     skills = [Skill.load(_asset(root, path), skip_mcp=True) for path in step.get("skills", [])]
     tools = [Tool(name=FinishTool.name, params={"response_schema": schema})]
     if name in EDIT_STEPS and not step.get("read_only", False):
+        WorktreeEditorTool.protected_paths = list(
+            step.get("protected_paths", config.get("protected_paths", [])))
         tools.append(Tool(name=WorktreeEditorTool.name))
     agent = Agent(
         llm=llm,

@@ -27,6 +27,15 @@ models:
       api_key_env: WORKFLOW_LLM_API_KEY
       base_url_env: WORKFLOW_LLM_BASE_URL
 
+runner:
+  timeout_s: 3600
+  # checks: 名称 → {command}。列表形式 = argv 前缀，Runner 追加任务 args 和用例路径；
+  # 字符串形式 = shell 模板，{case}/{args} 被替换（配置作者可信才允许 shell 形式）。
+  checks: {}
+  #  llc-filecheck:
+  #    command: "build/bin/llc {args} {case} | build/bin/FileCheck {case}"
+  allowed_commands: []  # develop 步受限执行白名单（M2 接入，未实现）
+
 pipeline:
   initial: [collect, triage, reproduce, develop, verify, draft-pr, verify-ci]
   review:
@@ -52,6 +61,7 @@ steps:
   develop:
     prompt: prompts/develop.md
     skills: [skills/llvm-reproduce/SKILL.md]
+    protected_paths: [".gitlab-ci*", ".gitlab/**", ".github/**", "AGENTS.md"]
     output: edit_result
   verify:
     case_from: reproduce   # 在候选提交上复跑已确认的用例
@@ -73,6 +83,7 @@ steps:
   revise:
     prompt: prompts/revise.md
     skills: [skills/loongarch-review/SKILL.md]
+    protected_paths: [".gitlab-ci*", ".gitlab/**", ".github/**", "AGENTS.md"]
     output: edit_result
   handoff:
     output: handoff_report

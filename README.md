@@ -59,6 +59,25 @@ uv run run.py record-case --task work/issue-42/task.json \
 
 流程内部使用 PR 命名。接入 GitLab 时，发布端用 GitLab 原生 merge_requests 接口创建或更新 Draft PR。真实 Runner、ABI 和 sysroot 由团队已有的 GitLab CI job 配置，workflow.yaml 记录哪些 job 需要等待。
 
+## M1 编排（人工触发）
+
+orchestrator 按线性顺序走：分诊 → 复现（prepare → 基线 → 判读）→ 开发 → 提交 → 验证 → Draft PR → 交接。每步结果落 `work/<task>/steps/`，状态在 `task.json`，中断后重跑同一命令即从断点续走。评审循环（review-pr/revise）暂不进 walker，仍用 `run.py agent` 手动执行。
+
+~~~sh
+uv run run.py init-task --task work/issue-42/task.json \
+  --issue-file issue.json --target-branch release/19
+uv run run.py run --task work/issue-42/task.json \
+  --workspace /path/to/llvm-checkout --stop-after reproduce
+~~~
+
+影子验证阶段用 `--stop-after reproduce`，只跑分诊与复现；`--dry-run` 只打印计划不执行。workspace 优先级：`--workspace` > `task.json` 的 `workspace` > `workflow.yaml` 的 `target.checkout`。
+
+Runner 的可信回归命令在 `workflow.yaml` 的 `runner.checks` 配置（名称 → command）：列表形式是 argv 前缀，Runner 追加任务 args 和用例路径；字符串形式是 shell 模板，`{case}`/`{args}` 被替换。基线和候选复用同一条命令，结果不可由 Agent 编造。
+
+Draft PR 发布需要：`target.gitlab_api_url` 或 `GITLAB_API_URL`、`target.gitlab_project` 或 `GITLAB_PROJECT`、以及 `target.publish_token_env`（默认 `GITLAB_PR_WRITE_TOKEN`）指向的令牌。发布只推 `ai/*` 分支（代码内强制），`reuse_existing_pr` 开启时修订轮更新同一 MR。编辑步的 `protected_paths` 拒绝写入 CI 配置等保护路径（如 `.gitlab-ci*`、`.github/**`）。
+
+预算上限：SDK 1.66 的预算字段待在本机验证（loongarch 上安装较慢），接入前以每步 `max_iterations` 兜底。
+
 ## 预留的接入配置
 
 - 内网 LLVM checkout、任务的目标分支来源和 GitLab 项目
@@ -75,6 +94,8 @@ uv run run.py describe
 ~~~
 
 agent 接受一个步骤名、已准备好的本地工作区和 JSON 证据文件，并在标准输出返回结构化 JSON。配置中的模型环境变量供 SDK 使用。
+
+其它入口：`init-task` 从 issue JSON 建任务记录；`record-case` 保存复现用例（见上文）；`run` 按 workflow.yaml 走流水线（见 M1 编排）。
 
 ~~~sh
 uv run --with 'openhands-sdk==1.66.0' --with 'openhands-tools==1.66.0' \
