@@ -217,6 +217,8 @@ def dispatch_reviews(client, config: dict[str, Any], work_root: Path,
         branch = mr.get("source_branch", "")
         if not branch.startswith("ai/"):
             continue
+        if "loongarch-llvm-workflow-template" not in (mr.get("description") or ""):
+            continue  # 影子期只评本流水线创建的 MR，避免与 llvm-ai-ops 评审重复
         iid, head = mr.get("iid"), mr.get("sha", "")
         if reviewed.get(str(iid)) == head:
             continue
