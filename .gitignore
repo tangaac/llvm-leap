@@ -1,0 +1,5 @@
+.workflow-state/
+__pycache__/
+.venv/
+.env
+workflow.local.yaml

@@ -1,0 +1,78 @@
+sources:
+  upstream:
+    type: github
+    repository: llvm/llvm-project
+    query: 'is:issue is:open label:backend:loongarch'
+    token_env: GITHUB_TOKEN
+  internal:
+    type: gitlab
+    api_url: ""
+    project: ""
+    labels: [ai-ready]
+    token_env: GITLAB_ISSUE_READ_TOKEN
+
+target:
+  checkout: ""  # 预先准备好的内网 LLVM checkout
+  branch_env: LLVM_TARGET_BRANCH # 由任务或定时执行环境提供目标分支
+  remote: origin
+  gitlab_api_url: ""
+  gitlab_project: ""
+  publish_token_env: GITLAB_PR_WRITE_TOKEN
+
+models:
+  default: main
+  profiles:
+    main:
+      model_env: WORKFLOW_MODEL
+      api_key_env: WORKFLOW_LLM_API_KEY
+      base_url_env: WORKFLOW_LLM_BASE_URL
+
+pipeline:
+  initial: [collect, triage, reproduce, develop, verify, draft-pr, verify-ci]
+  review:
+    max_rounds: 2
+    assess: review-pr
+    if_changes_requested: [revise, verify, draft-pr, verify-ci]
+  finish: handoff
+
+steps:
+  collect:
+    output: work_item
+  triage:
+    prompt: prompts/triage.md
+    continue_if: {decision: reproduce}
+    output: triage_result
+  reproduce:
+    prompt: prompts/reproduce.md
+    skills: [skills/llvm-reproduce/SKILL.md]
+    sequence: [prepare-if-needed, run-baseline, assess]
+    regression_command: []  # Runner 可信 argv，基线和候选复用同一个用例
+    continue_if: {decision: reproduced}
+    output: reproduction
+  develop:
+    prompt: prompts/develop.md
+    skills: [skills/llvm-reproduce/SKILL.md]
+    output: edit_result
+  verify:
+    case_from: reproduce   # 在候选提交上复跑已确认的用例
+    output: verification_result
+  draft-pr:
+    draft: true
+    reuse_existing_pr: true
+    target_branch_from: task
+    output: pr_reference
+  verify-ci:
+    jobs: []              # GitLab CI 中已有的必需 job 名称
+    native_jobs: []       # 验证规则要求真机时等待这些 job
+    output: ci_result
+  review-pr:
+    prompt: prompts/review-pr.md
+    skills: [skills/loongarch-review/SKILL.md]
+    read_only: true
+    output: review_result
+  revise:
+    prompt: prompts/revise.md
+    skills: [skills/loongarch-review/SKILL.md]
+    output: edit_result
+  handoff:
+    output: handoff_report
