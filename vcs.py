@@ -32,6 +32,10 @@ def checkout(cwd: Path | str, ref: str) -> None:
     git(cwd, "checkout", "--quiet", "--detach", ref)
 
 
+def diff(cwd: Path | str, start: str, end: str) -> str:
+    return git(cwd, "diff", f"{start}..{end}")
+
+
 def ensure_branch(cwd: Path | str, branch: str, start_ref: str) -> None:
     """Check out `branch`, (re)creating it from start_ref when absent."""
     probe = subprocess.run(

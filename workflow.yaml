@@ -48,7 +48,6 @@ runner:
   checks: {}
   #  llc-filecheck:
   #    command: "build/bin/llc {args} {case} | build/bin/FileCheck {case}"
-  allowed_commands: []  # develop 步受限执行白名单（M2 接入，未实现）
 
 pipeline:
   initial: [collect, triage, reproduce, develop, verify, draft-pr, verify-ci]
@@ -75,6 +74,7 @@ steps:
   develop:
     prompt: prompts/develop.md
     skills: [skills/llvm-reproduce/SKILL.md]
+    tools: [terminal]  # 官方 TerminalTool：持久会话 + 软超时 + 输出截断落盘
     protected_paths: [".gitlab-ci*", ".gitlab/**", ".github/**", "AGENTS.md"]
     output: edit_result
   verify:

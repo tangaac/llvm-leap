@@ -16,7 +16,7 @@ from openhands.tools.file_editor import (
     FileEditorObservation,
     FileEditorTool,
 )
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 
 class TriageResult(BaseModel):
@@ -50,6 +50,10 @@ class EditResult(BaseModel):
     decision: Literal["ready", "handoff"]
     notes: str
     files: list[str]
+    commit_message: str | None = Field(
+        default=None,
+        description="Commit message for the fix: first line `[LoongArch] <essence>`, then motivation/tests body",
+    )
 
 
 class Finding(BaseModel):
@@ -60,8 +64,25 @@ class Finding(BaseModel):
 
 class ReviewResult(BaseModel):
     decision: Literal["pass", "changes_requested", "handoff"]
-    notes: str
+    notes: str = Field(
+        description="Concrete reasoning grounded in the diff — hunks/symbols inspected, never a placeholder",
+    )
     findings: list[Finding]
+
+    @field_validator("notes")
+    @classmethod
+    def _reject_placeholder(cls, v: str) -> str:
+        if len(v) < 60:
+            raise ValueError(
+                "notes too short: cite the exact hunks/symbols you inspected and why the change is correct or wrong"
+            )
+        import re
+
+        if re.search(r"placeholder|will be replaced|to be filled", v, re.I):
+            raise ValueError(
+                "notes must be the final review reasoning, not a promise to fill it in later"
+            )
+        return v
 
 
 SCHEMAS = {
@@ -182,6 +203,15 @@ def run_agent_step(
         WorktreeEditorTool.protected_paths = list(
             step.get("protected_paths", config.get("protected_paths", [])))
         tools.append(Tool(name=WorktreeEditorTool.name))
+    step_tools = step.get("tools", [])
+    if "terminal" in step_tools and not step.get("read_only", False):
+        from openhands.tools.terminal import TerminalTool
+
+        terminal_params: dict[str, Any] = {}
+        for key in ("no_change_timeout_seconds", "terminal_type", "max_observation_wait_seconds"):
+            if key in step:
+                terminal_params[key] = step[key]
+        tools.append(Tool(name=TerminalTool.name, params=terminal_params))
     agent = Agent(
         llm=llm,
         tools=tools,

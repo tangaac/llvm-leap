@@ -28,7 +28,13 @@ STOP_KEYS = {"triage", "reproduce", "develop", "verify", "draft-pr"}
 
 
 def _stage(key: str) -> str:
-    return key.split(".")[0] if key.startswith("reproduce") else ("develop" if key == "commit" else key)
+    if key.startswith("reproduce"):
+        return "reproduce"
+    if key == "commit":
+        return "develop"
+    if key.startswith(("review.", "revise.", "commit.r")):
+        return "review"
+    return key
 
 
 def _slug(task: dict[str, Any]) -> str:
@@ -84,6 +90,8 @@ class Pipeline:
         self.task["status"] = status
         if error:
             self.task["error"] = error
+        else:
+            self.task.pop("error", None)
         self.save()
 
     # -- steps -------------------------------------------------------------
@@ -153,16 +161,25 @@ class Pipeline:
             self.finish("handoff")
             raise SystemExit(0)
 
+    def _commit_edits(self, key: str, edit: dict[str, Any], branch: str,
+                      start_sha: str) -> None:
+        title = self.task["issue"].get("title", "LoongArch fix")
+        message = (edit.get("commit_message") or f"[LoongArch] {title}").strip()
+        sha = vcs.commit_files(self.workspace, edit["files"], message, branch_hint=branch)
+        self.record(key, {"branch": branch, "sha": sha, "files": edit["files"],
+                          "start_sha": start_sha})
+
     def develop(self) -> None:
         branch = f"ai/{_slug(self.task)}"
+        remote = self.config["target"].get("remote", "origin")
+        target_branch = self.task.get("target_branch")
+        if not target_branch:
+            raise ValueError("The task has no target_branch; set it before developing")
+        start_ref = f"{remote}/{target_branch}"
         if not self.done("develop"):
-            remote = self.config["target"].get("remote", "origin")
-            target_branch = self.task.get("target_branch")
-            if not target_branch:
-                raise ValueError("The task has no target_branch; set it before developing")
             if not vcs.is_clean(self.workspace):
                 raise ValueError("The workspace has uncommitted changes before develop")
-            vcs.ensure_branch(self.workspace, branch, f"{remote}/{target_branch}")
+            vcs.ensure_branch(self.workspace, branch, start_ref)
             reproduction = _read_step(self.task_dir, self.steps, "reproduce.assess")
             evidence = load_task_evidence(self.task_path, {
                 "work_item": self.task["issue"], "reproduction": reproduction,
@@ -175,40 +192,116 @@ class Pipeline:
             raise SystemExit(0)
 
         if not self.done("commit"):
-            title = self.task["issue"].get("title", "LoongArch fix")
-            message = f"[LoongArch] {title}\n\n{edit.get('notes', '')}".strip()
-            sha = vcs.commit_files(self.workspace, edit["files"], message, branch_hint=branch)
-            self.record("commit", {"branch": branch, "sha": sha, "files": edit["files"]})
+            start_sha = vcs.git(self.workspace, "rev-parse", "--verify", start_ref)
+            self._commit_edits("commit", edit, branch, start_sha)
         self.task["branch"] = _read_step(self.task_dir, self.steps, "commit")["branch"]
         self.save()
 
-    def verify(self) -> None:
-        if not self.done("verify"):
+    def verify(self, key: str = "verify") -> None:
+        if not self.done(key):
             if not vcs.is_clean(self.workspace):
                 raise ValueError("The workspace has uncommitted changes; commit before verify")
             result = run_case(self.config, self.task, self.task_dir, self.workspace,
                               role="candidate", logs_dir=self.task_dir / "logs")
-            self.record("verify", result)
-        verification = _read_step(self.task_dir, self.steps, "verify")
+            self.record(key, result)
+        verification = _read_step(self.task_dir, self.steps, key)
         if verification["status"] != "passed":
-            self.finish("failed", "Candidate verification failed; see steps/verify.json")
+            self.finish("failed", f"Candidate verification failed; see steps/{key}.json")
             raise SystemExit(1)
 
-    def draft_pr(self) -> None:
-        if not self.done("draft-pr"):
+    def draft_pr(self, key: str = "draft-pr") -> None:
+        if not self.done(key):
             commit = _read_step(self.task_dir, self.steps, "commit")
             result = publish_mr(self.config, self.task, self.task_dir, self.workspace,
                                 source_branch=commit["branch"], steps_state=self.steps,
                                 dry_run=self.dry_run)
-            self.record("draft-pr", result)
+            self.record(key, result)
         if self.dry_run:
             self.finish("stopped")
             raise SystemExit(0)
 
+    def _latest_verification(self, candidate: str) -> dict[str, Any]:
+        best = None
+        for key, entry in self.steps.items():
+            if key == "verify" or key.startswith("verify.r"):
+                if best is None or entry.get("finished_at", "") >= best[0]:
+                    best = (entry.get("finished_at", ""),
+                            _read_step(self.task_dir, self.steps, key))
+        if best is None:
+            return {"candidate_sha": candidate, "status": "incomplete"}
+        result = best[1]
+        status = result["status"] if result["sha"] == candidate else "incomplete"
+        return {"candidate_sha": candidate, "status": status}
+
+    def _post_review_comment(self, pr: dict[str, Any], head: str,
+                             review: dict[str, Any]) -> None:
+        from gitlab import resolve_client
+
+        try:
+            client = resolve_client(self.config)
+        except Exception as error:
+            print(f"[review] 未贴 MR 评论（无 GitLab 配置）：{error}")
+            return
+        decision_map = {"pass": "通过", "changes_requested": "需修改", "handoff": "转人工"}
+        lines = [f"## [AI] 评审意见（head `{head[:12]}`）",
+                 f"结论：**{decision_map.get(review.get('decision'), review.get('decision'))}**",
+                 "", review.get("notes", "")]
+        for f in review.get("findings") or []:
+            loc = f"（{f['path']}:{f['line']}）" if f.get("path") else ""
+            lines.append(f"- {f.get('text', '')}{loc}")
+        try:
+            client.request(
+                "POST",
+                f"/projects/{client.encoded_project}/merge_requests/{pr['iid']}/notes",
+                {"body": "\n".join(lines)},
+            )
+        except Exception as error:
+            print(f"[review] MR 评论失败：{error}")
+        work_root = self.task_dir.parent.parent
+        dedup_name = (self.config.get("dispatch") or {}).get("review_dedup", "reviews.json")
+        dedup = work_root / dedup_name
+        reviewed = read_object(dedup) if dedup.exists() else {}
+        reviewed[str(pr.get("iid"))] = head  # 与派发器共享 exact-head 去重
+        write_json(dedup, reviewed)
+
+    def review_round(self, round_no: int) -> str:
+        key = f"review.r{round_no}"
+        if self.done(key):
+            return _read_step(self.task_dir, self.steps, key).get("decision", "handoff")
+        commit = _read_step(self.task_dir, self.steps, "commit")
+        start_sha = commit.get("start_sha")
+        if not start_sha:
+            remote = self.config["target"].get("remote", "origin")
+            start_sha = vcs.git(self.workspace, "merge-base", vcs.current_sha(self.workspace),
+                                f"{remote}/{self.task.get('target_branch')}")
+        candidate = vcs.current_sha(self.workspace)
+        evidence = {
+            "candidate_sha": candidate,
+            "diff": vcs.diff(self.workspace, start_sha, candidate),
+            "verification": self._latest_verification(candidate),
+        }
+        review = self.run_agent("review-pr", evidence)
+        self.record(key, review)
+        pr_keys = [k for k in self.steps if k == "draft-pr" or k.startswith("draft-pr.r")]
+        if pr_keys:
+            latest = max(pr_keys, key=lambda k: self.steps[k].get("finished_at", ""))
+            pr = _read_step(self.task_dir, self.steps, latest)
+            if pr.get("web_url") and not pr.get("dry_run"):
+                self._post_review_comment(pr, candidate, review)
+        return review.get("decision", "handoff")
+
     def handoff(self) -> None:
-        verification = _read_step(self.task_dir, self.steps, "verify")
+        verify_keys = [k for k in self.steps if k == "verify" or k.startswith("verify.r")]
+        latest_verify = max(verify_keys, key=lambda k: self.steps[k].get("finished_at", ""),
+                            default="verify")
+        verification = _read_step(self.task_dir, self.steps, latest_verify)
         pr = _read_step(self.task_dir, self.steps, "draft-pr")
         commit = _read_step(self.task_dir, self.steps, "commit")
+        review_rounds = {}
+        for key in sorted(self.steps):
+            if key.startswith("review.r"):
+                review_rounds[key] = _read_step(self.task_dir, self.steps, key).get("decision")
+        total_cost = round(sum(e.get("cost_usd") or 0 for e in self.steps.values()), 4)
         report = {
             "issue": self.task["issue"].get("url") or self.task["issue"].get("iid"),
             "pull_request": pr.get("web_url"),
@@ -216,10 +309,48 @@ class Pipeline:
             "baseline_sha": self.task.get("baseline_sha"),
             "verification": verification["status"],
             "changed_files": commit["files"],
-            "pending": ["review-pr（人工或 run.py agent review-pr）", "GitLab CI"],
+            "review_rounds": review_rounds or None,
+            "cost_usd": total_cost,
+            "pending": ["GitLab CI"],
         }
         self.record("handoff", report)
         self.finish("done")
+
+    def review_loop(self) -> None:
+        review_cfg = self.config["pipeline"].get("review") or {}
+        max_rounds = int(review_cfg.get("max_rounds", 0))
+        if max_rounds <= 0 or self.dry_run:
+            return
+        for round_no in range(1, max_rounds + 1):
+            decision = self.review_round(round_no)
+            if decision == "pass":
+                return
+            if decision == "handoff":
+                self.finish("handoff")
+                raise SystemExit(0)
+            if round_no == max_rounds:
+                self.finish("handoff", f"评审 {max_rounds} 轮未通过（changes_requested），转人工。")
+                raise SystemExit(0)
+            self.revise_round(round_no)
+            self.verify(f"verify.r{round_no}")
+            self.draft_pr(f"draft-pr.r{round_no}")
+
+    def revise_round(self, round_no: int) -> None:
+        review = _read_step(self.task_dir, self.steps, f"review.r{round_no}")
+        branch = self.task.get("branch") or _read_step(self.task_dir, self.steps, "commit")["branch"]
+        evidence = load_task_evidence(self.task_path, {
+            "work_item": self.task["issue"],
+            "review": {"decision": review.get("decision"), "notes": review.get("notes", ""),
+                       "findings": review.get("findings", [])},
+        }, "revise")
+        edit = self.run_agent("revise", evidence)
+        self.record(f"revise.r{round_no}", edit)
+        if edit["decision"] != "ready":
+            self.finish("handoff")
+            raise SystemExit(0)
+        original = _read_step(self.task_dir, self.steps, "commit")
+        self._commit_edits(f"commit.r{round_no}", edit, branch,
+                           original.get("start_sha") or original["sha"])
 
     # -- walker ------------------------------------------------------------
     def run(self) -> None:
@@ -229,9 +360,10 @@ class Pipeline:
             "develop": self.develop,
             "verify": self.verify,
             "draft-pr": self.draft_pr,
+            "review": self.review_loop,
             "handoff": self.handoff,
         }
-        keys = ["triage", "reproduce", "develop", "verify", "draft-pr", "handoff"]
+        keys = ["triage", "reproduce", "develop", "verify", "draft-pr", "review", "handoff"]
         if self.dry_run:
             for key in keys:
                 state = "已跳过（已完成）" if self.done(key) else "待执行"
