@@ -19,10 +19,31 @@ from openhands.tools.file_editor import (
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
 
+_RE_NOTE_PAT = re.compile(r"placeholder|will be replaced|to be filled|n/a", re.I)
+
+
+def _check_notes(v: str, what: str) -> str:
+    """Structured 结果的 notes 防偷懒闸：拒绝占位/敷衍文本，SDK 在会话内原生重试。"""
+    if len(v) < 30:
+        raise ValueError(
+            f"notes too short: {what} must cite concrete evidence (files, symbols, observations)"
+        )
+    if _RE_NOTE_PAT.search(v):
+        raise ValueError(
+            f"notes must be the final {what}, not placeholder text or a promise to fill it in later"
+        )
+    return v
+
+
 class TriageResult(BaseModel):
     decision: Literal["reproduce", "handoff", "skip"]
     component: str
     notes: str
+
+    @field_validator("notes")
+    @classmethod
+    def _notes_ok(cls, v: str) -> str:
+        return _check_notes(v, "triage reasoning")
 
 
 class ReproductionCase(BaseModel):
@@ -39,17 +60,32 @@ class ReproductionPreparation(BaseModel):
     notes: str
     case: ReproductionCase | None = None
 
+    @field_validator("notes")
+    @classmethod
+    def _notes_ok(cls, v: str) -> str:
+        return _check_notes(v, "preparation reasoning")
+
 
 class ReproductionResult(BaseModel):
     decision: Literal["reproduced", "handoff"]
     notes: str
     target_triple: str | None = None
 
+    @field_validator("notes")
+    @classmethod
+    def _notes_ok(cls, v: str) -> str:
+        return _check_notes(v, "reproduction reasoning")
+
 
 class EditResult(BaseModel):
     decision: Literal["ready", "handoff"]
     notes: str
     files: list[str]
+
+    @field_validator("notes")
+    @classmethod
+    def _notes_ok(cls, v: str) -> str:
+        return _check_notes(v, "development reasoning")
     commit_message: str | None = Field(
         default=None,
         description="Commit message for the fix: first line `[LoongArch] <essence>`, then motivation/tests body",
@@ -71,18 +107,8 @@ class ReviewResult(BaseModel):
 
     @field_validator("notes")
     @classmethod
-    def _reject_placeholder(cls, v: str) -> str:
-        if len(v) < 60:
-            raise ValueError(
-                "notes too short: cite the exact hunks/symbols you inspected and why the change is correct or wrong"
-            )
-        import re
-
-        if re.search(r"placeholder|will be replaced|to be filled", v, re.I):
-            raise ValueError(
-                "notes must be the final review reasoning, not a promise to fill it in later"
-            )
-        return v
+    def _notes_ok(cls, v: str) -> str:
+        return _check_notes(v, "review reasoning")
 
 
 SCHEMAS = {
@@ -195,6 +221,7 @@ def run_agent_step(
         model=model,
         api_key=SecretStr(api_key) if api_key else None,
         base_url=profile.get("base_url") or _environment(profile, "base_url_env"),
+        timeout=int(profile["timeout_s"]) if profile.get("timeout_s") else None,
     )
     prompt = _asset(root, step["prompt"]).read_text(encoding="utf-8")
     skills = [Skill.load(_asset(root, path), skip_mcp=True) for path in step.get("skills", [])]
@@ -238,27 +265,38 @@ def run_agent_step(
         conversation_kwargs["persistence_dir"] = str(persistence_dir)
         conversation_kwargs["delete_on_close"] = False
     conversation = Conversation(**conversation_kwargs)
-    try:
-        conversation.send_message(
-            prompt + "\n\nUse the following JSON as task evidence. "
-            "Return the structured result through the finish tool.\n"
-            + json.dumps(evidence, ensure_ascii=False, indent=2)
-        )
-        conversation.run()
-        finish = conversation.agent.tools_map[FinishTool.name]
-        result = finish.parse_last_response(conversation.state.events)
-        if not isinstance(result, schema):
-            raise RuntimeError(f"OpenHands step {name!r} returned no validated result")
-        payload = _result_payload(result, name, model, workspace, evidence, candidate_sha)
-        payload["conversation_id"] = str(conversation.state.id)
-        payload["cost_usd"] = float(
-            conversation.conversation_stats.get_combined_metrics().accumulated_cost
-        )
-        if persistence_dir is not None:
-            payload["persistence_dir"] = str(persistence_dir)
-        return payload
-    finally:
-        conversation.close()
+    last_error: Exception | None = None
+    for attempt in (1, 2):
+        # 模型偷懒（结构化结果被 schema 拒）→ 换全新会话重跑一次；
+        # LLM 基础设施错误（超时/断连）不在重试范围（SDK 内部已重试多次）。
+        conversation = Conversation(**conversation_kwargs)
+        try:
+            conversation.send_message(
+                prompt + "\n\nUse the following JSON as task evidence. "
+                "Return the structured result through the finish tool.\n"
+                + json.dumps(evidence, ensure_ascii=False, indent=2)
+            )
+            conversation.run()
+            finish = conversation.agent.tools_map[FinishTool.name]
+            result = finish.parse_last_response(conversation.state.events)
+            if not isinstance(result, schema):
+                raise RuntimeError(f"OpenHands step {name!r} returned no validated result")
+            payload = _result_payload(result, name, model, workspace, evidence, candidate_sha)
+            payload["conversation_id"] = str(conversation.state.id)
+            payload["cost_usd"] = float(
+                conversation.conversation_stats.get_combined_metrics().accumulated_cost
+            )
+            if persistence_dir is not None:
+                payload["persistence_dir"] = str(persistence_dir)
+            payload["attempts"] = attempt
+            return payload
+        except ValueError as error:
+            last_error = error
+        finally:
+            conversation.close()
+    raise RuntimeError(
+        f"OpenHands step {name!r} failed schema validation after retry: {last_error}"
+    )
 
 
 def _review_sha(evidence: dict[str, Any]) -> str:

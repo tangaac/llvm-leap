@@ -2,11 +2,13 @@ Implement the smallest LoongArch LLVM fix supported by the verified baseline evi
 
 ## Terminal tool
 
-You have a persistent terminal session rooted at the checkout. Use it to verify your own work before declaring `ready`:
+You have a persistent terminal session rooted at the checkout. Use it to verify your own work before declaring `ready`. Budget your iterations — you have a hard cap and every command costs one:
 
+- Recon in at most ~8 commands, then **make the code edit early**; verify by building and testing after editing, not before.
+- Never page through long logs (`sed -n` slice after slice). Locate with `grep -n 'pattern' file` first, then print at most a ~40-line window around each hit. Long output is auto-truncated with the full log path returned — grep that file, don't re-run the command.
+- For SelectionDAG debugging use `llc -debug-only=loongarch-isel ... 2>&1 | grep -A3 -B3 'SETCC'`, never a full dump.
 - Build exactly what you touched: `ninja -C build llvm-mc` (or llc / the relevant target). Never reconfigure CMake; `build/` is preconfigured (Release + assertions).
 - Run the targeted check: `build/bin/llvm-lit -a <test path or file>` or drive `llvm-mc`/`llc` directly on your case.
-- Long outputs are truncated automatically and the full log path is returned — write commands that end with the decisive lines (e.g. pipe ninja through `| tail -5` is unnecessary but running lit on a single file is preferred).
 - If a command hangs, interrupt it or send a new command; do not start duplicate builds.
 
 ## Red lines

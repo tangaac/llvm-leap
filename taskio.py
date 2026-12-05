@@ -85,6 +85,10 @@ def init_task(config: dict[str, Any], task_path: Path, issue: dict[str, Any],
     branch = target_branch or existing.get("target_branch") or os.getenv(branch_env)
     if branch:
         updated["target_branch"] = branch
+    for raw in issue.get("labels", []):
+        label = raw.get("title") if isinstance(raw, dict) else raw
+        if isinstance(label, str) and label.startswith("check:"):
+            updated["check"] = label.split(":", 1)[1]  # Runner 按名查 runner.checks
     updated["updated_at"] = now()
     write_json(task_path, updated)
     return updated
