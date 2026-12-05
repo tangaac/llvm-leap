@@ -122,6 +122,7 @@ class Pipeline:
             )
             record_reproduction(args, self.config)
             self.task = read_object(self.task_path)
+            self.steps = self.task["steps"]  # 同步刷新：record_reproduction 重写过磁盘上的 task.json
 
         if not self.done("reproduce.run-baseline"):
             if not vcs.is_clean(self.workspace):
