@@ -15,8 +15,8 @@ target:
   checkout: ""  # 预先准备好的内网 LLVM checkout
   branch_env: LLVM_TARGET_BRANCH # 由任务或定时执行环境提供目标分支
   remote: origin
-  gitlab_api_url: ""
-  gitlab_project: ""
+  gitlab_api_url: "http://ai-gitlab.loongnix.cn"
+  gitlab_project: "sysdev-compiler-team/llvm-project"
   publish_token_env: GITLAB_PR_WRITE_TOKEN
 
 models:

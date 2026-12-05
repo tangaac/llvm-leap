@@ -25,6 +25,18 @@ from taskio import (
 ROOT = Path(__file__).resolve().parent
 
 
+def load_env_file(path: Path) -> None:
+    """Load KEY=VALUE lines from .env without overriding the real environment."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
 def describe(config: dict[str, Any]) -> None:
     pipeline = config["pipeline"]
     review = pipeline["review"]
@@ -94,6 +106,7 @@ def main() -> None:
 
     args = parser.parse_args()
     try:
+        load_env_file(ROOT / ".env")
         config = load_config(args.config)
         if args.action == "describe":
             describe(config)
