@@ -31,6 +31,7 @@ class ReproductionCase(BaseModel):
     expected_behavior: str = Field(min_length=1)
     failure_signature: str = Field(min_length=1)
     target_triple: str | None = None
+    suffix: Literal[".ll", ".mir", ".s", ".c", ".cpp"] = ".ll"
 
 
 class ReproductionPreparation(BaseModel):

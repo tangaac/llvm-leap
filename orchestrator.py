@@ -117,7 +117,8 @@ class Pipeline:
                 raise SystemExit(0)
             args = SimpleNamespace(
                 task=self.task_path, case_file=None, prepared=self.task_dir / self.steps["reproduce.prepare"]["result"],
-                suffix=".ll", check=self.task.get("check", "regression_command"),
+                suffix=(prepared.get("case") or {}).get("suffix", ".ll"),
+                check=self.task.get("check", "regression_command"),
                 arg=self.task.get("args", []), target_branch=None, baseline_sha=None,
             )
             record_reproduction(args, self.config)
