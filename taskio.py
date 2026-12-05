@@ -95,7 +95,8 @@ def record_reproduction(args, config: dict[str, Any]) -> dict[str, Any]:
         source = case.get("input")
         if not isinstance(source, str) or not source.strip():
             raise ValueError("The prepared case must contain source text")
-        content, suffix = source.encode("utf-8"), args.suffix
+        content = source.encode("utf-8")
+        suffix = case.get("suffix") or args.suffix
         for key in ("expected_behavior", "failure_signature", "target_triple"):
             if key in case:
                 updated[key] = case[key]

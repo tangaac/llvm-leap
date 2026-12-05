@@ -34,10 +34,14 @@ def checkout(cwd: Path | str, ref: str) -> None:
 
 def ensure_branch(cwd: Path | str, branch: str, start_ref: str) -> None:
     """Check out `branch`, (re)creating it from start_ref when absent."""
-    if git(cwd, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
+    probe = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
+        cwd=str(cwd), capture_output=True,
+    )
+    if probe.returncode == 0:
         git(cwd, "checkout", "--quiet", branch)
-        return
-    git(cwd, "checkout", "--quiet", "-B", branch, start_ref)
+    else:
+        git(cwd, "checkout", "--quiet", "-B", branch, start_ref)
 
 
 def guard_task_branch(branch: str) -> None:
