@@ -26,6 +26,7 @@ models:
       model_env: WORKFLOW_MODEL
       api_key_env: WORKFLOW_LLM_API_KEY
       base_url_env: WORKFLOW_LLM_BASE_URL
+      budget_usd: 1.0  # max_budget_per_run：单次会话美元硬上限；步骤可用 budget_usd 覆盖
 
 runner:
   timeout_s: 3600

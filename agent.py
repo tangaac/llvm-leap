@@ -139,6 +139,7 @@ def run_agent_step(
     root: Path,
     workspace: Path,
     evidence: dict[str, Any],
+    persistence_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Use a fresh conversation and return a validated result for the orchestrator."""
     if name not in SCHEMAS:
@@ -191,12 +192,21 @@ def run_agent_step(
             load_public_skills=False,
         ),
     )
-    conversation = Conversation(
+    # 护栏：max_iteration_per_run（步骤配置）、max_budget_per_run（profile/步骤 budget_usd）、
+    # stuck_detection（SDK 默认开启）。传入 persistence_dir 时保留会话轨迹供审计/续跑。
+    budget = step.get("budget_usd", profile.get("budget_usd"))
+    conversation_kwargs: dict[str, Any] = dict(
         agent=agent,
         workspace=workspace,
         max_iteration_per_run=step.get("max_iterations", 35),
         visualizer=None,
     )
+    if budget is not None:
+        conversation_kwargs["max_budget_per_run"] = float(budget)
+    if persistence_dir is not None:
+        conversation_kwargs["persistence_dir"] = str(persistence_dir)
+        conversation_kwargs["delete_on_close"] = False
+    conversation = Conversation(**conversation_kwargs)
     try:
         conversation.send_message(
             prompt + "\n\nUse the following JSON as task evidence. "
@@ -208,7 +218,14 @@ def run_agent_step(
         result = finish.parse_last_response(conversation.state.events)
         if not isinstance(result, schema):
             raise RuntimeError(f"OpenHands step {name!r} returned no validated result")
-        return _result_payload(result, name, model, workspace, evidence, candidate_sha)
+        payload = _result_payload(result, name, model, workspace, evidence, candidate_sha)
+        payload["conversation_id"] = str(conversation.state.id)
+        payload["cost_usd"] = float(
+            conversation.conversation_stats.get_combined_metrics().accumulated_cost
+        )
+        if persistence_dir is not None:
+            payload["persistence_dir"] = str(persistence_dir)
+        return payload
     finally:
         conversation.close()
 

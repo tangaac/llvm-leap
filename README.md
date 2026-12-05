@@ -76,7 +76,7 @@ Runner 的可信回归命令在 `workflow.yaml` 的 `runner.checks` 配置（名
 
 Draft PR 发布需要：`target.gitlab_api_url` 或 `GITLAB_API_URL`、`target.gitlab_project` 或 `GITLAB_PROJECT`、以及 `target.publish_token_env`（默认 `GITLAB_PR_WRITE_TOKEN`）指向的令牌。发布只推 `ai/*` 分支（代码内强制），`reuse_existing_pr` 开启时修订轮更新同一 MR。编辑步的 `protected_paths` 拒绝写入 CI 配置等保护路径（如 `.gitlab-ci*`、`.github/**`）。
 
-预算上限：SDK 1.66 的预算字段待在本机验证（loongarch 上安装较慢），接入前以每步 `max_iterations` 兜底。
+护栏：每次会话带 `max_budget_per_run`（`models.profiles.*.budget_usd`，步骤可用 `budget_usd` 覆盖）、`max_iteration_per_run`（步骤 `max_iterations`）与 SDK 卡死检测（默认开启）。轨迹持久化在 `work/<task>/conversations/`（`delete_on_close=False`），`task.json` 的 steps 记录 `conversation_id` 与 `cost_usd` 供审计。本机运行 Agent 步骤需要 `sudo apt install libzstd1`（loongarch 的 Pillow 运行时依赖）。
 
 ## 预留的接入配置
 

@@ -70,8 +70,13 @@ class Pipeline:
     def record(self, key: str, payload: dict[str, Any]) -> dict[str, Any]:
         path = self.task_dir / "steps" / f"{key.replace('/', '-')}.json"
         write_json(path, payload)
-        self.steps[key] = {"status": "done", "result": str(path.relative_to(self.task_dir)),
-                           "finished_at": now()}
+        entry = {"status": "done", "result": str(path.relative_to(self.task_dir)),
+                 "finished_at": now()}
+        if payload.get("conversation_id"):
+            entry["conversation_id"] = payload["conversation_id"]
+        if payload.get("cost_usd") is not None:
+            entry["cost_usd"] = payload["cost_usd"]
+        self.steps[key] = entry
         self.save()
         return payload
 
@@ -87,7 +92,8 @@ class Pipeline:
         with redirect_stdout(sys.stderr):
             from agent import run_agent_step
 
-            return run_agent_step(name, self.config, self.root, self.workspace, evidence)
+            return run_agent_step(name, self.config, self.root, self.workspace, evidence,
+                                  persistence_dir=self.task_dir / "conversations")
 
     def triage(self) -> None:
         if not self.done("triage"):
