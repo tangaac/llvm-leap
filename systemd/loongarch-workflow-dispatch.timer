@@ -1,0 +1,10 @@
+[Unit]
+Description=Run LoongArch workflow dispatcher every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=false
+Unit=loongarch-workflow-dispatch.service
+
+[Install]
+WantedBy=timers.target

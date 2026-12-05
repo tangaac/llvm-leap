@@ -57,25 +57,41 @@ def case_id(content: bytes, record: dict[str, Any], suffix: str) -> str:
     return sha256(json.dumps(details, sort_keys=True).encode()).hexdigest()
 
 
-def init_task(args, config: dict[str, Any]) -> dict[str, Any]:
-    issue = read_object(args.issue_file)
+def load_env_file(path: Path) -> None:
+    """Load KEY=VALUE lines from .env without overriding the real environment."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def init_task(config: dict[str, Any], task_path: Path, issue: dict[str, Any],
+              target_branch: str | None = None) -> dict[str, Any]:
     if not issue.get("title"):
-        raise ValueError("The issue file must at least contain a title")
+        raise ValueError("The issue must contain a title")
     if not issue.get("iid") and not issue.get("number"):
-        raise ValueError("The issue file must contain iid (or number)")
-    task_path = args.task.resolve()
+        raise ValueError("The issue must contain iid (or number)")
+    task_path = Path(task_path).resolve()
     existing = read_object(task_path) if task_path.exists() else {}
     updated = {key: value for key, value in existing.items() if key != "issue"}
     updated["issue"] = issue
     updated.setdefault("status", "new")
 
     branch_env = config["target"].get("branch_env", "LLVM_TARGET_BRANCH")
-    branch = args.target_branch or existing.get("target_branch") or os.getenv(branch_env)
+    branch = target_branch or existing.get("target_branch") or os.getenv(branch_env)
     if branch:
         updated["target_branch"] = branch
     updated["updated_at"] = now()
     write_json(task_path, updated)
     return updated
+
+
+def init_task_cli(args, config: dict[str, Any]) -> dict[str, Any]:
+    return init_task(config, args.task, read_object(args.issue_file), args.target_branch)
 
 
 def record_reproduction(args, config: dict[str, Any]) -> dict[str, Any]:

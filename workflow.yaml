@@ -12,7 +12,7 @@ sources:
     token_env: GITLAB_ISSUE_READ_TOKEN
 
 target:
-  checkout: ""  # 预先准备好的内网 LLVM checkout
+  checkout: "/home/llvm-ci/llvm-workflow-trial/llvm-project"  # 专用 LLVM checkout（非生产工作区）
   branch_env: LLVM_TARGET_BRANCH # 由任务或定时执行环境提供目标分支
   remote: origin
   gitlab_api_url: "http://ai-gitlab.loongnix.cn"
@@ -27,6 +27,19 @@ models:
       api_key_env: WORKFLOW_LLM_API_KEY
       base_url_env: WORKFLOW_LLM_BASE_URL
       budget_usd: 1.0  # max_budget_per_run：单次会话美元硬上限；步骤可用 budget_usd 覆盖
+
+labels:
+  todo: AI-todo
+  doing: AI-doing
+  review: AI-review
+  failed: AI-failed
+  skipped: AI-skipped
+  handoff: AI-handoff  # 机器转人工：分诊/判读/开发/评审任一步说 handoff 时打
+
+dispatch:
+  work_root: ""        # 任务目录根；空 = ./work 相对 CWD，systemd 下写绝对路径
+  default_target_branch: main  # 派发的任务未指定目标分支时的默认值
+  review_dedup: reviews.json   # 相对 work_root；记录已评审的 MR head sha，变更才重评
 
 runner:
   timeout_s: 3600
@@ -68,7 +81,7 @@ steps:
     case_from: reproduce   # 在候选提交上复跑已确认的用例
     output: verification_result
   draft-pr:
-    draft: true
+    title_prefix: "[AI] "  # 去掉 Draft: 前缀 = GitLab 不再阻止误合并，人工复核为唯一闸门
     reuse_existing_pr: true
     target_branch_from: task
     output: pr_reference

@@ -1,0 +1,8 @@
+[Unit]
+Description=LoongArch LLVM workflow dispatcher (one pass)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/llvm-ci/loongarch-llvm-workflow-template
+ExecStart=/home/llvm-ci/.local/bin/uv run --python 3.14 --with openhands-sdk==1.66.0 --with openhands-tools==1.66.0 python dispatcher.py
+TimeoutStartSec=7200

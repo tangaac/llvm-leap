@@ -14,8 +14,9 @@ from typing import Any
 import yaml
 
 from taskio import (
-    init_task,
+    init_task_cli,
     load_config,
+    load_env_file,
     load_task_evidence,
     read_object,
     record_reproduction,
@@ -23,18 +24,6 @@ from taskio import (
 
 
 ROOT = Path(__file__).resolve().parent
-
-
-def load_env_file(path: Path) -> None:
-    """Load KEY=VALUE lines from .env without overriding the real environment."""
-    if not path.is_file():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
 def describe(config: dict[str, Any]) -> None:
@@ -112,7 +101,7 @@ def main() -> None:
             describe(config)
             return
         if args.action == "init-task":
-            print(json.dumps(init_task(args, config), ensure_ascii=False, indent=2))
+            print(json.dumps(init_task_cli(args, config), ensure_ascii=False, indent=2))
             return
         if args.action == "record-case":
             print(json.dumps(record_reproduction(args, config), ensure_ascii=False, indent=2))

@@ -78,6 +78,26 @@ Draft PR 发布需要：`target.gitlab_api_url` 或 `GITLAB_API_URL`、`target.g
 
 护栏：每次会话带 `max_budget_per_run`（`models.profiles.*.budget_usd`，步骤可用 `budget_usd` 覆盖）、`max_iteration_per_run`（步骤 `max_iterations`）与 SDK 卡死检测（默认开启）。轨迹持久化在 `work/<task>/conversations/`（`delete_on_close=False`），`task.json` 的 steps 记录 `conversation_id` 与 `cost_usd` 供审计。本机运行 Agent 步骤需要设置 `LD_PRELOAD`：loongarch 轮子索引的 Pillow 包损坏（引用 ZSTD/WebP/lzma/jbig 等符号但 NEEDED 被剥），用预加载补齐，参考 `llvm-workflow-trial/env.sh`；换修好的 Pillow 轮子后可删。
 
+## R2 派发外壳
+
+`dispatcher.py` 每轮：扫 `AI-todo` issue → 闸门（AI-doing 在位硬拒；task.json 已存在且终态则跳过，非终态续跑）→ 起流水线 → 按结果转标签并评论；扫 `AI-review` 的 `ai/*` MR → exact-head 去重后跑只读评审 → 贴 MR 评论。单飞 `flock`；串行一次一个任务。
+
+~~~sh
+uv run --python 3.14 run.py describe          # 检查配置
+python3 dispatcher.py --dry-run               # 只扫描打印，零写操作
+~~
+
+标签语义（workflow.yaml `labels:` 可改）：`AI-todo → AI-doing → AI-review | AI-failed | AI-skipped | AI-handoff`（handoff = 机器转人工）。MR 标题前缀 `title_prefix: "[AI] "` 可配；去掉 `Draft:` 前缀意味着 GitLab 不再阻止误合并，人工复核是唯一闸门。
+
+systemd 安装（每 5 分钟一轮）：
+
+~~~sh
+cp systemd/loongarch-workflow-dispatch.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now loongarch-workflow-dispatch.timer
+~~~
+
+凭据：发布/评审用 `target.publish_token_env` 指向的环境变量（仓库 `.env` 已 gitignore）；LLM/端点同前。
+
 ## 预留的接入配置
 
 - 内网 LLVM checkout、任务的目标分支来源和 GitLab 项目
