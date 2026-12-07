@@ -1,86 +1,90 @@
-"""GitLab REST client shared by the publisher and the dispatcher."""
-
-from __future__ import annotations
+"""Read issue and merge request evidence from the configured GitLab project."""
 
 import json
 import os
-import urllib.error
-import urllib.parse
-import urllib.request
-from typing import Any
-
-
-class GitLabError(RuntimeError):
-    pass
-
-
-def resolve_client(config: dict[str, Any]) -> "GitLabClient":
-    """Build a client from workflow.yaml target.* with environment fallbacks."""
-    target = config.get("target") or {}
-    api_url = target.get("gitlab_api_url") or os.getenv("GITLAB_API_URL", "")
-    project = target.get("gitlab_project") or os.getenv("GITLAB_PROJECT", "")
-    token_env = target.get("publish_token_env", "GITLAB_PR_WRITE_TOKEN")
-    token = os.getenv(token_env, "")
-    if not api_url:
-        raise GitLabError(
-            "GitLab API base is not configured: set target.gitlab_api_url or GITLAB_API_URL"
-        )
-    if not project:
-        raise GitLabError(
-            "GitLab project is not configured: set target.gitlab_project or GITLAB_PROJECT"
-        )
-    if not token:
-        raise GitLabError(f"The token environment variable {token_env} is not set")
-    return GitLabClient(api_url, project, token)
+import re
+from urllib.error import HTTPError
+from urllib.parse import quote, unquote, urlsplit
+from urllib.request import Request, urlopen
 
 
 class GitLabClient:
-    def __init__(self, api_url: str, project: str, token: str) -> None:
-        self.api_url = api_url.rstrip("/")
-        self.project = project
-        self.token = token
-        self.encoded_project = urllib.parse.quote(project, safe="")
+    def __init__(self, config):
+        target = config.get("target") or {}
+        self.api_url = (target.get("gitlab_api_url") or os.getenv("GITLAB_API_URL", "")).rstrip("/")
+        self.project = target.get("gitlab_project") or os.getenv("GITLAB_PROJECT")
+        self.token_env = target.get("token_env", "GITLAB_TOKEN")
+        if not self.api_url or not self.project:
+            raise ValueError("Configure the GitLab URL and project in workflow.yaml")
+        self.project_path = f"/projects/{quote(str(self.project), safe='')}"
 
-    def request(self, method: str, path: str, payload: Any = None) -> Any:
-        url = self.api_url + "/api/v4" + path
-        data = json.dumps(payload).encode("utf-8") if payload is not None else None
-        request = urllib.request.Request(
-            url, data=data, method=method,
-            headers={"PRIVATE-TOKEN": self.token, "Content-Type": "application/json"},
+    def _number(self, url, kind):
+        link, server = urlsplit(url), urlsplit(self.api_url)
+        resource = re.fullmatch(
+            rf"{re.escape(server.path)}/{re.escape(self.project)}/-/{kind}/([1-9]\d*)/?",
+            unquote(link.path),
         )
+        if (link.scheme, link.netloc.lower()) != (server.scheme, server.netloc.lower()) or not resource:
+            raise ValueError(f"Expected a GitLab {kind} URL under {self.api_url}/{self.project}")
+        return int(resource[1])
+
+    def _get(self, path):
+        token = os.getenv(self.token_env)
+        if not token:
+            raise ValueError(f"Set {self.token_env} to a GitLab token with read access")
+        request = Request(self.api_url + "/api/v4" + self.project_path + path)
+        request.add_unredirected_header("PRIVATE-TOKEN", token)
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                body = response.read()
-        except urllib.error.HTTPError as error:
-            detail = error.read()[:300].decode(errors="replace")
-            raise GitLabError(f"{method} {path} -> HTTP {error.code}: {detail}") from error
-        return json.loads(body) if body else None
+            with urlopen(request, timeout=60) as response:
+                return json.load(response), response.headers.get("X-Next-Page", "")
+        except HTTPError as error:
+            raise RuntimeError(f"GitLab GET {path} returned HTTP {error.code}") from error
 
-    # -- issues ------------------------------------------------------------
-    def issues_by_label(self, label: str, state: str = "opened") -> list[dict[str, Any]]:
-        path = (f"/projects/{self.encoded_project}/issues?state={state}"
-                f"&labels={urllib.parse.quote(label, safe='')}&order_by=updated_at")
-        return self.request("GET", path) or []
+    def issue(self, url):
+        iid = self._number(url, "issues")
+        issue, _ = self._get(f"/issues/{iid}")
+        return {**issue, "source": "internal"}
 
-    def issue_update(self, iid: int, payload: dict[str, Any]) -> dict[str, Any]:
-        return self.request("PUT", f"/projects/{self.encoded_project}/issues/{iid}", payload)
+    @staticmethod
+    def _revision(mr):
+        refs = mr.get("diff_refs") or {}
+        head = mr.get("sha") or refs.get("head_sha")
+        base = refs.get("base_sha")
+        if not base or not head or refs.get("head_sha") != head:
+            raise ValueError("GitLab is still preparing the MR diff. Retry when it is ready")
+        return base, head, mr["target_branch"]
 
-    def issue_relabel(self, iid: int, current: list[str], add: tuple[str, ...] = (),
-                      remove: tuple[str, ...] = ()) -> dict[str, Any]:
-        labels = [l for l in current if l not in remove]
-        labels += [l for l in add if l not in labels]
-        return self.issue_update(iid, {"labels": ",".join(labels)})
+    def merge_request(self, url):
+        iid = self._number(url, "merge_requests")
+        path = f"/merge_requests/{iid}"
+        mr, _ = self._get(path)
+        base, head, target = self._revision(mr)
+        rows = []
+        page = "1"
+        while page:
+            entries, page = self._get(f"{path}/diffs?per_page=100&page={page}")
+            rows.extend(entries)
+        latest, _ = self._get(path)
+        if self._revision(latest) != (base, head, target):
+            raise ValueError("GitLab changed the MR revision while collecting evidence. Retry")
 
-    def issue_note(self, iid: int, body: str) -> dict[str, Any]:
-        return self.request(
-            "POST", f"/projects/{self.encoded_project}/issues/{iid}/notes", {"body": body}
+        diff = "\n".join(
+            f"--- a/{row['old_path']}\n+++ b/{row['new_path']}\n{row.get('diff') or ''}"
+            for row in rows
         )
-
-    # -- merge requests ----------------------------------------------------
-    def merge_requests_by_label(self, label: str, state: str = "opened") -> list[dict[str, Any]]:
-        path = (f"/projects/{self.encoded_project}/merge_requests?state={state}"
-                f"&labels={urllib.parse.quote(label, safe='')}")
-        return self.request("GET", path) or []
-
-    def merge_request_diff(self, iid: int) -> list[dict[str, Any]]:
-        return self.request("GET", f"/projects/{self.encoded_project}/merge_requests/{iid}/diffs")
+        count = str(mr.get("changes_count", ""))
+        incomplete = (
+            any(row.get("collapsed") or row.get("too_large") or not row.get("diff") for row in rows)
+            or (count.isdigit() and int(count) > len(rows))
+            or count.endswith("+")
+        )
+        pipeline = latest.get("head_pipeline") or {}
+        status = "incomplete"
+        if pipeline.get("sha") == head:
+            status = {"success": "passed", "failed": "failed"}.get(pipeline.get("status"), status)
+        return {
+            "url": mr.get("web_url", url), "title": mr.get("title"), "description": mr.get("description"),
+            "target_branch": target, "base_sha": base, "candidate_sha": head, "diff": diff,
+            "diff_incomplete": incomplete,
+            "verification": {"candidate_sha": head, "status": status, "source": "gitlab-ci"},
+        }

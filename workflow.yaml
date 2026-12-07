@@ -1,113 +1,15 @@
 sources:
   upstream:
-    type: github
     repository: llvm/llvm-project
-    query: 'is:issue is:open label:backend:loongarch'
     token_env: GITHUB_TOKEN
-  internal:
-    type: gitlab
-    api_url: ""
-    project: ""
-    labels: [ai-ready]
-    token_env: GITLAB_ISSUE_READ_TOKEN
 
 target:
-  checkout: "/home/llvm-ci/llvm-workflow-trial/llvm-project"  # 专用 LLVM checkout（非生产工作区）
-  branch_env: LLVM_TARGET_BRANCH # 由任务或定时执行环境提供目标分支
-  remote: origin
-  gitlab_api_url: "http://ai-gitlab.loongnix.cn"
-  gitlab_project: "sysdev-compiler-team/llvm-project"
-  publish_token_env: GITLAB_PR_WRITE_TOKEN
+  gitlab_api_url: "http://192.168.3.10"
+  gitlab_project: sysdev-compiler-team/llvm-project
+  token_env: GITLAB_TOKEN
 
-models:
-  default: main
-  profiles:
-    main:
-      model_env: WORKFLOW_MODEL
-      api_key_env: WORKFLOW_LLM_API_KEY
-      base_url_env: WORKFLOW_LLM_BASE_URL
-      budget_usd: 1.0  # max_budget_per_run：单次会话美元硬上限；步骤可用 budget_usd 覆盖
-      timeout_s: 900   # prepare/review 要在结构化输出里长生成，端点慢时 300s 默认不够
-
-labels:
-  todo: AI-todo
-  doing: AI-doing
-  review: AI-review
-  failed: AI-failed
-  skipped: AI-skipped
-  handoff: AI-handoff  # 机器转人工：分诊/判读/开发/评审任一步说 handoff 时打
-
-dispatch:
-  work_root: ""        # 任务目录根；空 = ./work 相对 CWD，systemd 下写绝对路径
-  default_target_branch: main  # 派发的任务未指定目标分支时的默认值
-  review_dedup: reviews.json   # 相对 work_root；记录已评审的 MR head sha，变更才重评
-
-runner:
-  timeout_s: 3600
-  # checks: 名称 → {command}。列表形式 = argv 前缀，Runner 追加任务 args 和用例路径；
-  # 字符串形式 = shell 模板，{case}/{args} 被替换（配置作者可信才允许 shell 形式）。
-  # 任务经 issue 标签 check:<名称> 选择；缺省用 steps.reproduce.regression_command。
-  checks:
-    codegen:
-      # 错译类 bug：case 是带 CHECK 行的 lit 风格文件，llc 输出经 FileCheck 对 case 判定；
-      # 管道退出码取 FileCheck（bash 默认无 pipefail），ninja 失败则短路为非零。
-      # llc 必须显式 -o -：读文件输入时它默认写同目录同名 .s 而不是 stdout。
-      # llc 的 stderr 不并入管道（避免污染 FileCheck 输入），Runner 外层会捕获进日志。
-      command: "ninja -C build llc >/dev/null && build/bin/llc -mtriple=loongarch64 -O2 {case} -o - | build/bin/FileCheck {case}"
-  #  llc-filecheck:
-  #    command: "build/bin/llc {args} {case} | build/bin/FileCheck {case}"
-
-pipeline:
-  initial: [collect, triage, reproduce, develop, verify, draft-pr, verify-ci]
-  review:
-    max_rounds: 2
-    assess: review-pr
-    if_changes_requested: [revise, verify, draft-pr, verify-ci]
-  finish: handoff
-
-steps:
-  collect:
-    output: work_item
-  triage:
-    prompt: prompts/triage.md
-    continue_if: {decision: reproduce}
-    output: triage_result
-  reproduce:
-    prompt: prompts/reproduce.md
-    skills: [skills/llvm-reproduce/SKILL.md]
-    sequence: [prepare-if-needed, run-baseline, assess]
-    regression_command: []  # Runner 可信 argv，基线和候选复用同一个用例
-    continue_if: {decision: reproduced}
-    output: reproduction
-  develop:
-    prompt: prompts/develop.md
-    skills: [skills/llvm-reproduce/SKILL.md]
-    tools: [terminal]  # 官方 TerminalTool：持久会话 + 软超时 + 输出截断落盘
-    protected_paths: [".gitlab-ci*", ".gitlab/**", ".github/**", "AGENTS.md"]
-    max_iterations: 60  # 构建+调试循环吃迭代；预算护栏对本模型无效（无定价映射），迭代是唯一硬闸
-    output: edit_result
-  verify:
-    case_from: reproduce   # 在候选提交上复跑已确认的用例
-    output: verification_result
-  draft-pr:
-    title_prefix: "[AI] "  # 去掉 Draft: 前缀 = GitLab 不再阻止误合并，人工复核为唯一闸门
-    reuse_existing_pr: true
-    target_branch_from: task
-    output: pr_reference
-  verify-ci:
-    jobs: []              # GitLab CI 中已有的必需 job 名称
-    native_jobs: []       # 验证规则要求真机时等待这些 job
-    output: ci_result
-  review-pr:
-    prompt: prompts/review-pr.md
-    skills: [skills/loongarch-review/SKILL.md]
-    read_only: true
-    output: review_result
-  revise:
-    prompt: prompts/revise.md
-    skills: [skills/loongarch-review/SKILL.md]
-    protected_paths: [".gitlab-ci*", ".gitlab/**", ".github/**", "AGENTS.md"]
-    max_iterations: 60
-    output: edit_result
-  handoff:
-    output: handoff_report
+agent:
+  timeout_s: 7200
+  budget_usd: 1.0
+  max_iterations:
+    develop: 60
